@@ -135,6 +135,33 @@ Remove-Item -Path (Join-Path $staging "win-x64") -Recurse -Force -ErrorAction Si
 Get-ChildItem -Path (Join-Path $staging "Screenshots") -ErrorAction SilentlyContinue | Remove-Item -Recurse -Force
 Get-ChildItem -Path (Join-Path $staging "Videos") -ErrorAction SilentlyContinue | Remove-Item -Recurse -Force
 
+# The WB SDR-Receiver library (#326): the DLLs in the zip must be exactly those of the build folder named in OtSdrNative.local.props,
+# and their source (ot-sdr-core) must be clean and tagged like the release (GPL: the source of a binary has to be findable).
+$otSdrProps = Join-Path $repoRoot "OtSdrNative.local.props"
+if (-not (Test-Path $otSdrProps)) { throw "$otSdrProps is missing - the WB SDR-Receiver library belongs into the zip (see SETUP.md)." }
+$otSdrPath = ([xml](Get-Content -Path $otSdrProps -Raw)).Project.PropertyGroup.OtSdrNativePath
+if (-not $otSdrPath -or -not (Test-Path (Join-Path $otSdrPath "ot_sdr.dll"))) { throw "OtSdrNativePath in $otSdrProps does not name a folder with ot_sdr.dll." }
+$otSdrStaging = Join-Path $staging "otsdr"
+$otSdrFiles = @("ot_sdr.dll", "libiio.dll", "libusb-1.0.dll", "libiconv-2.dll", "libxml2-16.dll", "zlib1.dll")
+$otSdrFound = @(Get-ChildItem -Path $otSdrStaging -ErrorAction SilentlyContinue | ForEach-Object { $_.Name })
+if (Compare-Object -ReferenceObject $otSdrFiles -DifferenceObject $otSdrFound) {
+    throw "$otSdrStaging must contain exactly: $($otSdrFiles -join ', ') (found: $($otSdrFound -join ', ')). A new or missing DLL also needs an entry in THIRD-PARTY-NOTICES.md."
+}
+foreach ($dll in $otSdrFiles) {
+    if ((Get-FileHash (Join-Path $otSdrStaging $dll)).Hash -ne (Get-FileHash (Join-Path $otSdrPath $dll)).Hash) {
+        throw "otsdr\$dll differs from the file in $otSdrPath - rebuild (not -SkipBuild)."
+    }
+}
+if (-not $AllowUnclean) {
+    $otSdrRepo = git -C $otSdrPath rev-parse --show-toplevel
+    if (-not $otSdrRepo) { throw "$otSdrPath is not inside the ot-sdr-core repository." }
+    if (git -C $otSdrRepo status --porcelain --untracked-files=no) { throw "$otSdrRepo has uncommitted changes." }
+    if (@(git -C $otSdrRepo tag --points-at HEAD) -notcontains $Tag) {
+        throw "ot-sdr-core is not tagged '$Tag'. Tag the commit the DLL was built from (git tag $Tag) and push the tag to its origin."
+    }
+}
+Write-Host "Checked: otsdr\ (WB SDR-Receiver library)."
+
 # The license of OpenTuner (GPL-3.0) and the notices of the third-party components go into the zip root (#114).
 foreach ($licenseFile in @("LICENSE", "THIRD-PARTY-NOTICES.md")) {
     $licensePath = Join-Path $repoRoot $licenseFile

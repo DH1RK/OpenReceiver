@@ -28,6 +28,28 @@ The libraries in the folder `libiio\` are separate DLLs that OpenTuner loads at 
 be replaced by other builds of the same version (the LGPL freedom to change and relink them), e.g. the Windows build of the libiio
 release linked in the table. Without the folder the ADI Pluto spectrum source reports "libiio not found" and everything else works.
 
+## WB SDR-Receiver library (folder `otsdr\`)
+
+The receiver of the source "WB SDR-Receiver" is a set of DLLs of its own, loaded only when this source is used. Their license
+texts are in `licenses\otsdr\` (the LGPL-2.1 is `licenses\lgpl-2.1.txt`, Apache-2.0 is `licenses\Apache-2.0.txt`).
+
+| Component | Version | License | Source / more information |
+|---|---|---|---|
+| `ot_sdr.dll`: **WB SDR-Receiver by DH1RK**, based on **OnAir by Kristijonas Adomaitis** (https://on-air.dev) and the OnAir contributors | fork of OnAir | **GPL-3.0-or-later**, with attribution terms under section 7(b) (`OnAir-ADDITIONAL-TERMS.md`, `WB-SDR-ADDITIONAL-TERMS.md`, `OnAir-NOTICE.md`) | https://github.com/DH1RK/ot-sdr-core (the tag with the name of the release is the code the DLL was built from); OnAir: https://github.com/adswill/OnAir-SDR, contributors: https://github.com/adswill/OnAir-SDR/blob/main/CONTRIBUTORS.md |
+| in `ot_sdr.dll`, parts of OnAir with authors of their own: GSE / IP and DVB-S2X super-frame code adapted from DecSAT by Arclamp (variants after dontlookup), DVB-T2 tables from gr-dvbt2, character tables (Unicode ISO 8859, welle.io) | - | GPL-3.0(-or-later), MIT (dontlookup), Unicode-3.0 | the whole list of OnAir with all credits: `OnAir-THIRD_PARTY.md` (it also names parts of OnAir that are not in this DLL) |
+| in `ot_sdr.dll`, linked statically: GCC runtime (libgcc, libstdc++) | GCC 16.2.0 (MSYS2) | GPL-3.0-or-later with the GCC Runtime Library Exception | https://gcc.gnu.org |
+| in `ot_sdr.dll`, linked statically: mingw-w64 runtime and winpthreads | 14.0.0 (MSYS2) | permissive (`mingw-w64-runtime.txt`, `winpthreads.txt`) | https://www.mingw-w64.org |
+| in `ot_sdr.dll`, linked statically: Rust core library and compiler builtins | as of the build | MIT OR Apache-2.0 | https://github.com/rust-lang/rust |
+| libiio (`libiio.dll`) | 0.26 (MSYS2) | LGPL-2.1-or-later | https://github.com/analogdevicesinc/libiio |
+| libusb (`libusb-1.0.dll`) | 1.0.30 (MSYS2) | LGPL-2.1-or-later | https://github.com/libusb/libusb |
+| libiconv (`libiconv-2.dll`) | 1.19 (MSYS2) | LGPL-2.1-or-later (the library) | https://www.gnu.org/software/libiconv/ |
+| libxml2 (`libxml2-16.dll`) | 2.15.4 (MSYS2) | MIT (`libxml2.txt`) | https://gitlab.gnome.org/GNOME/libxml2 |
+| zlib (`zlib1.dll`) | 1.3 line, package 1.4-3 (MSYS2) | Zlib (`zlib.txt`) | https://zlib.net |
+
+The MSYS2 libraries are used unmodified; the source packages and build recipes are at https://repo.msys2.org/mingw/sources/ and
+https://github.com/msys2/MINGW-packages. The DLLs can be replaced by other builds of the same versions. The written offer for
+source code below covers the libraries of this folder too.
+
 ## Source code of the GPL components (written offer)
 
 The zip contains the FFmpeg build of gyan.dev (GPL-3.0-or-later) and
