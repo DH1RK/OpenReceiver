@@ -166,6 +166,15 @@ translation does not work, **Translate** turns red and its tooltip gives the rea
      for old v0.x programs). `scripts\Build-ReleaseZip.ps1` stops when they are missing there, so a release
      zip always contains them. Their licenses are listed in `THIRD-PARTY-NOTICES.md`.
 
+## WB SDR-Receiver library (to build from source)
+
+- The source "WB SDR-Receiver" needs `ot_sdr.dll`, which is not in this repository: build the folder `ot` of
+  https://github.com/DH1RK/ot-sdr-core (MSYS2 ucrt64) and name its output folder in `OtSdrNative.local.props` next to
+  `opentuner.csproj` (property `OtSdrNativePath`, with a trailing backslash; not versioned). The build copies the DLLs to
+  `otsdr\` of the output folder. Without it everything else works.
+- `scripts\Build-ReleaseZip.ps1` stops when the DLLs are missing or differ from that folder, and (without `-AllowUnclean`)
+  when ot-sdr-core has changes or is not tagged with the release tag. So a release zip always belongs to published source.
+
 ## Not required separately
 
 - **VLC playback** (LibVLCSharp) ships its native libraries via the `VideoLAN.LibVLC.Windows`
