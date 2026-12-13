@@ -159,6 +159,9 @@ namespace opentuner.MediaSources.WbSdr
                 group.AddItem("symbol_rate", "Symbol Rate", _contextMenu);
                 group.AddItem("measured_sr", "Measured SR");
                 group.AddItem("modcod", "Modcod");
+                group.AddItem("signal", "Signal");
+                group.AddItem("signal_note", "Signal Note");
+                group.AddItem("error_correction", "Error Correction");
                 group.AddItem("ber", "BER");
                 group.AddItem("service_name", "Service Name");
                 group.SetValueBold("service_name");
@@ -866,6 +869,11 @@ namespace opentuner.MediaSources.WbSdr
             }
             group.UpdateValue("ber", locked && status.pre_fec_ber >= 0 ? status.pre_fec_ber.ToString("0.0E+0", CultureInfo.InvariantCulture) : "-");
             group.UpdateValue("modcod", modcod);
+            group.UpdateValue("signal", locked ? SignalDetails(status) : "-");
+            // the note also without a lock: it says why there is no picture
+            string note = active ? OtSdrNative.Text(status.signal_note) : "";
+            group.UpdateValue("signal_note", note.Length > 0 ? note : "-");
+            group.UpdateValue("error_correction", locked ? (status.on_gpu != 0 ? "Graphics card" : "Processor") : "-");
             group.UpdateValue("service_name", service);
             group.UpdateValue("service_name_provider", provider);
             group.UpdateValue("bitrate", locked ? (status.bitrate / 1000.0).ToString("N0") + " kbit/s" : "-");
@@ -913,6 +921,27 @@ namespace opentuner.MediaSources.WbSdr
             }
 
             OnSourceData?.Invoke(c, source_data, "Tuner " + (c + 1));
+        }
+
+        // Frame and carrier details in one line, only what applies to the signal (#336). "?" behind the roll-off: assumed, not measured.
+        private static string SignalDetails(OtSdrNative.ChannelStatus status)
+        {
+            var parts = new List<string>();
+            if (status.standard >= 2)
+            {
+                if (status.frame_size > 0)
+                    parts.Add(status.frame_size == 2 ? "short frames" : status.frame_size == 3 ? "medium frames" : "normal frames");
+                parts.Add(status.pilots != 0 ? "pilots" : "no pilots");
+            }
+            if (status.roll_off > 0)
+                parts.Add("RO " + status.roll_off.ToString("0.00", CultureInfo.InvariantCulture) + (status.roll_off_source == 0 ? "?" : ""));
+            if (status.inverted != 0)
+                parts.Add("inverted");
+            if (status.vcm != 0)
+                parts.Add("VCM/ACM");
+            if (status.isi >= 0)
+                parts.Add("ISI " + status.isi);
+            return parts.Count > 0 ? string.Join(", ", parts) : "-";
         }
 
         // Stops the video of the tuner and what depends on it

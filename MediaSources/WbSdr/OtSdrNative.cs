@@ -14,7 +14,7 @@ namespace opentuner.MediaSources.WbSdr
     // PlutoSDR compatible radio. The DLL and the libraries it needs are in the otsdr\ folder next to the program.
     internal static class OtSdrNative
     {
-        public const int ApiVersion = 5;
+        public const int ApiVersion = 6;
 
         public const int Ok = 0;
         public const int ErrorArgument = -1;
@@ -89,6 +89,16 @@ namespace opentuner.MediaSources.WbSdr
             public ulong rs_corrected;      // DVB-S Reed-Solomon packets that needed a correction / could not be corrected
             public ulong rs_failed;
             public ulong ts_packets_bad;    // transport stream packets with the transport error indicator
+            [MarshalAs(UnmanagedType.ByValArray, SizeConst = 200)]
+            public byte[] signal_note;      // plain text about the signal, empty: nothing to say (#336)
+            public int frame_size;          // DVB-S2: 0 not known, 1 normal, 2 short, 3 medium
+            public int pilots;
+            public float roll_off;          // 0: not known
+            public int roll_off_source;     // 0 assumed, 1 measured from the spectrum, 2 signalled
+            public int inverted;
+            public int vcm;
+            public int isi;                 // -1: single stream or not known
+            public int on_gpu;              // the error correction ran on the graphics card
         }
 
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
