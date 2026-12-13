@@ -1,6 +1,7 @@
 using System;
 using System.Drawing;
 using System.Windows.Forms;
+using opentuner.ExtraFeatures.Curves;
 using opentuner.Utilities;
 using Serilog;
 
@@ -13,6 +14,7 @@ namespace opentuner.MediaSources.Minitiouner
         private const int RawLogIntervalMs = 2000;
         private const double TmgLockThFall = 8; // TMGTHFALL as set in stv0910_regs_init (0x08): lock is lost below this level
         private const int TopPadding = 7; // was 20: everything sits 13 px higher, the group height stays as it was so the last row fits
+        private const int ConstellationSize = 146;
         private const int FaultHoldMs = 1500; // DSTATUS2 fault bits are cleared by the read, so keep them visible for a moment
 
         private readonly string _title;
@@ -20,7 +22,29 @@ namespace opentuner.MediaSources.Minitiouner
         private readonly ConstellationControl _constellation = new ConstellationControl();
         private readonly GaugeControl _carrier_gauge = new GaugeControl("Carrier Lock", 0, 100, 20, 2);
         private readonly GaugeControl _sr_gauge = new GaugeControl("SR Lock", 0, 60, 10, 2);
-        private readonly GaugeControl _rf_gauge = new GaugeControl("RF Power", -110, -10, 20, 2);
+        private readonly GaugeControl _rf_gauge;
+        private readonly GaugeControl _margin_gauge = new GaugeControl("Margin", -5, 15, 5, 5);
+        private readonly GaugeControl _snr_gauge = new GaugeControl("Carrier SNR", 0, 30, 5, 5);
+
+        // curves over time (#340), from the history the main window collects
+        private readonly CurveBar _mer_curve = new CurveBar(CurveChart.Mer());
+        private readonly CurveBar _margin_curve = new CurveBar(CurveChart.Margin());
+        private readonly CurveBar _level_curve = new CurveBar(CurveChart.Level("dB"));
+        private readonly CurveBar _snr_curve = new CurveBar(CurveChart.Snr());
+        private readonly CurveBar _adc_curve = new CurveBar(CurveChart.AdcPeak());     // third row: only with an SDR
+        private readonly CurveBar _lost_curve = new CurveBar(CurveChart.Lost());
+        private TableLayoutPanel _curve_grid;
+        private readonly FlexComboBox _window_box = new FlexComboBox();
+        private readonly Timer _curve_timer = new Timer { Interval = 1000 };
+
+        // the lamps of a source without chip registers, set by the source (AddStatusLeds, SetStatusLed)
+        private readonly FlowLayoutPanel _status_leds = new FlowLayoutPanel();
+        private readonly Label _status_header = new Label();
+        private LedControl[] _leds = new LedControl[0];
+        private long[] _led_until = new long[0];
+
+        // number of the tuner in the program (0-based), which the history is kept under
+        public int HistoryTuner { get; set; }
         private readonly GaugeControl _mer_gauge = new GaugeControl("C/N MER", -5, 25, 5, 5);   // -5 .. 25 dB: a strong signal (local generator) reads 15 dB and more, the pointer sat at the end stop
 
         private readonly Label _lock_time_label = new Label();
@@ -28,7 +52,7 @@ namespace opentuner.MediaSources.Minitiouner
         private readonly Label _ts_bitrate_label = new Label();
         private double _ts_bitrate_avg = double.NaN; // smoothed TSBITRATE raw value, NaN = not locked
         private readonly PeakBar _ldpc_bar = new PeakBar("LDPC Iterations", 32);
-        private readonly PeakBar _ldpc_errors_bar = new PeakBar("LDPC Errors", 16);
+        private readonly PeakBar _ldpc_errors_bar;
         private readonly TraceBar _noise_bar = new TraceBar("Noise", " %");
         private readonly Label _verror_label = new Label();
         private readonly Label _agc_label = new Label();
@@ -71,9 +95,12 @@ namespace opentuner.MediaSources.Minitiouner
         }
 
         // iterations_bar = true: without the chip registers the LDPC iterations are shown too (UpdateBasic with ldpc_iterations)
-        public ExpertTunerView(string title, Control parent, bool chip_registers, bool iterations_bar)
+        public ExpertTunerView(string title, Control parent, bool chip_registers, bool iterations_bar, bool snr_gauge = false)
         {
             _title = title;
+            _rf_gauge = new GaugeControl(chip_registers ? "RF Power" : "Input Level", -110, -10, 20, 2);
+            // the WB SDR (the view with the SNR gauge) counts frames that could not be decoded, not the errors of the LDPCERR register
+            _ldpc_errors_bar = new PeakBar(snr_gauge ? "Bad Frames" : "LDPC Errors", 16);
 
             _group = new CustomGroupBox();
             _group.Dock = DockStyle.Top;
@@ -85,6 +112,23 @@ namespace opentuner.MediaSources.Minitiouner
             // Docking is evaluated last-added first, so the controls are added bottom to top.
             var tips = new ToolTip();
             tips.ShowAlways = true;
+
+            // added first, so they are at the bottom: the lamps of a source without registers
+
+            _status_leds.Dock = DockStyle.Top;
+            _status_leds.AutoSize = true;
+            _status_leds.AutoSizeMode = AutoSizeMode.GrowAndShrink;
+            _status_leds.Padding = new Padding(2, 2, 0, 0);
+            _status_leds.SizeChanged += (s, e) => FitHeight();
+            _status_leds.Visible = false;
+            _group.Controls.Add(_status_leds);
+            _status_header.Dock = DockStyle.Top;
+            _status_header.Height = 20;
+            _status_header.Text = "STATUS";
+            _status_header.Font = new Font(_group.Font, FontStyle.Bold);
+            _status_header.TextAlign = ContentAlignment.BottomLeft;
+            _status_header.Visible = false;
+            _group.Controls.Add(_status_header);
 
             _bch_label.Dock = DockStyle.Top;
             _bch_label.Height = 26;
@@ -255,17 +299,21 @@ namespace opentuner.MediaSources.Minitiouner
             }
             _group.Controls.Add(lock_row);
 
+            AddCurves(tips);    // below the gauges
+
             var gauges = new TableLayoutPanel();
             gauges.Dock = DockStyle.Top;
             gauges.Height = 150;
             gauges.RowCount = 1;
-            int gauge_count = chip_registers ? 4 : 2;
+            var all = chip_registers ? new GaugeControl[] { _carrier_gauge, _sr_gauge, _rf_gauge, _mer_gauge }
+                    : snr_gauge ? new GaugeControl[] { _rf_gauge, _margin_gauge, _mer_gauge, _snr_gauge }
+                    : new GaugeControl[] { _rf_gauge, _margin_gauge, _mer_gauge };
+            int gauge_count = all.Length;
             gauges.ColumnCount = gauge_count;
             for (int c = 0; c < gauge_count; c++)
                 gauges.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100f / gauge_count));
             gauges.RowStyles.Add(new RowStyle(SizeType.Percent, 100f));
 
-            var all = chip_registers ? new GaugeControl[] { _carrier_gauge, _sr_gauge, _rf_gauge, _mer_gauge } : new GaugeControl[] { _rf_gauge, _mer_gauge };
             for (int c = 0; c < all.Length; c++)
             {
                 all[c].Dock = DockStyle.Fill;
@@ -276,15 +324,122 @@ namespace opentuner.MediaSources.Minitiouner
 
             _sr_gauge.SetBand(0, TmgLockThFall, Color.Orange); // below TMGTHFALL the demodulator declares the timing lock lost
 
-            _constellation.Dock = DockStyle.Top;
-            _constellation.Height = 240;
-            _group.Controls.Add(_constellation);
+            // a square of its own size in the middle, not a black band over the whole width
+            var constellation_row = new Panel { Dock = DockStyle.Top, Height = ConstellationSize + 4 };
+            _constellation.Size = new Size(ConstellationSize, ConstellationSize);
+            constellation_row.Controls.Add(_constellation);
+            constellation_row.SizeChanged += (s, e) => _constellation.Location = new Point(Math.Max(0, (constellation_row.Width - ConstellationSize) / 2), 2);
+            _group.Controls.Add(constellation_row);
 
             _group.SizeChanged += (s, e) => FitHeight(); // the LEDs wrap differently when the width changes
 
             parent.Controls.Add(_group);
             _group.BringToFront(); // stacks the groups top to bottom in creation order
             FitHeight();
+        }
+
+        private void AddCurves(ToolTip tips)
+        {
+            // Two curves side by side, in the order of the gauges above.
+            var grid = new TableLayoutPanel { Dock = DockStyle.Top, Height = 2 * 62, ColumnCount = 2, RowCount = 3 };
+            for (int i = 0; i < 2; i++)
+                grid.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 50f));
+            for (int i = 0; i < 3; i++)
+                grid.RowStyles.Add(new RowStyle(SizeType.Absolute, i < 2 ? 62f : 0f));
+            _curve_grid = grid;
+            grid.SizeChanged += (s, e) => FitHeight();
+            var bars = new[] { _level_curve, _margin_curve, _mer_curve, _snr_curve, _adc_curve, _lost_curve };
+            for (int i = 0; i < bars.Length; i++)
+            {
+                bars[i].Dock = DockStyle.Fill;
+                bars[i].Margin = new Padding(i % 2 == 0 ? 0 : 1, 1, i % 2 == 0 ? 1 : 0, 1);
+                grid.Controls.Add(bars[i], i % 2, i / 2);
+            }
+            _level_curve.Visible = false;   // shown with the first value
+            _snr_curve.Visible = false;
+            _adc_curve.Visible = false;
+            _lost_curve.Visible = false;
+            _group.Controls.Add(grid);
+
+            var header = new Panel { Dock = DockStyle.Top, Height = 28 };
+            var title = new Label { Text = "OVER TIME (gap = no lock)", Dock = DockStyle.Fill, TextAlign = ContentAlignment.BottomLeft, Font = new Font(_group.Font, FontStyle.Bold) };
+            _window_box.DropDownStyle = ComboBoxStyle.DropDownList;
+            _window_box.Items.AddRange(ReceiverHistory.WindowNames);
+            _window_box.SelectedIndex = ReceiverHistory.Window;
+            _window_box.Width = 80;
+            _window_box.Dock = DockStyle.Right;
+            _window_box.SelectedIndexChanged += (s, e) => { ReceiverHistory.Window = _window_box.SelectedIndex; UpdateCurves(); };
+            tips.SetToolTip(_window_box, "Time window of the curves");
+            header.Controls.Add(title);
+            header.Controls.Add(_window_box);
+            _group.Controls.Add(header);
+
+            _curve_timer.Tick += (s, e) => { if (_group.Visible) UpdateCurves(); };
+            _curve_timer.Start();
+            _group.Disposed += (s, e) => _curve_timer.Dispose();
+        }
+
+        private void UpdateCurves()
+        {
+            if (_window_box.SelectedIndex != ReceiverHistory.Window)
+                _window_box.SelectedIndex = ReceiverHistory.Window;
+
+            CurveSample[] samples = ReceiverHistory.Shared.Get(HistoryTuner, ReceiverHistory.WindowSeconds[ReceiverHistory.Window]);
+            CurveChart level = CurveChart.Level(ReceiverHistory.Shared.LevelUnit(HistoryTuner));
+            ShowWithValues(_level_curve, level, samples);
+            ShowWithValues(_snr_curve, CurveChart.Snr(), samples);
+            _mer_curve.SetData(samples);
+            _margin_curve.SetData(samples);
+            _level_curve.SetData(samples, level);
+            _snr_curve.SetData(samples);
+
+            // the values of the SDR (ADC peak, lost samples), the same for all its tuners: the third row with the first value
+            if (_curve_grid.RowStyles[2].Height == 0 && CurveChart.AdcPeak().HasValues(samples))
+            {
+                _curve_grid.RowStyles[2].Height = 62f;
+                _curve_grid.Height = 3 * 62;
+                _adc_curve.Visible = _lost_curve.Visible = true;
+            }
+            _adc_curve.SetData(samples);
+            _lost_curve.SetData(samples);
+        }
+
+        // a curve the source never reports (level, carrier SNR) stays away
+        private static void ShowWithValues(CurveBar bar, CurveChart chart, CurveSample[] samples)
+        {
+            if (!bar.Visible && chart.HasValues(samples))
+                bar.Visible = true;
+        }
+
+        // the lamps of a source without chip registers, like DSTATUS of the MiniTiouner; once, after the constructor
+        public void AddStatusLeds(params (string Caption, string Tip)[] leds)
+        {
+            var tips = new ToolTip { ShowAlways = true };
+            _leds = new LedControl[leds.Length];
+            _led_until = new long[leds.Length];
+            for (int i = 0; i < leds.Length; i++)
+            {
+                _leds[i] = new LedControl(leds[i].Caption) { Width = 130 };
+                AddLed(_status_leds, tips, _leds[i], leds[i].Tip);
+            }
+            _status_header.Visible = true;
+            _status_leds.Visible = true;
+            FitHeight();
+        }
+
+        // color null = off; hold: an event that is over at once stays visible for a moment
+        public void SetStatusLed(int index, Color? color, bool hold = false)
+        {
+            if (index < 0 || index >= _leds.Length)
+                return;
+
+            long now = Environment.TickCount64;
+            if (hold && color.HasValue)
+                _led_until[index] = now + FaultHoldMs;
+            else if (hold && now < _led_until[index])
+                return;
+
+            _leds[index].Set(color ?? LedControl.OffColor);
         }
 
         // Group height = frame (padding and title) + everything docked at the top, so nothing is cut off or left empty at the bottom.
@@ -415,7 +570,7 @@ namespace opentuner.MediaSources.Minitiouner
         // yet; viterbi_error_rate in 1/100 % (DVB-S only); bch_text: the BCH line.
         public void UpdateBasic(bool dvbs2, bool dvbs, double rf_dbm, bool rf_valid, double mer_db, double cn_needed_db, byte[,] constellation,
                                 double lock_time_ms, uint viterbi_error_rate, uint ldpc_errors, string bch_text, ushort agc2, string lna_text,
-                                string rf_text = null, int ldpc_iterations = -1)
+                                string rf_text = null, int ldpc_iterations = -1, double carrier_snr = double.NaN)
         {
             bool locked = dvbs2 || dvbs;
 
@@ -424,6 +579,18 @@ namespace opentuner.MediaSources.Minitiouner
                 _rf_gauge.SetValue(rf_dbm, rf_text ?? rf_dbm.ToString("F2") + " dBm");
             else
                 _rf_gauge.SetValue(-110, "-");
+
+            if (locked && !double.IsNaN(carrier_snr))
+                _snr_gauge.SetValue(carrier_snr, carrier_snr.ToString("N1") + " dB");
+            else
+                _snr_gauge.SetValue(0, "-");
+
+            double margin = locked ? mer_db - (double.IsNaN(cn_needed_db) ? _last_cn_needed_db : cn_needed_db) : double.NaN;
+            if (!double.IsNaN(margin))
+                _margin_gauge.SetValue(margin, margin.ToString("N1") + " dB");
+            else
+                _margin_gauge.SetValue(-5, "-");
+            _margin_gauge.SetBand(-5, 0, Color.Orange);
 
             if (locked)
             {

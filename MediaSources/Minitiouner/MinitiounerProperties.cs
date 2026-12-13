@@ -195,9 +195,9 @@ namespace opentuner.MediaSources.Minitiouner
         {
             // All groups are Dock=Top, so each BringToFront() moves the group below the ones before it:
             // Tuner 1, Tuner 2, Switches (the views bring themselves to the front).
-            _expert_1 = new ExpertTunerView(TunerLabel(0), _expert_panel);
+            _expert_1 = new ExpertTunerView(TunerLabel(0), _expert_panel) { HistoryTuner = TunerNumberOffset };
             if (ts_devices == 2)
-                _expert_2 = new ExpertTunerView(TunerLabel(1), _expert_panel);
+                _expert_2 = new ExpertTunerView(TunerLabel(1), _expert_panel) { HistoryTuner = TunerNumberOffset + 1 };
 
             _switches_groupBox.BringToFront();
 
@@ -1112,6 +1112,8 @@ namespace opentuner.MediaSources.Minitiouner
             }
             
             source_data.demod_locked = (new_status.T1P2_demod_status >  1);
+            source_data.input_level = new_status.T1P2_input_power_valid ? new_status.T1P2_input_power_level : double.NaN;
+            source_data.input_level_unit = "dBm";
 
             FillTsHealth(source_data, ts_parser_thread, ts_thread);
 
@@ -1230,6 +1232,8 @@ namespace opentuner.MediaSources.Minitiouner
                 source_data_2.db_margin = dbmargin;
                 source_data_2.service_name = _tuner2_properties.GetValue("service_name");
                 source_data_2.demod_locked = (new_status.T2P1_demod_status > 1);
+                source_data_2.input_level = new_status.T2P1_input_power_valid ? new_status.T2P1_input_power_level : double.NaN;
+                source_data_2.input_level_unit = "dBm";
                 source_data_2.symbol_rate = new_status.T2P1_demod_status > 1 ? (int)(new_status.T2P1_symbol_rate / 1000) : (int)current_sr_1;
                 source_data_2.demode_state = lookups.demod_state_lookup[new_status.T2P1_demod_status];
                 source_data_2.modcode = modcod_text;

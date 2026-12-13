@@ -7,6 +7,7 @@ using System.Threading;
 using System.Windows.Forms;
 
 using opentuner.MediaSources;
+using opentuner.ExtraFeatures.Curves;
 using opentuner.MediaSources.Minitiouner;
 using opentuner.MediaSources.Longmynd;
 using opentuner.MediaSources.WinterHill;
@@ -539,6 +540,9 @@ namespace opentuner
         {
             if (video_nr >= 0 && video_nr < _tuner_locked.Length)
                 _tuner_locked[video_nr] = properties.demod_locked;
+
+            if (video_nr >= 0)
+                ReceiverHistory.Shared.Add(video_nr, properties);   // for the curves of the Expert tab (#340)
 
             if (video_nr < info_display.Count && video_nr >= 0)
             {

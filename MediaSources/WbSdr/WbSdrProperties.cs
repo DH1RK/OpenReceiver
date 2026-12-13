@@ -211,7 +211,19 @@ namespace opentuner.MediaSources.WbSdr
                 _expert_panel.Controls.Add(_expert_pages[page]);
             }
             for (int c = 0; c < Tuners; c++)
-                _expert_views[c] = new ExpertTunerView("Tuner " + (c + 1), _expert_pages[c / 2], false, true);
+            {
+                _expert_views[c] = new ExpertTunerView("Tuner " + (c + 1), _expert_pages[c / 2], false, true, true) { HistoryTuner = c };
+                _expert_views[c].AddStatusLeds(
+                    ("LOCK", "Locked and decoding"),
+                    ("HEADER", "Partly locked: the signal is found, not decoding yet"),
+                    ("PILOTS", "The signal has pilots (DVB-S2)"),
+                    ("VCM/ACM", "Variable or adaptive coding and modulation"),
+                    ("INVERTED", "The spectrum of the signal is inverted (information, not an error)"),
+                    ("GRAPHICS CARD", "The error correction runs on the graphics card"),
+                    ("TS ERROR", "The transport stream lost packets (continuity counter)"),
+                    ("ADC OVERLOAD", "The converter of the SDR reaches full scale: lower the gain"),
+                    ("SAMPLES LOST", "Samples of the SDR got lost on the way to the PC"));
+            }
 
             // "Special" tab, built like the TS Info tab
             _special_panel = new Panel();
@@ -282,6 +294,9 @@ namespace opentuner.MediaSources.WbSdr
         }
 
         // What the Expert tab shows: the receiver reports no chip registers, so the view without them is used (as with Longmynd)
+        private readonly ulong[] _cc_before = new ulong[Tuners];     // for the lamps of the Expert tab (#340)
+        private readonly ulong[] _lost_before = new ulong[Tuners];
+
         private void UpdateExpert(int c, OtSdrNative.ChannelStatus status, bool locked, double cn_needed)
         {
             bool dvbs2 = locked && status.standard >= 2;
@@ -318,7 +333,20 @@ namespace opentuner.MediaSources.WbSdr
             _expert_views[c].UpdateBasic(dvbs2, dvbs, level, level_known, locked ? status.mer_db : 0, cn_needed, constellation,
                                          locked ? status.lock_seconds * 1000.0 : -1, status.pre_fec_ber > 0 ? (uint)Math.Min(10000, status.pre_fec_ber * 10000) : 0,
                                          bad_new, errors, ushort.MaxValue, "-", level_known ? level.ToString("0.0") + " dB" : null,
-                                         locked && dvbs2 ? (int)Math.Round(status.ldpc_iter_avg) : -1);
+                                         locked && dvbs2 ? (int)Math.Round(status.ldpc_iter_avg) : -1, locked ? status.carrier_snr_db : double.NaN);
+
+            ExpertTunerView view = _expert_views[c];
+            view.SetStatusLed(0, locked ? Color.LimeGreen : (Color?)null);
+            view.SetStatusLed(1, !locked && status.active != 0 && status.state == 1 ? Color.Orange : (Color?)null);
+            view.SetStatusLed(2, locked && dvbs2 && status.pilots != 0 ? Color.DodgerBlue : (Color?)null);
+            view.SetStatusLed(3, locked && status.vcm != 0 ? Color.DodgerBlue : (Color?)null);
+            view.SetStatusLed(4, locked && status.inverted != 0 ? Color.DodgerBlue : (Color?)null);
+            view.SetStatusLed(5, locked && status.on_gpu != 0 ? Color.DodgerBlue : (Color?)null);
+            view.SetStatusLed(6, locked && status.ts_cc_errors > _cc_before[c] ? Color.Red : (Color?)null, true);
+            _cc_before[c] = status.ts_cc_errors;
+            view.SetStatusLed(7, DateTime.UtcNow < _overload_until ? Color.Red : (Color?)null);
+            view.SetStatusLed(8, status.lost_samples > _lost_before[c] ? Color.Red : (Color?)null, true);
+            _lost_before[c] = status.lost_samples;
         }
 
         // DVB mode of one tuner (Auto, DVB-S only, DVB-S2 only): remembered, and the tuner starts again with it
@@ -705,6 +733,8 @@ namespace opentuner.MediaSources.WbSdr
             }
             Color level_color = overload ? Color.PaleVioletRed : high ? Color.Orange : low ? Color.Khaki : Color.PaleGreen;
             _radio_gain = radio.gain_db;
+            _radio_peak = radio.peak_dbfs;
+            _radio_lost = (long)radio.lost_samples;
             string gain = radio.gain_db > -999 ? radio.gain_db.ToString("0") + " dB" : "-";
             string capture = (radio.sample_rate / 1e6).ToString("0.#") + " MS/s, " + radio.sample_bits + " bit";
 
@@ -743,6 +773,8 @@ namespace opentuner.MediaSources.WbSdr
         private readonly bool[] _mer_locked = new bool[Tuners];     // for the trace of the live window (#325)
         private readonly double[] _mer_now = new double[Tuners];
         private double _radio_gain = -1000;         // the gain of the radio now, for the level of the tuners (#336)
+        private double _radio_peak = -200;          // and the ADC peak and the lost samples, for the curves (#340)
+        private long _radio_lost = -1;
         private ulong _clipped_before;
         private DateTime _overload_until = DateTime.MinValue;
 
@@ -913,6 +945,12 @@ namespace opentuner.MediaSources.WbSdr
             source_data.audio_codec = _last_audio_codec[c];
             source_data.video_codec_label = _ts_parsers[c] != null ? _ts_parsers[c].Analyzer.Av1Label : 0;
             source_data.guide = _ts_parsers[c]?.Guide;
+            if (active && status.level_dbfs > -199 && _radio_gain > -999)
+                source_data.input_level = status.level_dbfs - _radio_gain;
+            if (active && locked)
+                source_data.carrier_snr = status.carrier_snr_db;
+            source_data.adc_peak = _radio_peak > -199 ? _radio_peak : double.NaN;
+            source_data.lost_samples = _radio_lost;
 
             if (_media_player[c] != null)
             {

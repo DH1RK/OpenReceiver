@@ -31,5 +31,12 @@
         public uint ts_sync_losses = 0;
         public uint ts_scrambled = 0;
         public uint ts_buffer_overflows = 0;
+
+        // for the curves over time (#340), NaN where a source does not report it
+        public double input_level = double.NaN;
+        public string input_level_unit = "dB";
+        public double carrier_snr = double.NaN;
+        public double adc_peak = double.NaN;    // dBFS, of the SDR
+        public long lost_samples = -1;          // of the SDR since the start
     }
 }

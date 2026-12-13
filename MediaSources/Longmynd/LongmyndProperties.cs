@@ -113,6 +113,11 @@ namespace opentuner.MediaSources.Longmynd
             opentuner.DarkTheme.DarkScrollBars(_expert_panel);
             _expert_panel.Padding = new Padding(0, 0, 0, 14);
             _expert_1 = new ExpertTunerView("Tuner 1", _expert_panel, false);
+            _expert_1.AddStatusLeds(
+                ("LOCK", "The demodulator is locked"),
+                ("HEADER", "A header was found, not locked yet"),
+                ("DVB-S2", "Locked on a DVB-S2 signal"),
+                ("BCH ERROR", "The BCH decoder reports frames it could not correct"));
 
             // "TS Info" tab (MainForm adds it next to "Properties" via GetExtraTabs), the same view as with the MiniTiouner
             _tsinfo_panel = new Panel();
