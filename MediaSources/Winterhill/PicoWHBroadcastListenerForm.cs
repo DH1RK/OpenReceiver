@@ -161,9 +161,9 @@ namespace opentuner.MediaSources.WinterHill
 
                 WH_Client.Client.SendTo(outStream, remote_end_point);
             }
-            catch
+            catch (Exception ex)
             {
-                Console.WriteLine("Error sending UDP Command");
+                Log.Error(ex, "Error sending UDP Command");
             }
         }
 

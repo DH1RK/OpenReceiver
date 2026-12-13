@@ -247,9 +247,9 @@ namespace opentuner.MediaSources.WinterHill
             {
                 WH_Client.Client.SendTo(outStream, WinterHill_end_point);
             }
-            catch
+            catch (Exception ex)
             {
-                Console.WriteLine("Error sending UDP Command");
+                Log.Error(ex, "Error sending UDP Command");
             }
 
         }
@@ -289,9 +289,9 @@ namespace opentuner.MediaSources.WinterHill
                 Log.Information("Setting WH UDP Frequency: " + freq.ToString());
                 WH_Client.Client.SendTo(outStream, WinterHill_end_point);
             }
-            catch
+            catch (Exception ex)
             {
-                Console.WriteLine("Error sending UDP Command");
+                Log.Error(ex, "Error sending UDP Command");
             }
         }
 

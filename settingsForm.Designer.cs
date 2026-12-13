@@ -80,7 +80,6 @@
             this.label3 = new System.Windows.Forms.Label();
             this.groupBox2 = new opentuner.Utilities.CustomGroupBox();
             this.checkBoxMuted = new opentuner.FlexCheckBox();
-            this.checkBoxShowConsole = new opentuner.FlexCheckBox();
             this.groupBox4 = new opentuner.Utilities.CustomGroupBox();
             this.btnBrowseFfmpegPath = new opentuner.FlexButton();
             this.txtFfmpegPath = new System.Windows.Forms.TextBox();
@@ -677,7 +676,6 @@
             // groupBox2
             //
             this.groupBox2.Controls.Add(this.checkBoxMuted);
-            this.groupBox2.Controls.Add(this.checkBoxShowConsole);
             this.groupBox2.Location = new System.Drawing.Point(491, 15);
             this.groupBox2.Name = "groupBox2";
             this.groupBox2.Size = new System.Drawing.Size(417, 79);
@@ -694,16 +692,6 @@
             this.checkBoxMuted.TabIndex = 0;
             this.checkBoxMuted.Text = "Mute at Startup";
             this.checkBoxMuted.UseVisualStyleBackColor = true;
-            //
-            // checkBoxShowConsole
-            //
-            this.checkBoxShowConsole.AutoSize = true;
-            this.checkBoxShowConsole.Location = new System.Drawing.Point(180, 36);
-            this.checkBoxShowConsole.Name = "checkBoxShowConsole";
-            this.checkBoxShowConsole.Size = new System.Drawing.Size(180, 20);
-            this.checkBoxShowConsole.TabIndex = 1;
-            this.checkBoxShowConsole.Text = "Show Console Window";
-            this.checkBoxShowConsole.UseVisualStyleBackColor = true;
             //
             // groupBox4
             //
@@ -864,7 +852,6 @@
         private System.Windows.Forms.Label label5;
         private opentuner.Utilities.CustomGroupBox groupBox2;
         public opentuner.FlexCheckBox checkBoxMuted;
-        public opentuner.FlexCheckBox checkBoxShowConsole;
         private opentuner.FlexButton btnBrowseFolder1;
         private System.Windows.Forms.TextBox txtVideoPath;
         private System.Windows.Forms.Label label9;

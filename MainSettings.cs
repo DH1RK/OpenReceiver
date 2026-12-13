@@ -31,11 +31,6 @@ namespace opentuner
         // changing it via Settings only takes effect on the next app start.
         public string libmpv_path = @"D:\Video\mpv-dev-x86_64-20260903\";
 
-        // Shows/hides a console window alongside the GUI for live Serilog console-sink output and
-        // raw Console.WriteLine() debug lines (both otherwise invisible - the app is built as a
-        // GUI-subsystem exe). Read once at startup, before Serilog is configured (see Program.cs).
-        public bool show_console_window = false;
-
         [Group("Settings 2")]
         public bool enable_spectrum_checkbox = true;
         public bool enable_chatform_checkbox = true;
