@@ -91,7 +91,6 @@ namespace opentuner
             checkStationText.Checked = _settings.station_text_auto;
             txtStationTextSeconds.Text = _settings.station_text_seconds.ToString();
             txtStationTextFont.Text = _settings.station_text_font.ToString();
-            checkBoxShowConsole.Checked = _settings.show_console_window;
 
             txtFfmpegPath.Text = _settings.ffmpeg_path;
             txtLibmpvPath.Text = _settings.libmpv_path;
@@ -110,7 +109,7 @@ namespace opentuner
         // Source" with the default source and the frame "Open Tuner Settings" are merged into it).
         private void BuildMainSettings()
         {
-            groupBox2.Text = "Main Settings (Mute, Console: after restart; a command line option wins over these)";
+            groupBox2.Text = "Main Settings (Mute: after restart; a command line option wins over these)";
             groupBox2.Location = new Point(16, 15);
             groupBox2.Size = new Size(892, 184);
 
@@ -123,8 +122,6 @@ namespace opentuner
 
             checkBoxMuted.Text = "Mute at startup";
             checkBoxMuted.Location = new Point(420, 38);
-            checkBoxShowConsole.Text = "Show console window";
-            checkBoxShowConsole.Location = new Point(620, 38);
 
             checkConnectAtStart = new FlexCheckBox { Text = "Connect the source at start", AutoSize = true, Location = new Point(24, 74) };
             checkNoSave = new FlexCheckBox { Text = "Do not save settings when closing", AutoSize = true, Location = new Point(300, 74) };
@@ -280,9 +277,6 @@ namespace opentuner
                 _settings.station_text_seconds = text_seconds;
             if (int.TryParse(txtStationTextFont.Text, out int text_font) && text_font >= 8 && text_font <= 24)
                 _settings.station_text_font = text_font;
-            // Takes effect on the next app start - AllocConsole() runs before Serilog is
-            // configured in Program.cs, well before this dialog can even be shown.
-            _settings.show_console_window = checkBoxShowConsole.Checked;
 
             // Both also only take effect on the next app start (see Program.cs - read once via
             // early_settings, before Engine.Start()/first libmpv P/Invoke call).

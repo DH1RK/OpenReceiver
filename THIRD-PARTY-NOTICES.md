@@ -62,7 +62,6 @@ If the user switches "Translate" on in the Wideband Chat, the text of the chat m
 | MQTTnet | 5.2.0.1603 | MIT | https://github.com/dotnet/MQTTnet |
 | Newtonsoft.Json | 13.0.4 | MIT | https://www.newtonsoft.com/json |
 | Serilog | 4.4.0 | Apache-2.0 | https://serilog.net/ |
-| Serilog.Sinks.Console | 6.1.1 | Apache-2.0 | https://github.com/serilog/serilog-sinks-console |
 | Serilog.Sinks.File | 7.0.0 | Apache-2.0 | https://serilog.net/ |
 | SharpGen.Runtime, SharpGen.Runtime.COM | 2.4.2-beta | MIT | https://github.com/SharpGenTools/SharpGenTools |
 | SocketIOClient, SocketIOClient.Common, SocketIOClient.Serializer | 4.0.5, 4.0.0, 4.0.0.1 | MIT | https://github.com/doghappy/socket.io-client-csharp |

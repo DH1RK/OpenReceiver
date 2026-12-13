@@ -434,7 +434,7 @@ namespace opentuner.MediaSources.WinterHill
 
         public void SetRFPort(int device, int port)
         {
-            Console.WriteLine("Set Device: " + device.ToString() + "," + port.ToString());
+            Log.Information("Set Device: {Device},{Port}", device, port);
             _settings.RFPort[device] = (uint)port;
 
             SetFrequency(device, (uint)_current_frequency[device], (uint)_current_sr[device], false);

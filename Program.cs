@@ -19,15 +19,6 @@ namespace opentuner
         public static LoggingLevelSwitch levelSwitch;
         public static bool BreakOnStall;
 
-        [DllImport("user32.dll")]
-        private static extern bool ShowWindow([In] IntPtr hWnd, [In] int nCmdShow);
-
-        [DllImport("kernel32.dll")]
-        static extern IntPtr GetConsoleWindow();
-
-        [DllImport("kernel32.dll")]
-        static extern bool AllocConsole();
-
         [DllImport("kernel32.dll", CharSet = CharSet.Auto, SetLastError = true)]
         static extern bool SetDllDirectory(string lpPathName);
 
@@ -78,12 +69,7 @@ namespace opentuner
                         break;
 
                     case "--hideconsolewindow":
-                        // minimize console window
-                        IntPtr handle = GetConsoleWindow();
-                        if (handle != IntPtr.Zero)
-                        {
-                            ShowWindow(handle, 0);
-                        }
+                        // there is no console window any more; still accepted so that existing shortcuts and scripts work
                         break;
 
                     default:
@@ -124,17 +110,9 @@ namespace opentuner
                     break;
             }
 
-            // Loaded once, this early, so show_console_window can take effect before Serilog's
-            // Console sink is built below (AllocConsole() after that point wouldn't retroactively
-            // redirect a sink that already captured the old, console-less stdout handle) - reused
-            // further down for ffmpeg_path instead of loading settings a second time.
+            // Loaded once, this early: needed for the player paths below, before the first use of the libraries
             var settingsManager = new SettingsManager<MainSettings>(opentuner.MediaSources.Minitiouner.BoardTable.MainSettingsName());
             MainSettings early_settings = settingsManager.LoadSettings(new MainSettings());
-
-            if (early_settings.show_console_window)
-            {
-                AllocConsole();
-            }
 
             // First-run guidance: ffmpeg is needed unconditionally (Engine.Start below always
             // loads it, regardless of which player any tuner is set to), libmpv only if MPV is
@@ -170,7 +148,6 @@ namespace opentuner
 
             Log.Logger = new LoggerConfiguration()
                 .MinimumLevel.ControlledBy(levelSwitch)
-                .WriteTo.Console()
                 .WriteTo.File("logs\\ot_log_" + DateTime.Now.ToString("yyyy-dd-M--HH-mm-ss") + (opentuner.MediaSources.Minitiouner.BoardTable.Instance > 1 ? "_i" + opentuner.MediaSources.Minitiouner.BoardTable.Instance : "") + ".txt")
                 .CreateLogger();
 
