@@ -61,6 +61,7 @@ The version of the plugin is in the Stream Deck software under Preferences > Plu
 
 | Plugin | OpenTuner | Change |
 |---|---|---|
+| 0.2.1.0 | D02.00 | Runs on Node.js 24 (before: 20); no change in the functions. |
 | 0.2.0.0 | D01.01 | The port is a setting of each key (field *Port*, empty = 8765), so keys can control different OpenTuner instances; a port that was set globally before is no longer used, enter it in the keys. |
 | 0.1.0.0 | D00.12, D01.00 | First version: select, mute, mute all, tab, view and volume. |
 ## If it does not work
