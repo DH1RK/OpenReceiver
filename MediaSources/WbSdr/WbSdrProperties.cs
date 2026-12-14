@@ -22,47 +22,47 @@ namespace opentuner.MediaSources.WbSdr
         private Control _parent;
 
         private DynamicPropertyGroup _source_properties;
-        private readonly DynamicPropertyGroup[] _tuner_properties = new DynamicPropertyGroup[Tuners];
+        private readonly DynamicPropertyGroup[] _tuner_properties = new DynamicPropertyGroup[MaxTuners];
         private ContextMenuStrip _contextMenu;
         private List<TunerControlForm> _tuner_forms;
         private List<StoredFrequency> _frequency_presets;
 
         // "TS Info" tab next to "Properties" (MainForm adds it via GetExtraTabs)
         private Panel _tsinfo_panel;
-        private readonly TsInfoTunerView[] _tsinfo_views = new TsInfoTunerView[Tuners];
+        private readonly TsInfoTunerView[] _tsinfo_views = new TsInfoTunerView[MaxTuners];
 
         // "Expert" tab (#336): constellation, MER gauge and the error counts of the receiver, two tuners per page
         private Panel _expert_panel;
-        private readonly Panel[] _expert_pages = new Panel[Tuners / 2];
-        private readonly ExpertTunerView[] _expert_views = new ExpertTunerView[Tuners];
-        private readonly ulong[] _blocks_bad_before = new ulong[Tuners];
+        private readonly Panel[] _expert_pages = new Panel[MaxTuners / 2];
+        private readonly ExpertTunerView[] _expert_views = new ExpertTunerView[MaxTuners];
+        private readonly ulong[] _blocks_bad_before = new ulong[MaxTuners];
         private readonly float[] _constellation_buffer = new float[2 * 128];
 
         // "Special" tab (#336): frequency and symbol rate by digits, the symbol rate buttons and the memories, two tuners per page like the others
         private Panel _special_panel;
-        private readonly Panel[] _special_pages = new Panel[Tuners / 2];
-        private readonly FrequencyTunerView[] _frequency_views = new FrequencyTunerView[Tuners];
+        private readonly Panel[] _special_pages = new Panel[MaxTuners / 2];
+        private readonly FrequencyTunerView[] _frequency_views = new FrequencyTunerView[MaxTuners];
 
         // Two tuners per page, 1 and 2 or 3 and 4, the pair of the tuner that was selected last (click on its video). The video
         // fields are in the same order, see VideoGridByColumns.
         private const int TunersPerPage = 2;
-        private readonly Panel[] _property_pages = new Panel[Tuners / TunersPerPage];
-        private readonly Panel[] _tsinfo_pages = new Panel[Tuners / TunersPerPage];
+        private readonly Panel[] _property_pages = new Panel[MaxTuners / TunersPerPage];
+        private readonly Panel[] _tsinfo_pages = new Panel[MaxTuners / TunersPerPage];
 
         private System.Windows.Forms.Timer _status_timer;
-        private readonly DateTime[] _offset_logged = new DateTime[WbSdrSource.Tuners];     // when the carrier offset of a tuner was last written to the log (#325)
+        private readonly DateTime[] _offset_logged = new DateTime[MaxTuners];     // when the carrier offset of a tuner was last written to the log (#325)
         private const int StatusIntervalMs = 250;
         private const int UnlockedPolls = 6;    // the video only stops after this many status polls without a lock
 
-        private readonly string[] _refused = new string[Tuners];        // why the library did not take the tuner, else null
-        private readonly int[] _unlocked_polls = new int[Tuners];
+        private readonly string[] _refused = new string[MaxTuners];        // why the library did not take the tuner, else null
+        private readonly int[] _unlocked_polls = new int[MaxTuners];
 
-        private readonly string[] _last_service_name = new string[] { "", "", "", "" };
-        private readonly string[] _last_service_provider = new string[] { "", "", "", "" };
-        private readonly string[] _last_mer = new string[] { "", "", "", "" };
-        private readonly string[] _last_margin = new string[] { "", "", "", "" };
-        private readonly string[] _last_video_codec = new string[] { "", "", "", "" };
-        private readonly string[] _last_audio_codec = new string[] { "", "", "", "" };
+        private readonly string[] _last_service_name = Enumerable.Repeat("", MaxTuners).ToArray();
+        private readonly string[] _last_service_provider = Enumerable.Repeat("", MaxTuners).ToArray();
+        private readonly string[] _last_mer = Enumerable.Repeat("", MaxTuners).ToArray();
+        private readonly string[] _last_margin = Enumerable.Repeat("", MaxTuners).ToArray();
+        private readonly string[] _last_video_codec = Enumerable.Repeat("", MaxTuners).ToArray();
+        private readonly string[] _last_audio_codec = Enumerable.Repeat("", MaxTuners).ToArray();
 
         public override bool VideoGridByColumns { get { return true; } }
 
@@ -92,10 +92,63 @@ namespace opentuner.MediaSources.WbSdr
             return "Properties";
         }
 
+        // With more than four tuners the tabs show two of them: the chosen one on top, the one chosen before it below.
+        // Up to four they are shown in pairs (1-2, 3-4).
+        private bool LastTwoTabs => Tuners > 4;
+        private int PageCount => LastTwoTabs ? 1 : (Tuners + 1) / TunersPerPage;
+        private int PageOf(int tuner) => LastTwoTabs ? 0 : tuner / TunersPerPage;
+        private readonly int[] _shown_tuners = { 0, 1 };
+
+        private void ShowLastTuner(int tuner)
+        {
+            if (!LastTwoTabs || tuner == _shown_tuners[0])
+                return;
+
+            _shown_tuners[1] = _shown_tuners[0];
+            _shown_tuners[0] = tuner;
+            ArrangeShownTuners();
+        }
+
+        private void ArrangeShownTuners()
+        {
+            if (!LastTwoTabs)
+                return;
+
+            for (int c = 0; c < Tuners; c++)
+            {
+                bool shown = c == _shown_tuners[0] || c == _shown_tuners[1];
+                foreach (Control box in BoxesOf(c))
+                    box.Visible = shown;
+            }
+
+            // docked to the top: the control with the highest index is on top
+            foreach (int tuner in new[] { _shown_tuners[1], _shown_tuners[0] })
+            {
+                foreach (Control box in BoxesOf(tuner))
+                    box.Parent?.Controls.SetChildIndex(box, box.Parent.Controls.Count - 1);
+            }
+
+            // the chosen tuner is seen at once, also in a tab that was scrolled down
+            foreach (Panel page in new[] { _property_pages[0], _tsinfo_pages[0], _expert_pages[0], _special_pages[0] })
+            {
+                if (page != null)
+                    page.AutoScrollPosition = Point.Empty;
+            }
+        }
+
+        private IEnumerable<Control> BoxesOf(int tuner)
+        {
+            return new[] { _tuner_properties[tuner]?.Box, _tsinfo_views[tuner]?.Box, _expert_views[tuner]?.Box, _frequency_views[tuner]?.Box }
+                .Where(box => box != null);
+        }
+
         public override void SetTunerHighlight(int device, Color color)
         {
             if (device >= 0)
-                ShowTunerPair(device / TunersPerPage);
+            {
+                ShowLastTuner(device);
+                ShowTunerPair(PageOf(device));
+            }
 
             for (int c = 0; c < Tuners; c++)
             {
@@ -137,7 +190,7 @@ namespace opentuner.MediaSources.WbSdr
             _contextMenu.Opening += contextMenu_Opening;
 
             // the pages of the tuner pairs fill the panel, the group of the SDR docks above them (added after them)
-            for (int page = 0; page < _property_pages.Length; page++)
+            for (int page = 0; page < PageCount; page++)
             {
                 _property_pages[page] = NewPairPanel();
                 _parent.Controls.Add(_property_pages[page]);
@@ -145,7 +198,7 @@ namespace opentuner.MediaSources.WbSdr
 
             for (int c = Tuners - 1; c >= 0; c--)
             {
-                var group = new DynamicPropertyGroup("Tuner " + (c + 1), _property_pages[c / TunersPerPage]);
+                var group = new DynamicPropertyGroup("Tuner " + (c + 1), _property_pages[PageOf(c)]);
                 _tuner_properties[c] = group;
                 group.setID(c);     // set this before creating any items
                 group.OnSlidersChanged += OnSlidersChanged;
@@ -186,7 +239,7 @@ namespace opentuner.MediaSources.WbSdr
             // "TS Info" tab: the view stacks itself by the order of creation: first tuner on top
             _tsinfo_panel = new Panel();
             _tsinfo_panel.Dock = DockStyle.Fill;
-            for (int page = 0; page < _tsinfo_pages.Length; page++)
+            for (int page = 0; page < PageCount; page++)
             {
                 _tsinfo_pages[page] = NewPairPanel();
                 _tsinfo_panel.Controls.Add(_tsinfo_pages[page]);
@@ -194,20 +247,20 @@ namespace opentuner.MediaSources.WbSdr
             for (int c = 0; c < Tuners; c++)
             {
                 int tuner = c;
-                _tsinfo_views[c] = new TsInfoTunerView("Tuner " + (c + 1), _tsinfo_pages[c / TunersPerPage], () => _ts_parsers[tuner]);
+                _tsinfo_views[c] = new TsInfoTunerView("Tuner " + (c + 1), _tsinfo_pages[PageOf(c)], () => _ts_parsers[tuner]);
             }
 
             // "Expert" tab, built like the TS Info tab (the views stack by the order of creation: the first tuner on top)
             _expert_panel = new Panel();
             _expert_panel.Dock = DockStyle.Fill;
-            for (int page = 0; page < _expert_pages.Length; page++)
+            for (int page = 0; page < PageCount; page++)
             {
                 _expert_pages[page] = NewPairPanel();
                 _expert_panel.Controls.Add(_expert_pages[page]);
             }
             for (int c = 0; c < Tuners; c++)
             {
-                _expert_views[c] = new ExpertTunerView("Tuner " + (c + 1), _expert_pages[c / 2], false, true) { HistoryTuner = c };
+                _expert_views[c] = new ExpertTunerView("Tuner " + (c + 1), _expert_pages[PageOf(c)], false, true) { HistoryTuner = c };
                 _expert_views[c].AddStatusLeds(
                     ("LOCK", "Locked and decoding"),
                     ("HEADER", "Partly locked: the signal is found, not decoding yet"),
@@ -224,7 +277,7 @@ namespace opentuner.MediaSources.WbSdr
             // "Special" tab, built like the TS Info tab
             _special_panel = new Panel();
             _special_panel.Dock = DockStyle.Fill;
-            for (int page = 0; page < _special_pages.Length; page++)
+            for (int page = 0; page < PageCount; page++)
             {
                 _special_pages[page] = NewPairPanel();
                 _special_panel.Controls.Add(_special_pages[page]);
@@ -232,7 +285,7 @@ namespace opentuner.MediaSources.WbSdr
             for (int c = 0; c < Tuners; c++)      // the view stacks itself by the order of creation: first tuner on top
             {
                 int tuner = c;
-                var view = new FrequencyTunerView("Tuner " + (c + 1), _special_pages[c / 2], false, true, true, true, false, true);
+                var view = new FrequencyTunerView("Tuner " + (c + 1), _special_pages[PageOf(c)], false, true, true, true, false, true);
                 view.FrequencySelected += frequency => TuneByDigits(tuner, frequency, 0);
                 view.SymbolRateSelected += rate => TuneByDigits(tuner, 0, rate);
                 view.MemoryRecall += slot => RecallMemory(tuner, slot);
@@ -251,8 +304,9 @@ namespace opentuner.MediaSources.WbSdr
             ShowMemories();
             ShowPidChoices();
             ShowPidMemories();
+            ArrangeShownTuners();
 
-            // the SDR has one line here, everything else is in the live window (right click, or Source Settings): more room for the tuners
+            // the SDR has one line here, everything else is in the live window (right click, or WB SDR Live in the menu): more room for the tuners
             _source_properties = new DynamicPropertyGroup("SDR", _parent);
             _source_properties.setID(99);
             var sdrMenu = new ContextMenuStrip();
@@ -300,10 +354,10 @@ namespace opentuner.MediaSources.WbSdr
         }
 
         // What the Expert tab shows: the receiver reports no chip registers, so the view without them is used (as with Longmynd)
-        private readonly ulong[] _cc_before = new ulong[Tuners];     // for the lamps of the Expert tab (#340)
-        private readonly ulong[] _lost_before = new ulong[Tuners];
-        private readonly ulong[] _cc_at_lock = new ulong[Tuners];      // the counters when the tuner was last without a lock
-        private readonly ulong[] _lost_at_lock = new ulong[Tuners];
+        private readonly ulong[] _cc_before = new ulong[MaxTuners];     // for the lamps of the Expert tab (#340)
+        private readonly ulong[] _lost_before = new ulong[MaxTuners];
+        private readonly ulong[] _cc_at_lock = new ulong[MaxTuners];      // the counters when the tuner was last without a lock
+        private readonly ulong[] _lost_at_lock = new ulong[MaxTuners];
 
         private void UpdateExpert(int c, OtSdrNative.ChannelStatus status, bool locked, double cn_needed)
         {
@@ -398,8 +452,8 @@ namespace opentuner.MediaSources.WbSdr
         }
 
         // The video and audio PIDs the analysis found in the stream of each tuner (set about once a second by UpdateFoundPids).
-        private readonly HashSet<int>[] _found_pid_sets = new HashSet<int>[] { new HashSet<int>(), new HashSet<int>(), new HashSet<int>(), new HashSet<int>() };
-        private readonly long[] _pid_scan_ticks = new long[Tuners];
+        private readonly HashSet<int>[] _found_pid_sets = Enumerable.Range(0, MaxTuners).Select(i => new HashSet<int>()).ToArray();
+        private readonly long[] _pid_scan_ticks = new long[MaxTuners];
 
         private HashSet<int> PidsReachingPlayer(int tuner, bool auto, int video_pid, int audio_pid)
         {
@@ -420,11 +474,11 @@ namespace opentuner.MediaSources.WbSdr
                 .SetEquals(PidsReachingPlayer(tuner, auto, video_pid, audio_pid));
 
             if (_settings.PidAuto == null || _settings.PidAuto.Length < Tuners)
-                _settings.PidAuto = new bool[] { true, true, true, true };
+                _settings.PidAuto = Enumerable.Repeat(true, MaxTuners).ToArray();
             if (_settings.VideoPid == null || _settings.VideoPid.Length < Tuners)
-                _settings.VideoPid = new int[Tuners];
+                _settings.VideoPid = new int[MaxTuners];
             if (_settings.AudioPid == null || _settings.AudioPid.Length < Tuners)
-                _settings.AudioPid = new int[Tuners];
+                _settings.AudioPid = new int[MaxTuners];
 
             _settings.PidAuto[tuner] = auto;
             _settings.VideoPid[tuner] = video_pid;
@@ -864,8 +918,8 @@ namespace opentuner.MediaSources.WbSdr
             _rate_msps = double.NaN;
         }
 
-        private readonly bool[] _mer_locked = new bool[Tuners];     // for the trace of the live window (#325)
-        private readonly double[] _mer_now = new double[Tuners];
+        private readonly bool[] _mer_locked = new bool[MaxTuners];     // for the trace of the live window (#325)
+        private readonly double[] _mer_now = new double[MaxTuners];
         private double _radio_gain = -1000;         // the gain of the radio now, for the level of the tuners (#336)
         private double _radio_peak = -200;          // and the ADC peak and the lost samples, for the curves (#340)
         private long _radio_lost = -1;
@@ -886,7 +940,7 @@ namespace opentuner.MediaSources.WbSdr
                 return;
             }
 
-            _live_form = new WbSdrLiveForm(SetGain, ShowSettingsDialog);
+            _live_form = new WbSdrLiveForm(SetGain, Tuners);
             _live_form.FormClosed += (sender, e) => _live_form = null;
             _live_form.FormClosing += (sender, e) =>
             {
@@ -1176,7 +1230,7 @@ namespace opentuner.MediaSources.WbSdr
 
         // ---- media controls and audio ----
 
-        private readonly int[] _previous_volume = new int[Tuners];      // what Unmute goes back to
+        private readonly int[] _previous_volume = new int[MaxTuners];      // what Unmute goes back to
 
         private void OnMediaButtonPressed(string key, int function)
         {

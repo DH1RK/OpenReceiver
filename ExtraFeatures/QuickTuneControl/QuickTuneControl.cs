@@ -27,6 +27,15 @@ namespace opentuner.ExtraFeatures.QuickTuneControl
 
             _udpListeners = new UdpListener[VideoSource.GetVideoSourceCount()];
 
+            // a source with more receivers than ports in the settings (#337): the further ones follow the last port
+            if (_settings.UDPListenPorts.Length < _udpListeners.Length)
+            {
+                int known = _settings.UDPListenPorts.Length;
+                Array.Resize(ref _settings.UDPListenPorts, _udpListeners.Length);
+                for (int c = known; c < _udpListeners.Length; c++)
+                    _settings.UDPListenPorts[c] = _settings.UDPListenPorts[c - 1] + 1;
+            }
+
             // udp listener
             for (int c = 0; c < _udpListeners.Length; c++) 
             {

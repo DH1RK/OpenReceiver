@@ -75,7 +75,7 @@ namespace opentuner
 
         private bool source_connected = false;
 
-        SplitterPanel[] video_panels = new SplitterPanel[4];
+        Control[] video_panels = new Control[12];     // the fields of the videos, by their grid position
 
         bool properties_hidden = false;
         bool ExtraTool_hidden = false;
@@ -180,13 +180,13 @@ namespace opentuner
 
                     case "--hidevideoinfo":
                         _cli_overrides.Add("videoinfo");
-                        for (int j = 0; j < 4; j++)
+                        for (int j = 0; j < _settings.show_video_info.Length; j++)
                             _settings.show_video_info[j] = false;
                         break;
 
                     case "--showvideoinfo":
                         _cli_overrides.Add("videoinfo");
-                        for (int j = 0; j < 4; j++)
+                        for (int j = 0; j < _settings.show_video_info.Length; j++)
                             _settings.show_video_info[j] = true;
                         break;
 
@@ -333,6 +333,11 @@ namespace opentuner
             link_amsat_forum.Click += (s, e) => opentuner.Utilities.CommonFunctions.OpenUrl("https://forum.amsat-dl.org/index.php?board/5-wb-transponder/");
             groupBox3.Controls.Add(link_amsat_forum);
 
+            _source_setup_item = new ToolStripMenuItem();
+            _source_setup_item.Click += (s, e) => videoSource?.ShowSetup();
+            _source_tuner_item = new ToolStripMenuItem();
+            _source_tuner_item.Click += (s, e) => videoSource?.ShowTunerSetup();
+
             // all the settings dialogs are entries of the menu bar next to "Main" on the start page (#217)
             SettingsInMenuBar(true);
 
@@ -365,6 +370,7 @@ namespace opentuner
             splitContainer1.Panel1.Controls.Add(_tab_strip);   // added after the TabControl (Dock Fill), so it docks at the top
 
             BuildMuteAllButton();
+            BuildTunerBar();
             WireSplitterReset(splitContainer3, splitContainer3_MouseDoubleClick);
             WireSplitterReset(splitContainer4, splitContainer4_MouseDoubleClick);
             WireSplitterReset(splitContainer5, splitContainer5_MouseDoubleClick);
@@ -380,6 +386,7 @@ namespace opentuner
 
             _settingsManager = new SettingsManager<MainSettings>(opentuner.MediaSources.Minitiouner.BoardTable.MainSettingsName());
             _settings = (_settingsManager.LoadSettings(_settings));
+            _settings.FillVideoLists();
             ExpertTunerView.OpenSections = _settings.expert_open_status;     // the views change it, saved with the settings
 
             // The first start of an instance: its file is a copy of the one of instance 1. The window of instance 1 and its "Keep window
@@ -574,6 +581,8 @@ namespace opentuner
 
                 batc_spectrum.updateSignalCallsign(callsign, freq/1000, sr/1000);
                 batc_spectrum.SetTunerLock(video_nr, properties.demod_locked);
+                if (properties.demod_locked)
+                    batc_spectrum.SetTunerName(video_nr, callsign);
 
                 // A source can be tuned from outside: a Longmynd that already runs on a frequency when OpenTuner starts, or one that is
                 // changed at the Longmynd. The grey block of the tuner in the spectrum follows what the source reports, unless the report
@@ -925,6 +934,7 @@ namespace opentuner
                 return;
 
             batc_spectrum.MarkTuner(tuner, frequency_khz, symbol_rate);
+            batc_spectrum.HoldByHand(tuner);
         }
 
         // A tuner was stopped by hand (Stop TS button, S key, menu of the video): its mark (block and number) leaves the spectrum (#253).
@@ -981,6 +991,13 @@ namespace opentuner
 
             videoSource.SetTunerHighlight(video_nr, color);
             _selected_tuner = video_nr;
+            if (batc_spectrum != null)
+                batc_spectrum.SelectedTuner = video_nr;
+            if (video_nr < _chosen_at.Length)
+            {
+                _chosen_at[video_nr] = DateTime.Now;
+                UpdateVideoGrid();
+            }
 
             for (int i = 0; i < info_display.Count; i++)
             {
@@ -1110,6 +1127,10 @@ namespace opentuner
             _settings.gui_window_x = bounds.Left;
             _settings.gui_window_y = bounds.Top;
         }
+
+        // the second menu entry of a connected source, placed by SettingsInMenuBar
+        private ToolStripMenuItem _source_setup_item;
+        private ToolStripMenuItem _source_tuner_item;
 
         private void sourceSettingsToolStripMenuItem_Click(object sender, EventArgs e)
         {
@@ -1429,7 +1450,12 @@ namespace opentuner
         {
             if (e.Button == MouseButtons.Left)
             {
-                SelectTuner((int)((Control)sender).Tag);
+                int clicked = (int)((Control)sender).Tag;
+                SelectTuner(clicked);
+
+                // (#337) the field of a free tuner offers the signals of the spectrum
+                if (batc_spectrum != null && _fullscreen_form == null && batc_spectrum.TunerFree(clicked))
+                    batc_spectrum.ShowSignalMenu(clicked, (Control)sender, e.Location);
                 return;
             }
 
@@ -1488,6 +1514,9 @@ namespace opentuner
                     var stop_item = new ToolStripMenuItem("Stop decoder", null, (s, ev) => StopDecoder(video_nr));
                     stop_item.ShortcutKeyDisplayString = "S";
                     menu.Items.Add(stop_item);
+                    bool? notched = batc_spectrum?.TunerNotched(video_nr);
+                    if (notched.HasValue)
+                        menu.Items.Add(new ToolStripMenuItem(notched.Value ? "Remove notch" : "Notch channel", null, (s, ev) => batc_spectrum.ToggleNotchOfTuner(video_nr)) { ShortcutKeyDisplayString = "N" });
                 }
 
                 // ... and the text the station sends, if it sends one
@@ -1684,13 +1713,14 @@ namespace opentuner
         }
 
         // The keys of a video: U = UDP stream, Shift+U = steady stream, Shift+R = recording, M = mute, S = stop decoder (same as the buttons of the Properties group),
-        // L / C / R = audio left / centre / right (#257, the balance of this tuner), T = the station's text on / off (#341).
+        // L / C / R = audio left / centre / right (#257, the balance of this tuner), T = the station's text on / off (#341),
+        // N = notch the channel of this tuner (the spectrum leaves it out and its tuners stop, #337).
         private static bool IsVideoKey(Keys key)
         {
             switch (key)
             {
                 case Keys.U: case Keys.U | Keys.Shift: case Keys.R | Keys.Shift: case Keys.M: case Keys.S:
-                case Keys.L: case Keys.C: case Keys.R: case Keys.T:
+                case Keys.L: case Keys.C: case Keys.R: case Keys.T: case Keys.N:
                     return true;
             }
 
@@ -1705,6 +1735,7 @@ namespace opentuner
                 case Keys.U | Keys.Shift: ToggleSteadyStream(video_nr); break;
                 case Keys.R | Keys.Shift: ToggleRecording(video_nr); break;
                 case Keys.S: StopDecoder(video_nr); break;
+                case Keys.N: batc_spectrum?.ToggleNotchOfTuner(video_nr); break;
                 case Keys.T: ToggleStationText(video_nr); break;
                 case Keys.L: SetVideoBalance(video_nr, AudioBalance.Left); break;
                 case Keys.C: SetVideoBalance(video_nr, AudioBalance.Centre); break;
@@ -1978,6 +2009,12 @@ namespace opentuner
         // streams get the rest, but at least a fifth of the area.
         private void FitLargeVideo()
         {
+            if (_big_grid != null)
+            {
+                FitLargeInBigGrid();
+                return;
+            }
+
             if (_large_video < 0 || _large_only || splitContainer3.Panel2Collapsed || splitContainer3.Width <= 0)
                 return;
 
@@ -2046,6 +2083,14 @@ namespace opentuner
         {
             if (!CanChangeVideoLayout || video_nr < 0 || video_nr >= _video_parts.Count)
                 return;
+
+            if (_big_grid != null)
+            {
+                _large_video = video_nr;
+                _large_only = only_this;
+                ArrangeBigGrid();
+                return;
+            }
 
             int count = _video_parts.Count;
             var others = Enumerable.Range(0, count).Where(i => i != video_nr).ToList();
@@ -2130,7 +2175,7 @@ namespace opentuner
         {
             if (_large_video >= 0)
                 ShowVideoGrid(true);
-            else
+            else if (_big_grid == null)
                 ResetGridSplitters();
         }
 
@@ -2139,6 +2184,14 @@ namespace opentuner
         {
             if (_large_video < 0)
                 return;
+
+            if (_big_grid != null)
+            {
+                _large_video = -1;
+                _large_only = false;
+                ArrangeBigGrid();
+                return;
+            }
 
             SuspendLayout();
             try
@@ -2249,21 +2302,9 @@ namespace opentuner
 
             _video_parts.Clear();
             _large_video = -1;
+            RemoveBigGrid();
 
-            if (amount == 4 && !(videoSource != null && videoSource.VideoGridByColumns))
-            {
-                video_panels[0] = splitContainer4.Panel1;
-                video_panels[2] = splitContainer5.Panel1;
-                video_panels[1] = splitContainer4.Panel2;
-                video_panels[3] = splitContainer5.Panel2;
-            }
-            else
-            {
-                video_panels[0] = splitContainer4.Panel1;
-                video_panels[1] = splitContainer5.Panel1;
-                video_panels[2] = splitContainer4.Panel2;
-                video_panels[3] = splitContainer5.Panel2;
-            }
+            BuildBigGrid(amount);
 
             for (int c = 0; c < amount; c++)
             {
@@ -2285,21 +2326,11 @@ namespace opentuner
             splitContainer4.Visible = true;
             splitContainer5.Visible = true;
 
-            switch (amount)
-            {
-                case 1:
-                    splitContainer4.Panel2Collapsed = true;
-                    splitContainer4.Panel2.Hide();
-                    splitContainer3.Panel2Collapsed = true;
-                    splitContainer3.Panel2.Hide();
-                    break;
-                case 2:
-                    splitContainer4.Panel2Collapsed = true;
-                    splitContainer4.Panel2.Hide();
-                    splitContainer5.Panel2Collapsed = true;
-                    splitContainer5.Panel2.Hide();
-                    break;
-            }
+            // all videos sit in the grid, in the field on the top left
+            splitContainer4.Panel2Collapsed = true;
+            splitContainer4.Panel2.Hide();
+            splitContainer3.Panel2Collapsed = true;
+            splitContainer3.Panel2.Hide();
         }
 
         private void DisconnectCurrentSource()
@@ -2312,11 +2343,20 @@ namespace opentuner
         // has little room, so they go into the menu "Main", behind its first separator (with the dots of a drop-down entry).
         private void SettingsInMenuBar(bool in_bar)
         {
+            // a connected source can name its entry and have a second one (#337)
+            string connected_settings = in_bar ? null : videoSource?.ConnectedSettingsText;
+            string connected_setup = in_bar ? null : videoSource?.ConnectedSetupText;
+            _source_setup_item.Available = connected_setup != null;
+            string connected_tuners = in_bar ? null : videoSource?.ConnectedTunerSetupText;
+            _source_tuner_item.Available = connected_tuners != null;
+
             var entries = new (ToolStripMenuItem item, string bar_text, string menu_text)[]
             {
                 (settingsToolStripMenuItem, "Main Settings", "Main Settings..."),
                 (hardwareInfoToolStripMenuItem, "Hardware Info", "Hardware Info..."),
-                (sourceSettingsToolStripMenuItem, "Source Settings", "Source Settings"),
+                (sourceSettingsToolStripMenuItem, "Source Settings", connected_settings ?? "Source Settings"),
+                (_source_setup_item, connected_setup, connected_setup + "..."),
+                (_source_tuner_item, connected_tuners, connected_tuners + "..."),
                 (spectrumSettingsToolStripMenuItem, "BATC Spectrum Settings", "BATC Spectrum Settings..."),
                 (chatSettingsToolStripMenuItem, "Wideband Chat Settings", "Wideband Chat Settings..."),
                 (mqttSettingsToolStripMenuItem, "MQTT Settings", "MQTT Settings..."),
@@ -2415,7 +2455,7 @@ namespace opentuner
                 splitContainer2.Panel2Collapsed = false;
                 splitContainer2.Panel2.Enabled = true;
                 splitContainer2.Panel2.Show();
-                ApplySpectrumHeight(videoSource.GetVideoSourceCount());
+                ApplySpectrumHeight(Math.Min(videoSource.GetVideoSourceCount(), 4));     // as for four tuners
 
                 this.DoubleBuffered = true;
                 DiagnosticsHelper.Measure("Connect: BATC spectrum", () =>
@@ -2425,6 +2465,9 @@ namespace opentuner
                     batc_spectrum.OnSignalSelected += Batc_spectrum_OnSignalSelected;
                     batc_spectrum.OnSpectrumRightClick += Batc_spectrum_OnSpectrumRightClick;
                     batc_spectrum.OnTunerSelected += SelectTuner;
+                    batc_spectrum.StopTunerRequested = StopDecoder;
+                    batc_spectrum.TunerLimit = GridTunerLimit;
+                    batc_spectrum.TunerPinned = rx => videoSource?.IsRecording(rx) == true || videoSource?.IsUdpStreaming(rx) == true;
                     OTSource.TunedByUser -= Source_TunedByUser;   // once, however often the source is connected
                     OTSource.TunedByUser += Source_TunedByUser;
                     OTSource.TunerStopped -= Source_TunerStopped;

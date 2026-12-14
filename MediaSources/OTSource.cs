@@ -38,6 +38,17 @@ namespace opentuner.MediaSources
         // set by the main form before ShowSettings; null = centred on the screen.
         public System.Drawing.Point? SettingsDialogAnchor { get; set; }
 
+        // The main menu of a connected source (#337): the text of the entry that calls ShowSettings (null = "Source Settings")
+        // and of a second entry for settings of its own (null = no such entry), which calls ShowSetup.
+        public virtual string ConnectedSettingsText => null;
+        public virtual string ConnectedSetupText => null;
+        public virtual void ShowSetup() { }
+        // ... and a third entry for the settings of the tuners
+        public virtual string ConnectedTunerSetupText => null;
+        public virtual void ShowTunerSetup() { }
+        // the number of video fields chosen in the tuner bar stays (#337)
+        public virtual bool VideoGridLocked => false;
+
         // Like ShowSettings, but `closed` is called when the user is done: ShowSettings of most sources returns only after
         // its (modal) dialog was closed, a source with several dialogs (MiniTiouner boards) overrides this.
         public virtual void ShowSettings(Action closed)

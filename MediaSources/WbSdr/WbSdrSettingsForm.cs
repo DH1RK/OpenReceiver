@@ -4,6 +4,7 @@
 
 using System;
 using System.Drawing;
+using System.Globalization;
 using System.Windows.Forms;
 
 namespace opentuner.MediaSources.WbSdr
@@ -12,18 +13,18 @@ namespace opentuner.MediaSources.WbSdr
     internal class WbSdrSettingsForm : Form
     {
         private readonly WbSdrSettings _settings;
+        private readonly Action<Form> _showTunerSettings;
 
         private readonly TextBox textSdrAddress = new TextBox();
         private readonly NumericUpDown numericLnbOffset = NewNumber(0, 30000000);
         private readonly NumericUpDown numericCenterFrequency = NewNumber(70000, 30000000);
         private readonly ComboBox comboCaptureMode = new ComboBox();
         private readonly CheckBox checkUseGpu = new CheckBox();
-        private readonly NumericUpDown[] numericTunerFrequency = new NumericUpDown[WbSdrSource.Tuners];
-        private readonly NumericUpDown[] numericTunerSymbolRate = new NumericUpDown[WbSdrSource.Tuners];
 
-        public WbSdrSettingsForm(WbSdrSettings settings)
+        public WbSdrSettingsForm(WbSdrSettings settings, Action<Form> showTunerSettings)
         {
             _settings = settings;
+            _showTunerSettings = showTunerSettings;
 
             Text = "WB SDR-Receiver Settings";
             Font = new Font("Segoe UI Semibold", 10F);
@@ -65,16 +66,10 @@ namespace opentuner.MediaSources.WbSdr
             checkUseGpu.Checked = _settings.UseGpu;
             AddRow(layout, "", checkUseGpu);
 
-            for (int tuner = 0; tuner < WbSdrSource.Tuners; tuner++)
-            {
-                numericTunerFrequency[tuner] = NewNumber(70000, 30000000);
-                numericTunerFrequency[tuner].Value = Limit(numericTunerFrequency[tuner], _settings.DefaultFrequency[tuner]);
-                AddRow(layout, "Tuner " + (tuner + 1) + " frequency (kHz)", numericTunerFrequency[tuner]);
-
-                numericTunerSymbolRate[tuner] = NewNumber(0, 8000);
-                numericTunerSymbolRate[tuner].Value = Limit(numericTunerSymbolRate[tuner], _settings.DefaultSR[tuner]);
-                AddRow(layout, "Tuner " + (tuner + 1) + " symbol rate (kS, 0 = off)", numericTunerSymbolRate[tuner]);
-            }
+            // the tuners have a window of their own
+            var buttonTuners = new Button { Text = "Tuner Settings...", AutoSize = true };
+            buttonTuners.Click += (sender, e) => _showTunerSettings(this);
+            AddRow(layout, "Tuners", buttonTuners);
 
             var buttons = new FlowLayoutPanel();
             buttons.AutoSize = true;
@@ -96,6 +91,19 @@ namespace opentuner.MediaSources.WbSdr
             DarkTheme.ApplyDialog(this);
         }
 
+        // instead of the centre of the screen: at the anchor plus the offset, kept inside the screen (the size is known on load)
+        public void PlaceAt(Point anchor, int offsetX, int offsetY)
+        {
+            StartPosition = FormStartPosition.Manual;
+            Load += (sender, e) =>
+            {
+                var screen = Screen.FromPoint(anchor).WorkingArea;
+                int x = Math.Max(screen.Left, Math.Min(anchor.X + offsetX, screen.Right - Width));
+                int y = Math.Max(screen.Top, Math.Min(anchor.Y + offsetY, screen.Bottom - Height));
+                Location = new Point(x, y);
+            };
+        }
+
         private static NumericUpDown NewNumber(int minimum, int maximum)
         {
             return new NumericUpDown { Minimum = minimum, Maximum = maximum, Width = 120 };
@@ -106,12 +114,13 @@ namespace opentuner.MediaSources.WbSdr
             return Math.Max(control.Minimum, Math.Min(control.Maximum, value));
         }
 
-        private static void AddRow(TableLayoutPanel layout, string label, Control control)
+        private static Label AddRow(TableLayoutPanel layout, string label, Control control)
         {
             var labelCaption = new Label { Text = label, AutoSize = true, Anchor = AnchorStyles.Left };
             control.Anchor = AnchorStyles.Left;
             layout.Controls.Add(labelCaption);
             layout.Controls.Add(control);
+            return labelCaption;
         }
 
         private void buttonOk_Click(object sender, EventArgs e)
@@ -121,12 +130,6 @@ namespace opentuner.MediaSources.WbSdr
             _settings.CenterFrequency = (uint)numericCenterFrequency.Value;
             _settings.CaptureMode = comboCaptureMode.SelectedIndex;
             _settings.UseGpu = checkUseGpu.Checked;
-
-            for (int tuner = 0; tuner < WbSdrSource.Tuners; tuner++)
-            {
-                _settings.DefaultFrequency[tuner] = (uint)numericTunerFrequency[tuner].Value;
-                _settings.DefaultSR[tuner] = (uint)numericTunerSymbolRate[tuner].Value;
-            }
         }
     }
 }

@@ -26,7 +26,15 @@ namespace opentuner.MediaSources.Minitiouner
             Color.FromArgb(0, 120, 215),     // RX 1 blue
             Color.FromArgb(0, 153, 0),       // RX 2 green
             Color.FromArgb(255, 140, 0),     // RX 3 orange
-            Color.FromArgb(148, 0, 211)      // RX 4 violet
+            Color.FromArgb(148, 0, 211),     // RX 4 violet
+            Color.FromArgb(0, 160, 160),     // RX 5 teal
+            Color.FromArgb(214, 51, 132),    // RX 6 pink
+            Color.FromArgb(150, 110, 40),    // RX 7 brown
+            Color.FromArgb(100, 130, 160),   // RX 8 slate
+            Color.FromArgb(128, 128, 0),     // RX 9 olive
+            Color.FromArgb(70, 90, 200),     // RX 10 indigo
+            Color.FromArgb(0, 130, 90),      // RX 11 sea green
+            Color.FromArgb(170, 70, 170)     // RX 12 orchid
         };
 
         // The colour of `over` (RGB) laid on `under` with `alpha` (0..255) of its own.

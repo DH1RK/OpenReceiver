@@ -17,7 +17,7 @@ namespace opentuner
         private int _selected_tuner = -1;
 
         // lock state per tuner, set by the source data (any thread)
-        private readonly bool[] _tuner_locked = new bool[8];
+        private readonly bool[] _tuner_locked = new bool[12];
 
         private const int StreamDeckStateIntervalMs = 250;
 

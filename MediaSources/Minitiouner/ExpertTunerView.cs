@@ -86,6 +86,8 @@ namespace opentuner.MediaSources.Minitiouner
         private double _last_cn_needed_db = double.NaN;
 
         // colour of the border, Color.Empty for the normal one (tuner selected by a click on its video)
+        internal Control Box => _group;
+
         public void SetHighlight(Color color)
         {
             _group.HighlightColor = color;

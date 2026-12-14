@@ -96,5 +96,29 @@ namespace opentuner
         public int streamdeck_port = 8765;
 
         public int gui_spectrum_height = 0;     // height of the BATC spectrum panel in px, 0 = automatic (by screen height)
+
+        // A source can have up to twelve videos (#337): the lists per video of an older file are filled up.
+        public void FillVideoLists()
+        {
+            show_video_info = Fill(show_video_info, i => true);
+            mediaplayer_preferences = Fill(mediaplayer_preferences, i => mediaplayer_preferences != null && mediaplayer_preferences.Length > 0 ? mediaplayer_preferences[0] : 1);
+            mediaplayer_windowed = Fill(mediaplayer_windowed, i => false);
+            streamer_udp_hosts = Fill(streamer_udp_hosts, i => "127.0.0.1");
+            streamer_udp_ports = Fill(streamer_udp_ports, i => 5000 + i);
+            streamer_udp_steady = Fill(streamer_udp_steady, i => false);
+        }
+
+        private const int MaxVideos = 12;
+
+        // video fields above four videos (#337): 2, 4, 6, 8, 9 or 12, 0 = as many as tuners receive
+        public int video_grid_fields = 0;
+
+        private static T[] Fill<T>(T[] values, System.Func<int, T> missing)
+        {
+            var filled = new T[System.Math.Max(MaxVideos, values?.Length ?? 0)];
+            for (int i = 0; i < filled.Length; i++)
+                filled[i] = values != null && i < values.Length ? values[i] : missing(i);
+            return filled;
+        }
     }
 }

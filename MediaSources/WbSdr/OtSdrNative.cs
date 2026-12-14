@@ -14,7 +14,7 @@ namespace opentuner.MediaSources.WbSdr
     // PlutoSDR compatible radio. The DLL and the libraries it needs are in the otsdr\ folder next to the program.
     internal static class OtSdrNative
     {
-        public const int ApiVersion = 6;
+        public const int ApiVersion = 7;
 
         public const int Ok = 0;
         public const int ErrorArgument = -1;

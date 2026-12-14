@@ -1,0 +1,175 @@
+using System;
+using System.Collections.Generic;
+using System.Drawing;
+using System.Globalization;
+using System.Linq;
+using System.Xml.Linq;
+
+namespace opentuner.ExtraFeatures.BATCSpectrum
+{
+    // What the letters and the automatics leave out (#337):
+    // - a notched channel (right click on its bar in the bandplan), stored in the settings,
+    // - for this session, a station that the automatic gave a tuner and that never locked.
+    public partial class BATCSpectrum
+    {
+        private const int DeadSeconds = 30;             // without any lock: the automatic gives the tuner up
+        private const int DeadForgetSeconds = 60;       // gone from the spectrum so long: it is a new one again
+
+        private readonly DateTime[] _auto_since = new DateTime[MaxTuners];      // when the automatic tuned, MinValue = not waiting
+        private readonly Dictionary<double, DateTime> _dead = new Dictionary<double, DateTime>();   // MHz -> last seen
+
+        private static double ChannelMHz(XElement channel, string name) =>
+            double.Parse(channel.Element(name).Value, CultureInfo.InvariantCulture);
+
+        private static double ChannelWidthMHz(XElement channel) => ChannelMHz(channel, "sr") * 1.35 / 1000.0;
+
+        private BATCSpectrumSettings.Notch NotchOf(XElement channel)
+        {
+            double mhz = ChannelMHz(channel, "x-freq"), width = ChannelWidthMHz(channel);
+            return spectrumSettings.notches.FirstOrDefault(n => Math.Abs(n.MHz - mhz) < 0.001 && Math.Abs(n.WidthMHz - width) < 0.001);
+        }
+
+        // In a notched channel: the frequency lies in it and the rate is not much above that of the channel (a wide signal
+        // over a narrow notch stays). Narrow signals are measured roughly, so both have some room.
+        private bool Notched(double mhz, double sr_msps)
+        {
+            return spectrumSettings.notches.Any(n => Math.Abs(mhz - n.MHz) <= Math.Max(n.WidthMHz / 2, 0.04)
+                && sr_msps * 1.35 <= Math.Max(n.WidthMHz * 2.5, 0.18));
+        }
+
+        private bool Notched(signal.Sig s) => Notched(s.frequency, s.sr);
+
+        private string NotchText(int n) => NotchOf(indexedbandplan[n]) == null ? "Notch channel" : "Remove notch";
+
+        private void ToggleNotch(int n)
+        {
+            XElement channel = indexedbandplan[n];
+            ToggleNotch(NotchOf(channel), ChannelMHz(channel, "x-freq"), ChannelWidthMHz(channel));
+        }
+
+        private void ToggleNotch(BATCSpectrumSettings.Notch notch, double mhz, double width_mhz)
+        {
+            if (notch != null)
+            {
+                spectrumSettings.notches.Remove(notch);
+                debug("Spectrum: notch removed at " + notch.MHz.ToString("0.000", CultureInfo.InvariantCulture) + " MHz");
+            }
+            else
+            {
+                notch = new BATCSpectrumSettings.Notch { MHz = mhz, WidthMHz = width_mhz };
+                spectrumSettings.notches.Add(notch);
+                debug("Spectrum: channel notched at " + notch.MHz.ToString("0.000", CultureInfo.InvariantCulture) + " MHz");
+
+                // every tuner on it is stopped and free for others (not one that records or streams)
+                for (int rx = 0; rx < _tuners && rx < tuner_state.Length; rx++)
+                {
+                    TunerState state = tuner_state[rx];
+                    if (!state.stopped && state.frequency > 0 && Notched(state.frequency, state.sr) && TunerPinned?.Invoke(rx) != true)
+                        StopTunerRequested?.Invoke(rx);
+                }
+            }
+            SaveAutoSettings();
+        }
+
+        public int NotchCount => spectrumSettings.notches.Count;
+
+        public void RemoveAllNotches()
+        {
+            if (spectrumSettings.notches.Count == 0)
+                return;
+
+            debug("Spectrum: all " + spectrumSettings.notches.Count + " notches removed");
+            spectrumSettings.notches.Clear();
+            SaveAutoSettings();
+        }
+
+        // the bandplan channel of a frequency and rate, -1 if there is none
+        private int ChannelAt(double mhz, double sr_msps)
+        {
+            if (indexedbandplan == null)
+                return -1;
+
+            return Enumerable.Range(0, indexedbandplan.Count)
+                .Where(i => Math.Abs(ChannelMHz(indexedbandplan[i], "x-freq") - mhz) <= Math.Max(ChannelWidthMHz(indexedbandplan[i]) / 2, 0.04))
+                .OrderBy(i => Math.Abs(ChannelMHz(indexedbandplan[i], "sr") / 1000.0 - sr_msps))
+                .ThenBy(i => Math.Abs(ChannelMHz(indexedbandplan[i], "x-freq") - mhz))
+                .Cast<int?>().FirstOrDefault() ?? -1;
+        }
+
+        // the notch that covers this frequency and rate, else its channel (without a channel: the signal itself)
+        private void ToggleNotchAt(double mhz, double sr_msps)
+        {
+            BATCSpectrumSettings.Notch notch = spectrumSettings.notches.FirstOrDefault(
+                n => Math.Abs(mhz - n.MHz) <= Math.Max(n.WidthMHz / 2, 0.04) && sr_msps * 1.35 <= Math.Max(n.WidthMHz * 2.5, 0.18));
+            int channel = ChannelAt(mhz, sr_msps);
+
+            if (notch == null && channel >= 0)
+                ToggleNotch(channel);
+            else
+                ToggleNotch(notch, mhz, Math.Max(0.045, sr_msps * 1.35));
+        }
+
+        // for the menu and the key N of a video: null = the tuner has no frequency, else whether its channel is notched
+        public bool? TunerNotched(int rx)
+        {
+            if (rx < 0 || rx >= tuner_state.Length || tuner_state[rx].frequency <= 0)
+                return null;
+
+            return Notched(tuner_state[rx].frequency, tuner_state[rx].sr);
+        }
+
+        public void ToggleNotchOfTuner(int rx)
+        {
+            if (TunerNotched(rx) != null)
+                ToggleNotchAt(tuner_state[rx].frequency, tuner_state[rx].sr);
+        }
+
+        private bool Dead(signal.Sig s) => _dead.Keys.Any(mhz => Math.Abs(mhz - s.frequency) < Math.Max(SameStationMHz, s.sr / 2));
+
+        // once a second: give up tuners of the automatic that never locked, forget dead stations that are gone
+        private void DeadStationStep(List<signal.Sig> signals)
+        {
+            DateTime now = DateTime.Now;
+
+            for (int rx = 0; rx < _tuners && rx < tuner_state.Length; rx++)
+            {
+                if (_auto_since[rx] == DateTime.MinValue)
+                    continue;
+                if (TunerLocked(rx) || _held[rx] || tuner_state[rx].stopped)
+                    _auto_since[rx] = DateTime.MinValue;
+                else if ((now - _auto_since[rx]).TotalSeconds > DeadSeconds)
+                {
+                    _auto_since[rx] = DateTime.MinValue;
+                    double mhz = tuner_state[rx].frequency;
+                    _dead[mhz] = now;
+                    debug("Spectrum: tuner " + (rx + 1) + " never locked on " + mhz.ToString("0.000", CultureInfo.InvariantCulture) + " MHz, given up");
+                    StopTunerRequested?.Invoke(rx);
+                }
+            }
+
+            foreach (double mhz in _dead.Keys.ToList())
+            {
+                if (signals.Any(s => Math.Abs(mhz - s.frequency) < Math.Max(SameStationMHz, s.sr / 2)))
+                    _dead[mhz] = now;
+                else if ((now - _dead[mhz]).TotalSeconds > DeadForgetSeconds)
+                    _dead.Remove(mhz);
+            }
+        }
+
+        // the notched channels in the bandplan, in red
+        private void DrawNotches()
+        {
+            if (channels == null || indexedbandplan == null || spectrumSettings.notches.Count == 0)
+                return;
+
+            using (var fill = new SolidBrush(Color.FromArgb(230, 200, 40, 40)))
+            {
+                for (int i = 0; i < indexedbandplan.Count && i < channels.Length; i++)
+                {
+                    if (NotchOf(indexedbandplan[i]) != null)
+                        tmp.FillRectangle(fill, channels[i].X + (int)Math.Round(RasterShiftPixels), channels[i].Y + height - bandplan_height, channels[i].Width, channels[i].Height);
+                }
+            }
+        }
+    }
+}
