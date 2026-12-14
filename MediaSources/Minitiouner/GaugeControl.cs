@@ -199,6 +199,9 @@ namespace opentuner.MediaSources.Minitiouner
             Size = new Size(200, 18);
         }
 
+        // the width the lamp and its caption need
+        public int PreferredWidth => TextRenderer.MeasureText(Text, Font, Size.Empty, TextFormatFlags.NoPadding).Width + 19;
+
         public void Set(Color color, string caption = null)
         {
             if (color == _color && (caption == null || caption == Text))
@@ -238,7 +241,7 @@ namespace opentuner.MediaSources.Minitiouner
             }
 
             TextRenderer.DrawText(g, Text, Font, new Rectangle(d + 8, 0, Width - d - 8, Height), ForeColor,
-                                  TextFormatFlags.Left | TextFormatFlags.VerticalCenter);
+                                  TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPadding);
         }
     }
 }

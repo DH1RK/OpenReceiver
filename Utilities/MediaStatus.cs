@@ -29,7 +29,7 @@ namespace opentuner
         public string AudioInfoText(TSAnalysis analysis)
         {
             string codec = AudioCodecText(analysis);
-            string rest = AudioRate > 0 ? AudioRate + " Hz, " + AudioChannels + " channels" : "";
+            string rest = AudioRate > 0 ? AudioRate + " Hz, " + AudioChannels + " CH" : "";
 
             if (codec.Length == 0)
                 return rest;

@@ -23,6 +23,56 @@ namespace opentuner.Utilities
 
         ToolTip _toolTip = new ToolTip();
 
+        // a second value in the same row (DynamicPropertyGroup.AddPair), in a column of its own
+        private const int SecondColumn = 82;    // room for "99999 kbit/s", the longest first value
+        private Label _secondLabel;
+        private string _secondValue = "";
+        public string SecondKey { get; private set; }
+        public string SecondValue => _secondValue;
+
+        // call while building, after the constructor
+        public void AddSecondValue(string key)
+        {
+            SecondKey = key;
+            _secondLabel = new Label { AutoSize = true, Padding = _valueLabel.Padding, Margin = Padding.Empty, BackColor = Color.Transparent, Name = key, Tag = _parent.Tag };
+            _parent.Controls.Add(_secondLabel);
+            _parent.Controls.SetChildIndex(_secondLabel, 0);    // the next row is placed below the last control, the first value
+            _valueLabel.LocationChanged += (s, e) => PlaceSecondLabel();
+            PlaceSecondLabel();
+        }
+
+        private void PlaceSecondLabel()
+        {
+            if (_secondLabel == null)
+                return;
+            _secondLabel.Left = _valueLabel.Left + Math.Max(SecondColumn, _valueLabel.Width + 8);
+            _secondLabel.Top = _valueLabel.Top;
+        }
+
+        public void UpdateSecondValue(string value)
+        {
+            Label label = _secondLabel;
+            if (label == null || value == null)
+                return;
+
+            Action apply = () => { label.Text = value; _secondValue = value; };
+            if (label.InvokeRequired)
+            {
+                try
+                {
+                    label.Invoke(apply);
+                }
+                catch (Exception ex) when (ex is InvalidOperationException || ex is ObjectDisposedException || ex is System.ComponentModel.InvalidAsynchronousStateException)
+                {
+                    // the control is going away
+                }
+            }
+            else
+            {
+                apply();
+            }
+        }
+
         public ContextMenuStrip ContextMenu
         {
             get { return _valueLabel.ContextMenuStrip;  }
@@ -268,6 +318,7 @@ namespace opentuner.Utilities
             _valueLabel.MaximumSize = new Size(Math.Max(10, _parent.Width - left - 2), _titleLabel.Height);
             _valueLabel.Left = left;
             _valueLabel.Top = _titleLabel.Top + (_titleLabel.Height - _valueLabel.Height) / 2;
+            PlaceSecondLabel();
         }
 
         public override void UpdateColor(Color Col)

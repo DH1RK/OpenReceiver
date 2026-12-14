@@ -14,6 +14,7 @@ namespace opentuner.ExtraFeatures.Curves
         private double _min_span;
         private Color _color;
         private bool _from_zero;
+        private string _format;
         private Func<CurveSample, double> _value;
 
         private static CurveChart One(string title, string unit, double min_span, Color color, Func<CurveSample, double> value)
@@ -22,14 +23,32 @@ namespace opentuner.ExtraFeatures.Curves
         }
 
         public static CurveChart Mer() => One("MER", " dB", 2, Color.SteelBlue, s => s.Mer);
-        public static CurveChart Margin() => One("Margin", " dB", 2, Color.Green, s => s.Margin);
-        public static CurveChart Level(string unit) => One("Input level", " " + unit, 3, Color.Navy, s => s.Level);
+        public static CurveChart Margin() => One("D-Margin", " dB", 2, Color.Green, s => s.Margin);
+        public static CurveChart Level(string name, string unit) => One(name, " " + unit, 3, Color.Navy, s => s.Level);
         public static CurveChart Snr() => One("Carrier SNR", " dB", 3, Color.Purple, s => s.Snr);
+        public static CurveChart Noise() => One("Noise", " %", 2, Color.DimGray, s => s.Noise);
+        public static CurveChart Ber()
+        {
+            CurveChart chart = One("BER", " %", 1, Color.SaddleBrown, s => s.Ber);
+            chart._from_zero = true;
+            chart._format = "0.00";
+            return chart;
+        }
+
         public static CurveChart AdcPeak() => One("ADC peak", " dBFS", 6, Color.Chocolate, s => s.AdcPeak);
 
         public static CurveChart Lost()
         {
-            CurveChart chart = One("Lost samples", "", 10, Color.Red, s => s.Lost);
+            return Count("Lost samples", Color.Red, s => s.Lost);
+        }
+
+        public static CurveChart Iterations() => Count("LDPC Iterations", Color.DarkGoldenrod, s => s.Iterations);
+        public static CurveChart Errors(string title) => Count(title, Color.Firebrick, s => s.Errors);
+
+        // a whole number, the scale starts at zero
+        private static CurveChart Count(string title, Color color, Func<CurveSample, double> value)
+        {
+            CurveChart chart = One(title, "", 10, color, value);
             chart._from_zero = true;
             return chart;
         }
@@ -73,7 +92,7 @@ namespace opentuner.ExtraFeatures.Curves
                     if (samples[i] != null)
                         now = _value(samples[i]);
                 }
-                string format = _from_zero ? "0" : "0.0";
+                string format = _format ?? (_from_zero ? "0" : "0.0");
                 current = double.IsNaN(now) ? "-" : now.ToString(format) + _unit;
                 extremes = "  (" + min.ToString(format) + " - " + max.ToString(format) + ")";
             }

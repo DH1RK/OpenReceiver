@@ -380,6 +380,7 @@ namespace opentuner
 
             _settingsManager = new SettingsManager<MainSettings>(opentuner.MediaSources.Minitiouner.BoardTable.MainSettingsName());
             _settings = (_settingsManager.LoadSettings(_settings));
+            ExpertTunerView.OpenSections = _settings.expert_open_status;     // the views change it, saved with the settings
 
             // The first start of an instance: its file is a copy of the one of instance 1. The window of instance 1 and its "Keep window
             // size and position" are not taken over (the instance would never keep a window of its own, #216): it starts where Windows
@@ -1953,6 +1954,7 @@ namespace opentuner
                 return;
 
             var size = new System.Drawing.Size((int)status.VideoWidth, (int)status.VideoHeight);
+            ReceiverHistory.Shared.SetResolution(video_nr, status.ResolutionText());
 
             try
             {

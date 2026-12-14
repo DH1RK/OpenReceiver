@@ -151,31 +151,26 @@ namespace opentuner.MediaSources.WbSdr
                 group.OnSlidersChanged += OnSlidersChanged;
                 group.OnMediaButtonPressed += OnMediaButtonPressed;
                 group.AddItem("demodstate", "Demod State", Color.PaleVioletRed);
-                group.AddItem("mer", "MER");
+                group.AddPair("mer", "ber", "MER / BER");
                 group.AddItem("cn_needed", "C/N needed");
                 group.AddItem("rf_input_level", "RF Input Level");
                 group.AddItem("frequency", "Requested Freq", _contextMenu);
                 group.AddItem("carrier_offset", "Carrier Offset");
-                group.AddItem("symbol_rate", "Symbol Rate", _contextMenu);
-                group.AddItem("measured_sr", "Measured SR");
-                group.AddItem("modcod", "Modcod");
-                group.AddItem("signal", "Signal");
-                group.AddItem("signal_note", "Signal Note");
-                group.AddItem("error_correction", "Error Correction");
-                group.AddItem("ber", "BER");
+                group.AddPair("symbol_rate", "measured_sr", "SR / Measured", _contextMenu);
+                group.AddPair("modcod", "roll_off", "Modcod / Roll-off");
+                group.AddItem("signal_note", "GSE / S2X Info");
                 group.AddItem("service_name", "Service Name");
                 group.SetValueBold("service_name");
                 group.SetValueTextColor("service_name", Color.Orange);
-                group.AddItem("service_name_provider", "Service Name Provider");
-                group.AddItem("bitrate", "TS Bitrate");
-                group.AddItem("null_packets", "Null Packets");
+                group.AddItem("service_name_provider", "Provider");
+                group.AddPair("bitrate", "null_packets", "Bitrate / Null");
                 group.AddItem("errors", "TS Errors");
-                group.AddItem("video_codec", "Video Codec");
-                group.AddItem("video_resolution", "Video Resolution");
+                group.AddPair("video_codec", "video_resolution", "Codec / Resolution");
                 group.AddItem("audio_info", "Audio Info");
                 group.AddBalanceSlider("balance_slider_" + c, "Balance");
                 group.AddSlider("volume_slider_" + c, "Volume", 0, 200);
                 group.AddMediaControls("media_controls_" + c, "Media Controls");
+                group.UseCompactTitles();
 
                 // setting the sliders changes the settings, so they are restored afterwards
                 uint volume = _settings.DefaultVolume[c];
@@ -212,7 +207,7 @@ namespace opentuner.MediaSources.WbSdr
             }
             for (int c = 0; c < Tuners; c++)
             {
-                _expert_views[c] = new ExpertTunerView("Tuner " + (c + 1), _expert_pages[c / 2], false, true, true) { HistoryTuner = c };
+                _expert_views[c] = new ExpertTunerView("Tuner " + (c + 1), _expert_pages[c / 2], false, true) { HistoryTuner = c };
                 _expert_views[c].AddStatusLeds(
                     ("LOCK", "Locked and decoding"),
                     ("HEADER", "Partly locked: the signal is found, not decoding yet"),
@@ -222,7 +217,8 @@ namespace opentuner.MediaSources.WbSdr
                     ("GRAPHICS CARD", "The error correction runs on the graphics card"),
                     ("TS ERROR", "The transport stream lost packets (continuity counter)"),
                     ("ADC OVERLOAD", "The converter of the SDR reaches full scale: lower the gain"),
-                    ("SAMPLES LOST", "Samples of the SDR got lost on the way to the PC"));
+                    ("SAMPLES LOST", "Samples of the SDR got lost on the way to the PC"),
+                    ("SHORT FRAMES", "DVB-S2 frames of 16200 instead of 64800 bits (information, not an error)"));
             }
 
             // "Special" tab, built like the TS Info tab
@@ -262,6 +258,7 @@ namespace opentuner.MediaSources.WbSdr
             var sdrMenu = new ContextMenuStrip();
             AddMenuItem(sdrMenu, "SDR Live...", ShowLive);
             _source_properties.AddItem("sdr_line", "SDR Input", sdrMenu);
+            _source_properties.UseCompactTitles();     // the three values need the width
 
             ShowTunerPair(0);
 
@@ -296,6 +293,8 @@ namespace opentuner.MediaSources.WbSdr
         // What the Expert tab shows: the receiver reports no chip registers, so the view without them is used (as with Longmynd)
         private readonly ulong[] _cc_before = new ulong[Tuners];     // for the lamps of the Expert tab (#340)
         private readonly ulong[] _lost_before = new ulong[Tuners];
+        private readonly ulong[] _cc_at_lock = new ulong[Tuners];      // the counters when the tuner was last without a lock
+        private readonly ulong[] _lost_at_lock = new ulong[Tuners];
 
         private void UpdateExpert(int c, OtSdrNative.ChannelStatus status, bool locked, double cn_needed)
         {
@@ -347,6 +346,7 @@ namespace opentuner.MediaSources.WbSdr
             view.SetStatusLed(7, DateTime.UtcNow < _overload_until ? Color.Red : (Color?)null);
             view.SetStatusLed(8, status.lost_samples > _lost_before[c] ? Color.Red : (Color?)null, true);
             _lost_before[c] = status.lost_samples;
+            view.SetStatusLed(9, locked && dvbs2 && status.frame_size == 2 ? Color.DodgerBlue : (Color?)null);
         }
 
         // DVB mode of one tuner (Auto, DVB-S only, DVB-S2 only): remembered, and the tuner starts again with it
@@ -899,17 +899,22 @@ namespace opentuner.MediaSources.WbSdr
                 _frequency_views[c].Update(demod_standard, (int)Math.Round(status.carrier_offset_hz), -scale_hz, scale_hz, (uint)Math.Max(0, status.measured_symbol_rate),
                     _frequency[c], local_khz, status.carrier_snr_db > 6 ? (ushort)20 : (ushort)200);
             }
-            group.UpdateValue("ber", locked && status.pre_fec_ber >= 0 ? status.pre_fec_ber.ToString("0.0E+0", CultureInfo.InvariantCulture) : "-");
+            group.UpdateValue("ber", locked && status.pre_fec_ber >= 0 ? (status.pre_fec_ber * 100).ToString("0.00") + " %" : "-");
             group.UpdateValue("modcod", modcod);
-            group.UpdateValue("signal", locked ? SignalDetails(status) : "-");
+            group.UpdateValue("roll_off", locked ? RollOffText(status) : "-");
             // the note also without a lock: it says why there is no picture
-            string note = active ? OtSdrNative.Text(status.signal_note) : "";
+            string note = active ? SignalNote(status, locked) : "";
             group.UpdateValue("signal_note", note.Length > 0 ? note : "-");
-            group.UpdateValue("error_correction", locked ? (status.on_gpu != 0 ? "Graphics card" : "Processor") : "-");
             group.UpdateValue("service_name", service);
             group.UpdateValue("service_name_provider", provider);
-            group.UpdateValue("bitrate", locked ? (status.bitrate / 1000.0).ToString("N0") + " kbit/s" : "-");
-            group.UpdateValue("errors", active ? status.ts_cc_errors.ToString("N0") + " CC, " + status.lost_samples.ToString("N0") + " lost samples" : "-");
+            group.UpdateValue("bitrate", locked ? (status.bitrate / 1000.0).ToString("0") + " kbit/s" : "-");
+            // the errors of the current reception: the library counts since the start of the tuner
+            if (!locked || status.ts_cc_errors < _cc_at_lock[c] || status.lost_samples < _lost_at_lock[c])
+            {
+                _cc_at_lock[c] = locked ? 0 : status.ts_cc_errors;
+                _lost_at_lock[c] = locked ? 0 : status.lost_samples;
+            }
+            group.UpdateValue("errors", locked ? (status.ts_cc_errors - _cc_at_lock[c]).ToString("N0") + " CC, " + (status.lost_samples - _lost_at_lock[c]).ToString("N0") + " lost samples" : "-");
             group.UpdateBigLabel(double.IsNaN(needed) ? "" : "D" + margin.ToString("N1"));
 
             TSAnalysis analysis = _ts_parsers[c] != null ? _ts_parsers[c].Analyzer.Get() : default(TSAnalysis);
@@ -949,6 +954,8 @@ namespace opentuner.MediaSources.WbSdr
                 source_data.input_level = status.level_dbfs - _radio_gain;
             if (active && locked)
                 source_data.carrier_snr = status.carrier_snr_db;
+            if (active && locked && status.pre_fec_ber >= 0)
+                source_data.ber = status.pre_fec_ber * 100;
             source_data.adc_peak = _radio_peak > -199 ? _radio_peak : double.NaN;
             source_data.lost_samples = _radio_lost;
 
@@ -962,24 +969,25 @@ namespace opentuner.MediaSources.WbSdr
         }
 
         // Frame and carrier details in one line, only what applies to the signal (#336). "?" behind the roll-off: assumed, not measured.
-        private static string SignalDetails(OtSdrNative.ChannelStatus status)
+        // "?" = assumed, not measured or signalled
+        private static string RollOffText(OtSdrNative.ChannelStatus status)
+        {
+            return status.roll_off > 0 ? status.roll_off.ToString("0.00", CultureInfo.InvariantCulture) + (status.roll_off_source == 0 ? "?" : "") : "-";
+        }
+
+        // The note of the receiver, and the rare things that have no lamp: medium frames (DVB-S2X) and the stream number
+        // of a multistream signal
+        private static string SignalNote(OtSdrNative.ChannelStatus status, bool locked)
         {
             var parts = new List<string>();
-            if (status.standard >= 2)
-            {
-                if (status.frame_size > 0)
-                    parts.Add(status.frame_size == 2 ? "short frames" : status.frame_size == 3 ? "medium frames" : "normal frames");
-                parts.Add(status.pilots != 0 ? "pilots" : "no pilots");
-            }
-            if (status.roll_off > 0)
-                parts.Add("RO " + status.roll_off.ToString("0.00", CultureInfo.InvariantCulture) + (status.roll_off_source == 0 ? "?" : ""));
-            if (status.inverted != 0)
-                parts.Add("inverted");
-            if (status.vcm != 0)
-                parts.Add("VCM/ACM");
-            if (status.isi >= 0)
+            string note = OtSdrNative.Text(status.signal_note);
+            if (note.Length > 0)
+                parts.Add(note);
+            if (locked && status.standard >= 2 && status.frame_size == 3)
+                parts.Add("medium frames");
+            if (locked && status.isi >= 0)
                 parts.Add("ISI " + status.isi);
-            return parts.Count > 0 ? string.Join(", ", parts) : "-";
+            return string.Join(", ", parts);
         }
 
         // Stops the video of the tuner and what depends on it

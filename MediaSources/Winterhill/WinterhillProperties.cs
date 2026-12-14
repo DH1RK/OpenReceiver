@@ -138,14 +138,14 @@ namespace opentuner.MediaSources.WinterHill
                 _tuner_properties[c].AddItem("service_name", "Service Name");
                 _tuner_properties[c].SetValueBold("service_name");
                 _tuner_properties[c].SetValueTextColor("service_name", Color.Orange);
-                _tuner_properties[c].AddItem("service_name_provider", "Service Name Provider");
+                _tuner_properties[c].AddItem("service_name_provider", "Provider");
                 _tuner_properties[c].AddItem("null_packets", "Null Packets");
-                _tuner_properties[c].AddItem("video_codec", "Video Codec");
-                _tuner_properties[c].AddItem("video_resolution", "Video Resolution");
+                _tuner_properties[c].AddPair("video_codec", "video_resolution", "Codec / Resolution");
                 _tuner_properties[c].AddItem("audio_info", "Audio Info");
                 _tuner_properties[c].AddBalanceSlider("balance_slider_" + c.ToString(), "Balance");
                 _tuner_properties[c].AddSlider("volume_slider_" + c.ToString(), "Volume", 0, 200);
                 _tuner_properties[c].AddMediaControls("media_controls_" + c.ToString(), "Media Controls", showStopTS: false);
+                _tuner_properties[c].UseCompactTitles();
 
                 muted[c] = _settings.DefaultMuted[c];
                 preMute[c] = (int)_settings.DefaultVolume[c];

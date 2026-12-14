@@ -439,7 +439,7 @@ namespace opentuner.MediaSources.Longmynd
             _tuner1_properties.UpdateValue("requested_freq", "(" + GetFrequency(0, true).ToString("N0") + ") (" + GetFrequency(0, false).ToString("N0") + ") kHz");
             _tuner1_properties.UpdateValue("symbol_rate", (monitor_message.packet.rx.symbolrate / 1000).ToString() + " KS");
             _tuner1_properties.UpdateValue("demodstate", demod_state_lookup[monitor_message.packet.rx.demod_state]);
-            _tuner1_properties.UpdateValue("ber", monitor_message.packet.rx.ber.ToString());
+            _tuner1_properties.UpdateValue("ber", monitor_message.packet.rx.demod_state >= 3 ? (monitor_message.packet.rx.ber / 100.0).ToString("0.00") + " %" : "-");
 
             if (monitor_message.packet.rx.demod_state < 3)
                 _tuner1_properties.UpdateColor("demodstate", Color.PaleVioletRed);
@@ -533,6 +533,7 @@ namespace opentuner.MediaSources.Longmynd
                 source_data.demode_state = demod_state_lookup[monitor_message.packet.rx.demod_state];
                 source_data.input_level = _curve_level_dbm;
                 source_data.input_level_unit = "dBm";
+                source_data.ber = source_data.demod_locked ? monitor_message.packet.rx.ber / 100.0 : double.NaN;
                 source_data.service_name = source_data.demod_locked ? (monitor_message.packet.ts.service_name ?? "") : "";
                 source_data.modcode = modcod_text;
                 source_data.video_codec = last_video_codec_0;

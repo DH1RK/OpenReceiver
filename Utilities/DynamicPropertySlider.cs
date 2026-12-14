@@ -27,6 +27,7 @@ namespace opentuner.Utilities
         protected string _title;
         protected string _value;
         protected Label _titleLabel;
+        private Label _valueLabel;          // the setting, behind the slider
         
         public override string Key
         {
@@ -68,7 +69,7 @@ namespace opentuner.Utilities
 
             _trackBar.Enabled = supported;
             // the labels of the dark design are white (DarkTheme.WhiteLabels), the Volume label stays as it is
-            _titleLabel.ForeColor = supported ? Color.White : Color.Gray;
+            _titleLabel.ForeColor = _valueLabel.ForeColor = supported ? Color.White : Color.Gray;
             if (_toolTip == null)
                 _toolTip = new ToolTip();
             _toolTip.SetToolTip(_trackBar, supported ? "" : reason);
@@ -77,13 +78,61 @@ namespace opentuner.Utilities
 
         private ToolTip _toolTip;
 
-        private string TitleText()
+        // The setting behind the slider. The L or R of a balance off centre is red, like the letter in the info line.
+        private class SideValueLabel : Label
+        {
+            protected override void OnPaint(PaintEventArgs e)
+            {
+                if (!Text.StartsWith("L ") && !Text.StartsWith("R "))
+                {
+                    base.OnPaint(e);
+                    return;
+                }
+
+                const TextFormatFlags flags = TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.SingleLine | TextFormatFlags.PreserveGraphicsClipping;
+                int split = TextRenderer.MeasureText(e.Graphics, Text.Substring(0, 1), Font, Size.Empty, TextFormatFlags.NoPadding).Width + 4;
+
+                var state = e.Graphics.Save();
+                e.Graphics.SetClip(new Rectangle(0, 0, split, Height));
+                TextRenderer.DrawText(e.Graphics, Text, Font, ClientRectangle, Color.IndianRed, flags);
+                e.Graphics.Restore(state);
+
+                state = e.Graphics.Save();
+                e.Graphics.SetClip(new Rectangle(split, 0, Math.Max(0, Width - split), Height));
+                TextRenderer.DrawText(e.Graphics, Text, Font, ClientRectangle, ForeColor, flags);
+                e.Graphics.Restore(state);
+            }
+        }
+
+        private string ValueText()
         {
             if (!_balance)
-                return _title + " " + _trackBar.Value.ToString() + " %";
+                return _trackBar.Value + " %";
 
-            // centre: "Balance C", a side: "Balance L 10 %"
-            return _title + " " + opentuner.MediaPlayers.AudioBalance.ToText(_trackBar.Value) + (_trackBar.Value == 0 ? "" : " %");
+            // centre: "C", a side: "L 10 %"
+            return opentuner.MediaPlayers.AudioBalance.ToText(_trackBar.Value) + (_trackBar.Value == 0 ? "" : " %");
+        }
+
+        // right of the slider, in the middle of its height
+        private int _compact_title_width = 0;   // as in DynamicPropertyItem, so slider and values start in one column
+
+        public void SetCompactTitleWidth(int width)
+        {
+            _compact_title_width = width;
+            _parent_Resize(this, EventArgs.Empty);
+        }
+
+        private int TitleWidth()
+        {
+            int half = _parent.Width / 2 - 5;
+            return _compact_title_width > 0 ? Math.Min(_compact_title_width, half) : half;
+        }
+
+        private void PlaceValueLabel()
+        {
+            _valueLabel.Left = _trackBar.Right + 4;
+            _valueLabel.Width = Math.Max(10, _parent.Width - _valueLabel.Left - 2);
+            _valueLabel.Top = _trackBar.Top;
         }
 
         protected void InitComponents(GroupBox Group, string Key, string Title)
@@ -135,20 +184,23 @@ namespace opentuner.Utilities
             }
 
             // set initial value
-            _titleLabel.Text = TitleText();
+            _titleLabel.Text = _title + " :";      // like the other rows
+            _valueLabel = new SideValueLabel { AutoSize = false, Height = _trackBar.Height, TextAlign = System.Drawing.ContentAlignment.MiddleLeft, Text = ValueText() };
+            PlaceValueLabel();
             _trackBar.ValueChanged += _trackBar_ValueChanged;
             _trackBar.MouseUp += _trackBar_MouseUp;
             _trackBar.MouseWheel += _trackBar_MouseWheel;
 
 
             _parent.Controls.Add(_titleLabel);
+            _parent.Controls.Add(_valueLabel);      // before the slider: the next row is placed below the last control
             _parent.Controls.Add(_trackBar);
         }
 
         private void _trackBar_ValueChanged(object sender, EventArgs e)
         {
             OnSliderChanged?.Invoke(_key, _trackBar.Value);
-            _titleLabel.Text = TitleText();
+            _valueLabel.Text = ValueText();
         }
 
         // One step of the volume scale per notch (#254), the same as the mouse wheel on the video: 1 % up to 20 %, then 5 %. The slider
@@ -184,15 +236,17 @@ namespace opentuner.Utilities
 
         protected void _parent_Resize(object sender, EventArgs e)
         {
-            _titleLabel.Width = _parent.Width / 2 - 5;
+            _titleLabel.Width = TitleWidth();
             _trackBar.Left = _titleLabel.Left + _titleLabel.Width + 5;
             _trackBar.Width = SliderWidth();
+            PlaceValueLabel();
         }
 
         // Volume and balance slider are 2/3 as long as the space to the right of the title (it was all of it, too long)
         private int SliderWidth()
         {
-            return Math.Max(40, (_parent.Width - _trackBar.Left - 5) * 2 / 3);
+            int room = _parent.Width - _trackBar.Left - 5;
+            return Math.Max(40, Math.Min(room * 2 / 3, room - 52));     // 52: "L 100 %" behind it
         }
 
         public override void UpdateValue(string Value)
