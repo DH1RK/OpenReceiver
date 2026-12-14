@@ -368,6 +368,7 @@ namespace opentuner
             splitContainer1.Panel1.Controls.Add(_tab_strip);   // added after the TabControl (Dock Fill), so it docks at the top
 
             BuildMuteAllButton();
+            BuildTunerBar();
             WireSplitterReset(splitContainer3, splitContainer3_MouseDoubleClick);
             WireSplitterReset(splitContainer4, splitContainer4_MouseDoubleClick);
             WireSplitterReset(splitContainer5, splitContainer5_MouseDoubleClick);
@@ -578,6 +579,8 @@ namespace opentuner
 
                 batc_spectrum.updateSignalCallsign(callsign, freq/1000, sr/1000);
                 batc_spectrum.SetTunerLock(video_nr, properties.demod_locked);
+                if (properties.demod_locked)
+                    batc_spectrum.SetTunerName(video_nr, callsign);
 
                 // A source can be tuned from outside: a Longmynd that already runs on a frequency when OpenTuner starts, or one that is
                 // changed at the Longmynd. The grey block of the tuner in the spectrum follows what the source reports, unless the report
@@ -929,6 +932,7 @@ namespace opentuner
                 return;
 
             batc_spectrum.MarkTuner(tuner, frequency_khz, symbol_rate);
+            batc_spectrum.HoldByHand(tuner);
         }
 
         // A tuner was stopped by hand (Stop TS button, S key, menu of the video): its mark (block and number) leaves the spectrum (#253).
@@ -985,6 +989,8 @@ namespace opentuner
 
             videoSource.SetTunerHighlight(video_nr, color);
             _selected_tuner = video_nr;
+            if (batc_spectrum != null)
+                batc_spectrum.SelectedTuner = video_nr;
 
             for (int i = 0; i < info_display.Count; i++)
             {
@@ -1436,7 +1442,12 @@ namespace opentuner
         {
             if (e.Button == MouseButtons.Left)
             {
-                SelectTuner((int)((Control)sender).Tag);
+                int clicked = (int)((Control)sender).Tag;
+                SelectTuner(clicked);
+
+                // many tuners (#337): the field of a free one offers the signals of the spectrum
+                if (batc_spectrum != null && batc_spectrum.SlotMode && _fullscreen_form == null && batc_spectrum.TunerFree(clicked))
+                    batc_spectrum.ShowSignalMenu(clicked, (Control)sender, e.Location);
                 return;
             }
 
@@ -2464,7 +2475,7 @@ namespace opentuner
                 splitContainer2.Panel2Collapsed = false;
                 splitContainer2.Panel2.Enabled = true;
                 splitContainer2.Panel2.Show();
-                ApplySpectrumHeight(videoSource.GetVideoSourceCount());
+                ApplySpectrumHeight(Math.Min(videoSource.GetVideoSourceCount(), 4));     // no rows above four tuners
 
                 this.DoubleBuffered = true;
                 DiagnosticsHelper.Measure("Connect: BATC spectrum", () =>

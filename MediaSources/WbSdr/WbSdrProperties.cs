@@ -92,10 +92,63 @@ namespace opentuner.MediaSources.WbSdr
             return "Properties";
         }
 
+        // With more than four tuners the tabs show two of them: the chosen one on top, the one chosen before it below.
+        // Up to four they are shown in pairs (1-2, 3-4).
+        private bool LastTwoTabs => Tuners > 4;
+        private int PageCount => LastTwoTabs ? 1 : (Tuners + 1) / TunersPerPage;
+        private int PageOf(int tuner) => LastTwoTabs ? 0 : tuner / TunersPerPage;
+        private readonly int[] _shown_tuners = { 0, 1 };
+
+        private void ShowLastTuner(int tuner)
+        {
+            if (!LastTwoTabs || tuner == _shown_tuners[0])
+                return;
+
+            _shown_tuners[1] = _shown_tuners[0];
+            _shown_tuners[0] = tuner;
+            ArrangeShownTuners();
+        }
+
+        private void ArrangeShownTuners()
+        {
+            if (!LastTwoTabs)
+                return;
+
+            for (int c = 0; c < Tuners; c++)
+            {
+                bool shown = c == _shown_tuners[0] || c == _shown_tuners[1];
+                foreach (Control box in BoxesOf(c))
+                    box.Visible = shown;
+            }
+
+            // docked to the top: the control with the highest index is on top
+            foreach (int tuner in new[] { _shown_tuners[1], _shown_tuners[0] })
+            {
+                foreach (Control box in BoxesOf(tuner))
+                    box.Parent?.Controls.SetChildIndex(box, box.Parent.Controls.Count - 1);
+            }
+
+            // the chosen tuner is seen at once, also in a tab that was scrolled down
+            foreach (Panel page in new[] { _property_pages[0], _tsinfo_pages[0], _expert_pages[0], _special_pages[0] })
+            {
+                if (page != null)
+                    page.AutoScrollPosition = Point.Empty;
+            }
+        }
+
+        private IEnumerable<Control> BoxesOf(int tuner)
+        {
+            return new[] { _tuner_properties[tuner]?.Box, _tsinfo_views[tuner]?.Box, _expert_views[tuner]?.Box, _frequency_views[tuner]?.Box }
+                .Where(box => box != null);
+        }
+
         public override void SetTunerHighlight(int device, Color color)
         {
             if (device >= 0)
-                ShowTunerPair(device / TunersPerPage);
+            {
+                ShowLastTuner(device);
+                ShowTunerPair(PageOf(device));
+            }
 
             for (int c = 0; c < Tuners; c++)
             {
@@ -137,7 +190,7 @@ namespace opentuner.MediaSources.WbSdr
             _contextMenu.Opening += contextMenu_Opening;
 
             // the pages of the tuner pairs fill the panel, the group of the SDR docks above them (added after them)
-            for (int page = 0; page < (Tuners + 1) / TunersPerPage; page++)
+            for (int page = 0; page < PageCount; page++)
             {
                 _property_pages[page] = NewPairPanel();
                 _parent.Controls.Add(_property_pages[page]);
@@ -145,7 +198,7 @@ namespace opentuner.MediaSources.WbSdr
 
             for (int c = Tuners - 1; c >= 0; c--)
             {
-                var group = new DynamicPropertyGroup("Tuner " + (c + 1), _property_pages[c / TunersPerPage]);
+                var group = new DynamicPropertyGroup("Tuner " + (c + 1), _property_pages[PageOf(c)]);
                 _tuner_properties[c] = group;
                 group.setID(c);     // set this before creating any items
                 group.OnSlidersChanged += OnSlidersChanged;
@@ -186,7 +239,7 @@ namespace opentuner.MediaSources.WbSdr
             // "TS Info" tab: the view stacks itself by the order of creation: first tuner on top
             _tsinfo_panel = new Panel();
             _tsinfo_panel.Dock = DockStyle.Fill;
-            for (int page = 0; page < (Tuners + 1) / TunersPerPage; page++)
+            for (int page = 0; page < PageCount; page++)
             {
                 _tsinfo_pages[page] = NewPairPanel();
                 _tsinfo_panel.Controls.Add(_tsinfo_pages[page]);
@@ -194,20 +247,20 @@ namespace opentuner.MediaSources.WbSdr
             for (int c = 0; c < Tuners; c++)
             {
                 int tuner = c;
-                _tsinfo_views[c] = new TsInfoTunerView("Tuner " + (c + 1), _tsinfo_pages[c / TunersPerPage], () => _ts_parsers[tuner]);
+                _tsinfo_views[c] = new TsInfoTunerView("Tuner " + (c + 1), _tsinfo_pages[PageOf(c)], () => _ts_parsers[tuner]);
             }
 
             // "Expert" tab, built like the TS Info tab (the views stack by the order of creation: the first tuner on top)
             _expert_panel = new Panel();
             _expert_panel.Dock = DockStyle.Fill;
-            for (int page = 0; page < (Tuners + 1) / TunersPerPage; page++)
+            for (int page = 0; page < PageCount; page++)
             {
                 _expert_pages[page] = NewPairPanel();
                 _expert_panel.Controls.Add(_expert_pages[page]);
             }
             for (int c = 0; c < Tuners; c++)
             {
-                _expert_views[c] = new ExpertTunerView("Tuner " + (c + 1), _expert_pages[c / 2], false, true) { HistoryTuner = c };
+                _expert_views[c] = new ExpertTunerView("Tuner " + (c + 1), _expert_pages[PageOf(c)], false, true) { HistoryTuner = c };
                 _expert_views[c].AddStatusLeds(
                     ("LOCK", "Locked and decoding"),
                     ("HEADER", "Partly locked: the signal is found, not decoding yet"),
@@ -224,7 +277,7 @@ namespace opentuner.MediaSources.WbSdr
             // "Special" tab, built like the TS Info tab
             _special_panel = new Panel();
             _special_panel.Dock = DockStyle.Fill;
-            for (int page = 0; page < (Tuners + 1) / TunersPerPage; page++)
+            for (int page = 0; page < PageCount; page++)
             {
                 _special_pages[page] = NewPairPanel();
                 _special_panel.Controls.Add(_special_pages[page]);
@@ -232,7 +285,7 @@ namespace opentuner.MediaSources.WbSdr
             for (int c = 0; c < Tuners; c++)      // the view stacks itself by the order of creation: first tuner on top
             {
                 int tuner = c;
-                var view = new FrequencyTunerView("Tuner " + (c + 1), _special_pages[c / 2], false, true, true, true, false, true);
+                var view = new FrequencyTunerView("Tuner " + (c + 1), _special_pages[PageOf(c)], false, true, true, true, false, true);
                 view.FrequencySelected += frequency => TuneByDigits(tuner, frequency, 0);
                 view.SymbolRateSelected += rate => TuneByDigits(tuner, 0, rate);
                 view.MemoryRecall += slot => RecallMemory(tuner, slot);
@@ -251,6 +304,7 @@ namespace opentuner.MediaSources.WbSdr
             ShowMemories();
             ShowPidChoices();
             ShowPidMemories();
+            ArrangeShownTuners();
 
             // the SDR has one line here, everything else is in the live window (right click, or WB SDR Live in the menu): more room for the tuners
             _source_properties = new DynamicPropertyGroup("SDR", _parent);

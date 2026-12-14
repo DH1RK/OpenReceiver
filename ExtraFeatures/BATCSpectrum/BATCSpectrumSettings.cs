@@ -19,6 +19,11 @@ namespace opentuner.ExtraFeatures.BATCSpectrum
         public int autoHoldTimeValue = 5;       // seconds
         public int autoTuneTimeValue = 30;      // seconds
 
+        // the "Auto" menu of the tuner bar (more than four tuners, #337): is the beacon taken too, per action
+        public bool autoFillBeacon = false;
+        public bool autoNewBeacon = false;
+        public bool autoScanBeacon = false;
+
         // 0 classic, 1 classic + line, 2 box from top to line, 3 box from line to bottom, 4 line
         public int overPowerIndicatorLayout = 0;
 

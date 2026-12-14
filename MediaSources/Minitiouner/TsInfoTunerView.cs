@@ -43,6 +43,8 @@ namespace opentuner.MediaSources.Minitiouner
         private volatile float _expected_kbps = float.NaN;
         private volatile float _chip_kbps = float.NaN;
 
+        internal Control Box => _group;
+
         public void SetHighlight(Color color)
         {
             _group.HighlightColor = color;

@@ -89,6 +89,8 @@ namespace opentuner.MediaSources.Minitiouner
         public event Action<uint, double> TrimChanged;      // capture range kHz, correction ppm
 
         // colour of the border, Color.Empty for the normal one (tuner selected by a click on its video)
+        internal Control Box => _group;
+
         public void SetHighlight(Color color)
         {
             _group.HighlightColor = color;

@@ -16,7 +16,7 @@ using opentuner.Utilities;
 
 namespace opentuner.ExtraFeatures.BATCSpectrum
 {
-    public class BATCSpectrum
+    public partial class BATCSpectrum
     {
         public delegate void SignalSelected(int Receiver, uint Freq, uint SymbolRate);
 
@@ -403,6 +403,8 @@ namespace opentuner.ExtraFeatures.BATCSpectrum
                 return;
 
             TunerState state = tuner_state[rx];
+            if (Math.Abs(state.frequency - frequency_mhz) > 0.05)
+                _tuner_name[rx] = null;        // another station
             state.frequency = frequency_mhz;
             state.sr = sr_mhz;
             state.changed = DateTime.Now;
@@ -425,6 +427,9 @@ namespace opentuner.ExtraFeatures.BATCSpectrum
                 rx_blocks[rx, 0] = 0;
                 rx_blocks[rx, 1] = 0;
                 tuner_state[rx].stopped = true;
+                _held[rx] = false;          // the automatic may use it again
+                if (rx == _scan_tuner)
+                    _scan_tuner = -1;
             }
         }
 
@@ -468,6 +473,8 @@ namespace opentuner.ExtraFeatures.BATCSpectrum
         {
             try
             {
+                HoldStep();
+                AutoMenuStep();
                 AutoTuneStep();
             }
             catch (Exception ex)
@@ -506,7 +513,7 @@ namespace opentuner.ExtraFeatures.BATCSpectrum
             for (int i = 0; i < tuners; i++)
             {
                 int mode = spectrumSettings.tuneMode[i];
-                if (mode == BATCSpectrumSettings.ModeManual)
+                if (mode == BATCSpectrumSettings.ModeManual || i == _scan_tuner)
                     continue;
 
                 TunerState state = tuner_state[i];
@@ -576,7 +583,7 @@ namespace opentuner.ExtraFeatures.BATCSpectrum
             const int LabelHeight = 44;     // RX n, mode text
 
             int tuners = Math.Min(_tuners, tuner_state.Length);
-            if (X > LabelWidth || tuners <= 0)
+            if (SlotMode || X > LabelWidth || tuners <= 0)
                 return -1;
 
             int rx = determine_rx(Y);
@@ -629,7 +636,13 @@ namespace opentuner.ExtraFeatures.BATCSpectrum
         // middle click: small dialog for the tuning mode of the tuner of the clicked row
         private void ShowTuneModeDialog(int X, int Y)
         {
-            int rx = Math.Min(determine_rx(Y), Math.Min(_tuners, tuner_state.Length) - 1);
+            // without rows: the tuner whose number or area is clicked
+            int rx = SlotMode ? MarkerUnder(new Point(X, Y)) : Math.Min(determine_rx(Y), Math.Min(_tuners, tuner_state.Length) - 1);
+            ShowTuneModeDialogFor(rx, X, Y);
+        }
+
+        private void ShowTuneModeDialogFor(int rx, int X, int Y)
+        {
             if (rx < 0 || QuickTuneActive)
                 return;
 
@@ -666,6 +679,7 @@ namespace opentuner.ExtraFeatures.BATCSpectrum
         private void spectrum_MouseLeave(object sender, EventArgs e)
         {
             spectrumTunerHighlight = -1;
+            _mouse = null;
             _bandplan_hover = false;
             _label_hover = false;
             _marker_hover = -1;
@@ -676,7 +690,7 @@ namespace opentuner.ExtraFeatures.BATCSpectrum
         {
             for (int tuner = 0; tuner < _tuners && tuner < _marker_centres.Length; tuner++)
             {
-                if (rx_blocks[tuner, 0] <= 0)
+                if (!MarkerShown(tuner))
                     continue;
 
                 float radius = TunerMarker.NumberDiameter / 2f;
@@ -785,8 +799,9 @@ namespace opentuner.ExtraFeatures.BATCSpectrum
         private RectangleF TunerBlockArea(int tuner)
         {
             float scale = _spectrum.Width / 922f;
-            float row_height = (_spectrum.Height - bandplan_height) / _tuners;
-            return new RectangleF(rx_blocks[tuner, 0] * scale - (rx_blocks[tuner, 1] * scale) / 2f, tuner * row_height, rx_blocks[tuner, 1] * scale, row_height);
+            float row_height = SlotMode ? _spectrum.Height - bandplan_height : (_spectrum.Height - bandplan_height) / _tuners;
+            int row = SlotMode ? 0 : tuner;
+            return new RectangleF(rx_blocks[tuner, 0] * scale - (rx_blocks[tuner, 1] * scale) / 2f, row * row_height, rx_blocks[tuner, 1] * scale, row_height);
         }
 
         // Where the number of a receiver is drawn (#218): at the signal, at the same height for all receivers in the lower third of the
@@ -800,7 +815,7 @@ namespace opentuner.ExtraFeatures.BATCSpectrum
             int together = 0, before = 0;
             for (int other = 0; other < _tuners; other++)
             {
-                if (rx_blocks[other, 0] <= 0)
+                if (!MarkerShown(other))
                     continue;
                 // the same signal: the middle of the other block lies in this block (or the other way round)
                 if (Math.Abs(rx_blocks[other, 0] - rx_blocks[tuner, 0]) <= Math.Max(rx_blocks[other, 1], rx_blocks[tuner, 1]) / 2.0)
@@ -837,7 +852,7 @@ namespace opentuner.ExtraFeatures.BATCSpectrum
         {
             for (int tuner = 0; tuner < _tuners; tuner++)
             {
-                if (rx_blocks[tuner, 0] > 0 && rx_blocks[tuner, 0] >= s.fft_start && rx_blocks[tuner, 0] <= s.fft_stop)
+                if (MarkerShown(tuner) && rx_blocks[tuner, 0] >= s.fft_start && rx_blocks[tuner, 0] <= s.fft_stop)
                     return tuner;
             }
             return -1;
@@ -883,7 +898,7 @@ namespace opentuner.ExtraFeatures.BATCSpectrum
             {
                 for (int tuner = 0; tuner < _tuners; tuner++)
                 {
-                    if (rx_blocks[tuner, 0] > 0)
+                    if (MarkerShown(tuner))
                     {
                         PointF centre = TunerNumberCentre(tuner, signals);
                         if (tuner < _marker_centres.Length)
@@ -891,6 +906,7 @@ namespace opentuner.ExtraFeatures.BATCSpectrum
                         TunerMarker.DrawNumber(tmp, tuner, centre, tuner == _marker_hover);
                     }
                 }
+                DrawFreeSignals(signals);
             }
 
             DrawSetupLabel();
@@ -905,7 +921,7 @@ namespace opentuner.ExtraFeatures.BATCSpectrum
         private const int LabelFaintAlpha = 120;
         private const int LabelOffsetX = 70;      // from the left edge of the bar of the beacon
         private int _marker_hover = -1;         // the receiver whose circle or area the mouse is over
-        private readonly PointF[] _marker_centres = new PointF[8];
+        private readonly PointF[] _marker_centres = new PointF[MaxTuners];
         private bool _bandplan_hover;
         private bool _label_hover;
         private Rectangle _label_rect = Rectangle.Empty;
@@ -1169,7 +1185,7 @@ namespace opentuner.ExtraFeatures.BATCSpectrum
                     tmp.DrawLine(grid_pen, 0, height * row / 8f, spectrum_w, height * row / 8f);
             }
 
-            if (spectrumTunerHighlight > -1)
+            if (spectrumTunerHighlight > -1 && !SlotMode)
             {
                 y = spectrumTunerHighlight * (spectrum_h / _tuners);
                 tmp.FillRectangle(tuner1Brush, new RectangleF(0, y, spectrum_w, (spectrum_h/_tuners)));
@@ -1193,7 +1209,7 @@ namespace opentuner.ExtraFeatures.BATCSpectrum
             // the signal a receiver is tuned to: an area in the colour of the receiver (#218); its number follows after the text of the signals
             for (int tuner = 0; tuner < _tuners; tuner++)
             {
-                if (rx_blocks[tuner, 0] > 0)
+                if (MarkerShown(tuner))
                     TunerMarker.DrawArea(tmp, tuner, TunerBlockArea(tuner), tuner == _marker_hover);
             }
 
@@ -1282,7 +1298,7 @@ namespace opentuner.ExtraFeatures.BATCSpectrum
                 }
             }
 
-            for (i = 0; i < _tuners; i++)
+            for (i = 0; !SlotMode && i < _tuners; i++)
             {
                 y = i * (spectrum_h / _tuners);
                 tmp.DrawLine(greyPen, 10, y, spectrum_w, y);
@@ -1331,6 +1347,8 @@ namespace opentuner.ExtraFeatures.BATCSpectrum
                 // spectrum data, so it is also usable while the spectrum server is down.
                 if (find_bandplan_channel(X, Y) >= 0)
                     tuneBandplanChannel(X, Y);
+                else if (SlotMode && Y <= height - bandplan_height)
+                    PickTunerForPoint(X, Y);
                 else if (Y <= height - bandplan_height)
                 {
                     // the label of a tuner row ("RX n", its mode) opens the menu of the tuning modes
@@ -1347,6 +1365,8 @@ namespace opentuner.ExtraFeatures.BATCSpectrum
                 if (Y <= height - bandplan_height)
                     ShowTuneModeDialog(X, Y);
             }
+            else if (SlotMode)
+                SlotLeftClick(X, Y);
             else
             {
                 selectSignal(X, Y);
@@ -1582,8 +1602,9 @@ namespace opentuner.ExtraFeatures.BATCSpectrum
             _bandplan_hover = e.Y > height - bandplan_height;
             _label_hover = _label_rect.Contains(e.Location);
             _marker_hover = MarkerUnder(e.Location);
+            _mouse = e.Location;
 
-            spectrumTunerHighlight = determine_rx(e.Y);
+            spectrumTunerHighlight = SlotMode ? -1 : determine_rx(e.Y);
 
         }
 
@@ -1658,6 +1679,12 @@ namespace opentuner.ExtraFeatures.BATCSpectrum
             }
 
             string name = indexedbandplan[n].Element("x-freq").Value + " MHz, " + indexedbandplan[n].Element("sr").Value + " kS";
+
+            if (SlotMode)
+            {
+                ShowTunerPicker(x, y, name, chosen => { tuneBandplanChannelRx(n, chosen); HoldByHand(chosen); });
+                return;
+            }
 
             var menu = new ContextMenuStrip();
             menu.Items.Add(new ToolStripLabel(name));
