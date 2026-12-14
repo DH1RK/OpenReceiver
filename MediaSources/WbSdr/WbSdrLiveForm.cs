@@ -19,8 +19,8 @@ namespace opentuner.MediaSources.WbSdr
         public int GainMin, GainMax;          // the manual range of the radio, 0/0 = not known
         public bool Automatic;                // the radio's AGC sets the gain
         public int ManualGain;                // the gain set by hand (also while the AGC is on)
-        public bool[] MerValid = new bool[WbSdrSource.Tuners];      // the MER of each tuner while it is locked, in dB
-        public double[] Mer = new double[WbSdrSource.Tuners];
+        public bool[] MerValid = new bool[WbSdrSource.MaxTuners];      // the MER of each tuner while it is locked, in dB
+        public double[] Mer = new double[WbSdrSource.MaxTuners];
     }
 
     // "WB SDR Live" (#325): the state of the SDR and its gain while the receiver runs. It is one window that stays open next to the
@@ -28,7 +28,6 @@ namespace opentuner.MediaSources.WbSdr
     internal class WbSdrLiveForm : Form
     {
         private readonly Func<int, bool> _setGain;      // gain in dB, -1 = automatic; false: the radio refused it
-        private readonly Action _openSettings;
 
         private readonly Label _address = NewValue(), _capture = NewValue(), _range = NewValue(), _state = NewValue();
         private readonly Label _gain = NewValue(), _level = NewValue(), _lost = NewValue();
@@ -47,10 +46,9 @@ namespace opentuner.MediaSources.WbSdr
         private bool _changing;     // the window changes its own controls: no gain is sent
         private bool _synced;       // the controls were set from the state of the receiver once
 
-        public WbSdrLiveForm(Func<int, bool> setGain, Action openSettings)
+        public WbSdrLiveForm(Func<int, bool> setGain, int tuners)
         {
             _setGain = setGain;
-            _openSettings = openSettings;
 
             Text = "WB SDR Live";
             Font = new Font("Segoe UI Semibold", 10F);
@@ -93,7 +91,7 @@ namespace opentuner.MediaSources.WbSdr
             // the MER of one signal (the beacon) over the last 30 seconds: with the gain changed it shows at once what that did
             _merTuner.DropDownStyle = ComboBoxStyle.DropDownList;
             _merTuner.Width = 120;
-            for (int tuner = 1; tuner <= WbSdrSource.Tuners; tuner++)
+            for (int tuner = 1; tuner <= tuners; tuner++)
                 _merTuner.Items.Add("Tuner " + tuner);
             _merTuner.SelectedIndex = 0;
             _merTuner.SelectedIndexChanged += (sender, e) => ResetMer();
@@ -109,11 +107,6 @@ namespace opentuner.MediaSources.WbSdr
             _merTrace.Height = _merTrace.PreferredHeight;
             AddRow(layout, "MER trace", _merTrace);
             AddRow(layout, "MER since reset", _merStats);
-
-            var buttonSettings = new Button { Text = "Settings...", AutoSize = true, Anchor = AnchorStyles.Right };
-            buttonSettings.Click += (sender, e) => _openSettings();
-            layout.Controls.Add(buttonSettings);
-            layout.SetColumnSpan(buttonSettings, 2);
 
             Controls.Add(layout);
             _apply.Tick += (sender, e) => { _apply.Stop(); ApplyGain(); };

@@ -18,7 +18,8 @@ namespace opentuner.MediaSources.WbSdr
     // capture into several receivers. Each of them is a tuner like those of the other sources.
     public partial class WbSdrSource : OTSource
     {
-        public const int Tuners = 4;
+        public const int MaxTuners = WbSdrSettings.MaxTuners;
+        public int Tuners { get; private set; }       // 1 .. 12: taken from the settings when connecting
 
         internal class CaptureMode
         {
@@ -46,28 +47,30 @@ namespace opentuner.MediaSources.WbSdr
         private VideoChangeCallback _videoChangeCB;
 
         private TSThread[] _ts_threads;
-        private readonly TSParserThread[] _ts_parsers = new TSParserThread[Tuners];     // for the TS Info tab
-        private readonly int[] _null_percent = new int[Tuners];                        // share of null packets in the TS in percent, from the parser (#336)
+        private readonly TSParserThread[] _ts_parsers = new TSParserThread[MaxTuners];     // for the TS Info tab
+        private readonly int[] _null_percent = new int[MaxTuners];                        // share of null packets in the TS in percent, from the parser (#336)
         private CircularBuffer[] _received_ts;      // from the library to the TS thread
         private CircularBuffer[] _player_ts;        // from the TS thread to the media player
         private Thread[] _reader_threads;
         private volatile bool _reading;
 
-        private readonly OTMediaPlayer[] _media_player = new OTMediaPlayer[Tuners];
-        private readonly TSRecorder[] _recorders = new TSRecorder[Tuners];
-        private readonly TSUdpStreamer[] _streamer = new TSUdpStreamer[Tuners];
+        private readonly OTMediaPlayer[] _media_player = new OTMediaPlayer[MaxTuners];
+        private readonly TSRecorder[] _recorders = new TSRecorder[MaxTuners];
+        private readonly TSUdpStreamer[] _streamer = new TSUdpStreamer[MaxTuners];
         private bool _videoPlayersReady;
         private string _media_path;
 
-        private readonly uint[] _frequency = new uint[Tuners];      // kHz, satellite frequency (incl. the LNB oscillator)
-        private readonly uint[] _symbol_rate = new uint[Tuners];    // kS, 0 = tuner off
-        private readonly bool[] _playing = new bool[Tuners];
+        private readonly uint[] _frequency = new uint[MaxTuners];      // kHz, satellite frequency (incl. the LNB oscillator)
+        private readonly uint[] _symbol_rate = new uint[MaxTuners];    // kS, 0 = tuner off
+        private readonly bool[] _playing = new bool[MaxTuners];
         private readonly object _receiver_lock = new object();     // the spectrum is read from another thread while the receiver is closed (#334)
 
         public WbSdrSource()
         {
             _settingsManager = new SettingsManager<WbSdrSettings>(opentuner.MediaSources.Minitiouner.BoardTable.SettingsName("wbsdr_settings"));
             _settings = _settingsManager.LoadSettings(new WbSdrSettings());
+            _settings.Normalize();
+            Tuners = _settings.TunerCount;
         }
 
         public override string GetName()
@@ -104,11 +107,34 @@ namespace opentuner.MediaSources.WbSdr
                 ShowSettingsDialog();
         }
 
+        public override string ConnectedSettingsText => "WB SDR Live";
+        public override string ConnectedSetupText => "WB SDR Settings";
+
+        public override void ShowSetup()
+        {
+            ShowSettingsDialog();
+        }
+
+        // While connected the window stands where WB SDR Live stands (top right of the tuner properties) and remembers
+        // where it was moved to; before that it is centred on the screen.
         private void ShowSettingsDialog()
         {
             using (var settingsForm = new WbSdrSettingsForm(_settings))
             {
-                if (settingsForm.ShowDialog() == DialogResult.OK)
+                bool placed = _receiver != IntPtr.Zero && _parent != null;
+                System.Drawing.Point anchor = placed ? _parent.PointToScreen(new System.Drawing.Point(_parent.Width, 50)) : System.Drawing.Point.Empty;
+                if (placed)
+                    settingsForm.PlaceAt(anchor, _settings.SetupOffsetX, _settings.SetupOffsetY);
+
+                bool changed = settingsForm.ShowDialog() == DialogResult.OK;
+
+                if (placed)
+                {
+                    _settings.SetupOffsetX = settingsForm.Left - anchor.X;
+                    _settings.SetupOffsetY = settingsForm.Top - anchor.Y;
+                }
+
+                if (changed || placed)
                     _settingsManager.SaveSettings(_settings);
             }
         }
@@ -144,6 +170,7 @@ namespace opentuner.MediaSources.WbSdr
         {
             _videoChangeCB = VideoChangeCB;
             _parent = Parent;
+            Tuners = _settings.TunerCount;
 
             if (!OtSdrNative.TryLoad(out string why) || !OpenReceiver(out why))
             {

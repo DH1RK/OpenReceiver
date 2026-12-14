@@ -75,7 +75,7 @@ namespace opentuner
 
         private bool source_connected = false;
 
-        SplitterPanel[] video_panels = new SplitterPanel[4];
+        Control[] video_panels = new Control[12];     // the fields of the videos, by their grid position
 
         bool properties_hidden = false;
         bool ExtraTool_hidden = false;
@@ -180,13 +180,13 @@ namespace opentuner
 
                     case "--hidevideoinfo":
                         _cli_overrides.Add("videoinfo");
-                        for (int j = 0; j < 4; j++)
+                        for (int j = 0; j < _settings.show_video_info.Length; j++)
                             _settings.show_video_info[j] = false;
                         break;
 
                     case "--showvideoinfo":
                         _cli_overrides.Add("videoinfo");
-                        for (int j = 0; j < 4; j++)
+                        for (int j = 0; j < _settings.show_video_info.Length; j++)
                             _settings.show_video_info[j] = true;
                         break;
 
@@ -333,6 +333,9 @@ namespace opentuner
             link_amsat_forum.Click += (s, e) => opentuner.Utilities.CommonFunctions.OpenUrl("https://forum.amsat-dl.org/index.php?board/5-wb-transponder/");
             groupBox3.Controls.Add(link_amsat_forum);
 
+            _source_setup_item = new ToolStripMenuItem();
+            _source_setup_item.Click += (s, e) => videoSource?.ShowSetup();
+
             // all the settings dialogs are entries of the menu bar next to "Main" on the start page (#217)
             SettingsInMenuBar(true);
 
@@ -380,6 +383,7 @@ namespace opentuner
 
             _settingsManager = new SettingsManager<MainSettings>(opentuner.MediaSources.Minitiouner.BoardTable.MainSettingsName());
             _settings = (_settingsManager.LoadSettings(_settings));
+            _settings.FillVideoLists();
             ExpertTunerView.OpenSections = _settings.expert_open_status;     // the views change it, saved with the settings
 
             // The first start of an instance: its file is a copy of the one of instance 1. The window of instance 1 and its "Keep window
@@ -1110,6 +1114,9 @@ namespace opentuner
             _settings.gui_window_x = bounds.Left;
             _settings.gui_window_y = bounds.Top;
         }
+
+        // the second menu entry of a connected source, placed by SettingsInMenuBar
+        private ToolStripMenuItem _source_setup_item;
 
         private void sourceSettingsToolStripMenuItem_Click(object sender, EventArgs e)
         {
@@ -1978,6 +1985,12 @@ namespace opentuner
         // streams get the rest, but at least a fifth of the area.
         private void FitLargeVideo()
         {
+            if (_big_grid != null)
+            {
+                FitLargeInBigGrid();
+                return;
+            }
+
             if (_large_video < 0 || _large_only || splitContainer3.Panel2Collapsed || splitContainer3.Width <= 0)
                 return;
 
@@ -2046,6 +2059,14 @@ namespace opentuner
         {
             if (!CanChangeVideoLayout || video_nr < 0 || video_nr >= _video_parts.Count)
                 return;
+
+            if (_big_grid != null)
+            {
+                _large_video = video_nr;
+                _large_only = only_this;
+                ArrangeBigGrid();
+                return;
+            }
 
             int count = _video_parts.Count;
             var others = Enumerable.Range(0, count).Where(i => i != video_nr).ToList();
@@ -2130,7 +2151,7 @@ namespace opentuner
         {
             if (_large_video >= 0)
                 ShowVideoGrid(true);
-            else
+            else if (_big_grid == null)
                 ResetGridSplitters();
         }
 
@@ -2139,6 +2160,14 @@ namespace opentuner
         {
             if (_large_video < 0)
                 return;
+
+            if (_big_grid != null)
+            {
+                _large_video = -1;
+                _large_only = false;
+                ArrangeBigGrid();
+                return;
+            }
 
             SuspendLayout();
             try
@@ -2249,8 +2278,13 @@ namespace opentuner
 
             _video_parts.Clear();
             _large_video = -1;
+            RemoveBigGrid();
 
-            if (amount == 4 && !(videoSource != null && videoSource.VideoGridByColumns))
+            if (amount > 4)
+            {
+                BuildBigGrid(amount);
+            }
+            else if (amount == 4 && !(videoSource != null && videoSource.VideoGridByColumns))
             {
                 video_panels[0] = splitContainer4.Panel1;
                 video_panels[2] = splitContainer5.Panel1;
@@ -2285,6 +2319,15 @@ namespace opentuner
             splitContainer4.Visible = true;
             splitContainer5.Visible = true;
 
+            if (amount > 4)   // all videos sit in the big grid, in the field on the top left
+            {
+                splitContainer4.Panel2Collapsed = true;
+                splitContainer4.Panel2.Hide();
+                splitContainer3.Panel2Collapsed = true;
+                splitContainer3.Panel2.Hide();
+                return;
+            }
+
             switch (amount)
             {
                 case 1:
@@ -2312,11 +2355,17 @@ namespace opentuner
         // has little room, so they go into the menu "Main", behind its first separator (with the dots of a drop-down entry).
         private void SettingsInMenuBar(bool in_bar)
         {
+            // a connected source can name its entry and have a second one (#337)
+            string connected_settings = in_bar ? null : videoSource?.ConnectedSettingsText;
+            string connected_setup = in_bar ? null : videoSource?.ConnectedSetupText;
+            _source_setup_item.Available = connected_setup != null;
+
             var entries = new (ToolStripMenuItem item, string bar_text, string menu_text)[]
             {
                 (settingsToolStripMenuItem, "Main Settings", "Main Settings..."),
                 (hardwareInfoToolStripMenuItem, "Hardware Info", "Hardware Info..."),
-                (sourceSettingsToolStripMenuItem, "Source Settings", "Source Settings"),
+                (sourceSettingsToolStripMenuItem, "Source Settings", connected_settings ?? "Source Settings"),
+                (_source_setup_item, connected_setup, connected_setup + "..."),
                 (spectrumSettingsToolStripMenuItem, "BATC Spectrum Settings", "BATC Spectrum Settings..."),
                 (chatSettingsToolStripMenuItem, "Wideband Chat Settings", "Wideband Chat Settings..."),
                 (mqttSettingsToolStripMenuItem, "MQTT Settings", "MQTT Settings..."),

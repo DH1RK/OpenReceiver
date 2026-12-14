@@ -95,13 +95,14 @@ namespace opentuner.ExtraFeatures.BATCSpectrum
         Graphics tmp;
         Graphics tmp2;
 
-        int[,] rx_blocks = new int[4, 3];
+        int[,] rx_blocks = new int[MaxTuners, 3];
 
         // the demodulator of a tuner is locked (SetTunerLock, reported by the source about twice a second): "RX n" is shown in
         // the colour of the tuner only then, grey while the tuner is free, i.e. stopped or without a lock
         private const int TunerLockSeconds = 5;
-        private readonly bool[] _rx_locked = new bool[4];
-        private readonly DateTime[] _rx_locked_at = new DateTime[4];
+        private const int MaxTuners = 12;
+        private readonly bool[] _rx_locked = new bool[MaxTuners];
+        private readonly DateTime[] _rx_locked_at = new DateTime[MaxTuners];
 
         double start_freq = 10490.5f;
 
@@ -149,7 +150,7 @@ namespace opentuner.ExtraFeatures.BATCSpectrum
             public DateTime lost_since = DateTime.MinValue;
         }
 
-        private readonly TunerState[] tuner_state = { new TunerState(), new TunerState(), new TunerState(), new TunerState() };
+        private readonly TunerState[] tuner_state = Enumerable.Range(0, MaxTuners).Select(i => new TunerState()).ToArray();
         private DateTime autotune_start = DateTime.MaxValue;    // AutoTune waits a few seconds after the connection
 
         // with QuickTune all tuners stay manual
@@ -362,13 +363,13 @@ namespace opentuner.ExtraFeatures.BATCSpectrum
             if (spectrumSettings == null)
                 spectrumSettings = new BATCSpectrumSettings();
 
-            // a hand edited file may have fewer than 4 tuners
+            // a hand edited or older file has fewer tuners
             if (spectrumSettings.tuneMode == null)
-                spectrumSettings.tuneMode = new int[4];
+                spectrumSettings.tuneMode = new int[MaxTuners];
             if (spectrumSettings.avoidBeacon == null)
-                spectrumSettings.avoidBeacon = new bool[4];
-            Array.Resize(ref spectrumSettings.tuneMode, 4);
-            Array.Resize(ref spectrumSettings.avoidBeacon, 4);
+                spectrumSettings.avoidBeacon = new bool[MaxTuners];
+            Array.Resize(ref spectrumSettings.tuneMode, MaxTuners);
+            Array.Resize(ref spectrumSettings.avoidBeacon, MaxTuners);
         }
 
         // after the settings window: a tuner that went from Manual to an Auto mode is looked at at once
@@ -790,7 +791,7 @@ namespace opentuner.ExtraFeatures.BATCSpectrum
 
         // Where the number of a receiver is drawn (#218): at the signal, at the same height for all receivers in the lower third of the
         // spectrum (below the text of the signals); receivers on the same signal stand side by side, in the order of their numbers
-        private readonly bool[] _number_lowered = new bool[4];
+        private readonly bool[] _number_lowered = new bool[MaxTuners];
 
         private PointF TunerNumberCentre(int tuner, List<signal.Sig> signals)
         {
@@ -1412,7 +1413,7 @@ namespace opentuner.ExtraFeatures.BATCSpectrum
         // width_factor: block width in symbol rates (1.35 = the roll-off of the signal, the right click; a source that follows the tuning uses 1.1)
         public void MarkTuner(int rx, uint freq_khz, uint sr_ks, double width_factor = 1.35)
         {
-            if (rx < 0 || rx >= 4)
+            if (rx < 0 || rx >= MaxTuners)
                 return;
 
             // a frequency or width that does not fit the 9 MHz of the spectrum (a terrestrial band, an IF) cannot be drawn
@@ -1661,7 +1662,7 @@ namespace opentuner.ExtraFeatures.BATCSpectrum
             var menu = new ContextMenuStrip();
             menu.Items.Add(new ToolStripLabel(name));
             menu.Items.Add(new ToolStripSeparator());
-            for (int rx = 0; rx < _tuners && rx < 4; rx++)
+            for (int rx = 0; rx < _tuners && rx < MaxTuners; rx++)
             {
                 int selected_rx = rx;
                 menu.Items.Add("Tune RX" + (rx + 1).ToString(), null, (s, e) => tuneBandplanChannelRx(n, selected_rx));
