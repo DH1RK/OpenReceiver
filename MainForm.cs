@@ -7,6 +7,7 @@ using System.Threading;
 using System.Windows.Forms;
 
 using opentuner.MediaSources;
+using opentuner.ExtraFeatures.Curves;
 using opentuner.MediaSources.Minitiouner;
 using opentuner.MediaSources.Longmynd;
 using opentuner.MediaSources.WinterHill;
@@ -379,6 +380,7 @@ namespace opentuner
 
             _settingsManager = new SettingsManager<MainSettings>(opentuner.MediaSources.Minitiouner.BoardTable.MainSettingsName());
             _settings = (_settingsManager.LoadSettings(_settings));
+            ExpertTunerView.OpenSections = _settings.expert_open_status;     // the views change it, saved with the settings
 
             // The first start of an instance: its file is a copy of the one of instance 1. The window of instance 1 and its "Keep window
             // size and position" are not taken over (the instance would never keep a window of its own, #216): it starts where Windows
@@ -539,6 +541,9 @@ namespace opentuner
         {
             if (video_nr >= 0 && video_nr < _tuner_locked.Length)
                 _tuner_locked[video_nr] = properties.demod_locked;
+
+            if (video_nr >= 0)
+                ReceiverHistory.Shared.Add(video_nr, properties);   // for the curves of the Expert tab (#340)
 
             if (video_nr < info_display.Count && video_nr >= 0)
             {
@@ -1949,6 +1954,7 @@ namespace opentuner
                 return;
 
             var size = new System.Drawing.Size((int)status.VideoWidth, (int)status.VideoHeight);
+            ReceiverHistory.Shared.SetResolution(video_nr, status.ResolutionText());
 
             try
             {

@@ -113,6 +113,11 @@ namespace opentuner.MediaSources.Longmynd
             opentuner.DarkTheme.DarkScrollBars(_expert_panel);
             _expert_panel.Padding = new Padding(0, 0, 0, 14);
             _expert_1 = new ExpertTunerView("Tuner 1", _expert_panel, false);
+            _expert_1.AddStatusLeds(
+                ("LOCK", "The demodulator is locked"),
+                ("HEADER", "A header was found, not locked yet"),
+                ("DVB-S2", "Locked on a DVB-S2 signal"),
+                ("BCH ERROR", "The BCH decoder reports frames it could not correct"));
 
             // "TS Info" tab (MainForm adds it next to "Properties" via GetExtraTabs), the same view as with the MiniTiouner
             _tsinfo_panel = new Panel();
@@ -170,7 +175,7 @@ namespace opentuner.MediaSources.Longmynd
 
             dynamicPropertyGroup.AddItem("demodstate", "Demod State", Color.PaleVioletRed);
             dynamicPropertyGroup.AddItem("ts_status", "TS Status");
-            dynamicPropertyGroup.AddItem("mer", "MER");
+            dynamicPropertyGroup.AddPair("mer", "ber", "MER / BER");
             dynamicPropertyGroup.AddItem("cn_needed", "C/N needed");
             //dynamicPropertyGroup.AddItem("db_margin", "db Margin");
             dynamicPropertyGroup.AddItem("rf_input_level", "RF Input Level");
@@ -180,20 +185,19 @@ namespace opentuner.MediaSources.Longmynd
             dynamicPropertyGroup.AddItem("offset", "Freq Offset");
             dynamicPropertyGroup.AddItem("modcod", "Modcod");
             //dynamicPropertyGroup.AddItem("lna_gain", "LNA Gain");
-            dynamicPropertyGroup.AddItem("ber", "BER");
-            dynamicPropertyGroup.AddItem("freq_carrier_offset", "Freq Carrier Offset");
+            dynamicPropertyGroup.AddItem("freq_carrier_offset", "Carrier Offset");
             dynamicPropertyGroup.AddItem("stream_format", "Stream Format");
             dynamicPropertyGroup.AddItem("service_name", "Service Name");
             dynamicPropertyGroup.SetValueBold("service_name");
             dynamicPropertyGroup.SetValueTextColor("service_name", Color.Orange);
-            dynamicPropertyGroup.AddItem("service_name_provider", "Service Name Provider");
+            dynamicPropertyGroup.AddItem("service_name_provider", "Provider");
             dynamicPropertyGroup.AddItem("null_packets", "Null Packets");
-            dynamicPropertyGroup.AddItem("video_codec", "Video Codec");
-            dynamicPropertyGroup.AddItem("video_resolution", "Video Resolution");
+            dynamicPropertyGroup.AddPair("video_codec", "video_resolution", "Codec / Resolution");
             dynamicPropertyGroup.AddItem("audio_info", "Audio Info");
             dynamicPropertyGroup.AddBalanceSlider("balance_slider_" + tuner.ToString(), "Balance");
             dynamicPropertyGroup.AddSlider("volume_slider_" + tuner.ToString(), "Volume", 0, 200);
             dynamicPropertyGroup.AddMediaControls("media_controls_" + tuner.ToString(), "Media Controls", showStopTS: false);
+            dynamicPropertyGroup.UseCompactTitles();
             return dynamicPropertyGroup;
         }
 

@@ -261,6 +261,9 @@ namespace opentuner.MediaSources.Longmynd
 
         // The properties the MiniTiouner view has and the Longmynd view lacked (#186): TS status, C/N needed, RF input level,
         // frequency offset and carrier offset. They are filled from fields of the Longmynd WebSocket and from what was requested.
+        // of the last status, for the curves (#340)
+        private double _curve_level_dbm = double.NaN;
+
         private void UpdateViewPropertiesWs(monitorMessage monitor_message, double mer, double cn_needed, double db_margin)
         {
             var rx = monitor_message.packet.rx;
@@ -350,6 +353,8 @@ namespace opentuner.MediaSources.Longmynd
 
             _tuner1_properties.UpdateValue("offset", _settings.Offset1.ToString() + " kHz");
 
+            _curve_level_dbm = rf_level_dbm;
+
             // Expert tab: constellation, gauges and error counts (the register lamps are not available with Longmynd)
             if (_expert_1 != null)
             {
@@ -379,6 +384,10 @@ namespace opentuner.MediaSources.Longmynd
                                       _lock_time_ms, (uint)Math.Max(0, rx.vber), (uint)Math.Max(0, rx.errors_ldpc_count),
                                       "BCH:  counter " + rx.errors_bch_count + ",  ERRORFLAG " + (rx.errors_bch_uncorrected == 0 ? 1 : 0),
                                       (ushort)Math.Max(0, Math.Min(65535, rx.agc2)), lna_text);
+                _expert_1.SetStatusLed(0, rx.demod_state >= 3 ? Color.LimeGreen : (Color?)null);
+                _expert_1.SetStatusLed(1, rx.demod_state == 2 ? Color.Orange : (Color?)null);
+                _expert_1.SetStatusLed(2, rx.demod_state == 4 ? Color.DodgerBlue : (Color?)null);
+                _expert_1.SetStatusLed(3, locked && rx.errors_bch_uncorrected != 0 ? Color.Red : (Color?)null, true);
             }
 
             // TS Info tab: the service from the status and the bit rate the received MODCOD can carry (the chip's own rate is not known)
@@ -430,7 +439,7 @@ namespace opentuner.MediaSources.Longmynd
             _tuner1_properties.UpdateValue("requested_freq", "(" + GetFrequency(0, true).ToString("N0") + ") (" + GetFrequency(0, false).ToString("N0") + ") kHz");
             _tuner1_properties.UpdateValue("symbol_rate", (monitor_message.packet.rx.symbolrate / 1000).ToString() + " KS");
             _tuner1_properties.UpdateValue("demodstate", demod_state_lookup[monitor_message.packet.rx.demod_state]);
-            _tuner1_properties.UpdateValue("ber", monitor_message.packet.rx.ber.ToString());
+            _tuner1_properties.UpdateValue("ber", monitor_message.packet.rx.demod_state >= 3 ? (monitor_message.packet.rx.ber / 100.0).ToString("0.00") + " %" : "-");
 
             if (monitor_message.packet.rx.demod_state < 3)
                 _tuner1_properties.UpdateColor("demodstate", Color.PaleVioletRed);
@@ -522,6 +531,9 @@ namespace opentuner.MediaSources.Longmynd
                 source_data.db_margin = db_margin;
                 source_data.demod_locked = monitor_message.packet.rx.demod_state >= 3;
                 source_data.demode_state = demod_state_lookup[monitor_message.packet.rx.demod_state];
+                source_data.input_level = _curve_level_dbm;
+                source_data.input_level_unit = "dBm";
+                source_data.ber = source_data.demod_locked ? monitor_message.packet.rx.ber / 100.0 : double.NaN;
                 source_data.service_name = source_data.demod_locked ? (monitor_message.packet.ts.service_name ?? "") : "";
                 source_data.modcode = modcod_text;
                 source_data.video_codec = last_video_codec_0;

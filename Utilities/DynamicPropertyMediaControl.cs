@@ -31,7 +31,7 @@ namespace opentuner.Utilities
         private readonly int buttonWidth = 48;
         private readonly int buttonHeight = 26;
         private readonly int button_gap = 2;
-        private readonly int left_margin = -10;
+        private readonly int right_margin = 10;    // 5 in a narrow panel, where the buttons shrink so that all six stay visible
 
         // False for sources that can't stop their tuner (only MiniTiouner/PicoTuner can, see
         // OTSource.StopTuner): the "Stop TS" button is then not created at all and the other
@@ -157,7 +157,7 @@ namespace opentuner.Utilities
                 Text = text,
                 AutoSize = false,
                 Height = buttonHeight,
-                Width = buttonWidth,
+                Width = ButtonWidth(),
                 Top = top,
                 Left = ButtonLeft(slotFromRight),
                 FocusFrame = false
@@ -171,7 +171,14 @@ namespace opentuner.Utilities
             // Without the Stop TS button (slot 0) every other button moves one slot to the right.
             if (!_showStopTS)
                 slotFromRight--;
-            return left_margin + _parent.Width - ((slotFromRight + 1) * (buttonWidth + button_gap));
+            int width = ButtonWidth();
+            int margin = width < buttonWidth ? right_margin / 2 : right_margin;
+            return _parent.Width - margin - ((slotFromRight + 1) * (width + button_gap));
+        }
+
+        private int ButtonWidth()
+        {
+            return Math.Max(30, Math.Min(buttonWidth, (_parent.Width - right_margin) / 6 - button_gap));
         }
 
         private void _StopTSButton_Click(object sender, EventArgs e)

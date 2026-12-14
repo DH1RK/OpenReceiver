@@ -151,6 +151,8 @@ namespace opentuner.Utilities
 
             foreach (var item in items)
                 item.SetCompactTitleWidth(widest + 4);
+            foreach (var slider in _items.OfType<DynamicPropertySlider>())
+                slider.SetCompactTitleWidth(widest + 4);
         }
 
         public void AddItem(string Key, string Name)
@@ -168,6 +170,22 @@ namespace opentuner.Utilities
             var item = new DynamicPropertyItem(_groupBox, Key, Name, Color.Bisque);
             item.ContextMenu = MenuStrip;
             _items.Add(item);
+        }
+
+        // two values in one row, each updated under its own key; the menu belongs to the first one
+        public void AddPair(string Key, string SecondKey, string Name, ContextMenuStrip MenuStrip = null)
+        {
+            var item = new DynamicPropertyItem(_groupBox, Key, Name, MenuStrip != null ? Color.Bisque : Color.Transparent);
+            if (MenuStrip != null)
+                item.ContextMenu = MenuStrip;
+            item.AddSecondValue(SecondKey);
+            _items.Add(item);
+        }
+
+        // the row whose second value has this key, or null
+        private DynamicPropertyItem SecondOf(string Key)
+        {
+            return _items.OfType<DynamicPropertyItem>().FirstOrDefault(item => item.SecondKey == Key);
         }
 
         public void AddSlider(string Key, string Name, int min, int max)
@@ -257,6 +275,13 @@ namespace opentuner.Utilities
 
         public void UpdateValue(string Key, string Value)
         {
+            var second = SecondOf(Key);
+            if (second != null)
+            {
+                second.UpdateSecondValue(Value);
+                return;
+            }
+
             // this can probably be done more efficient, but will do for now
             for (int c = 0; c < _items.Count; c++)
             {
@@ -389,7 +414,11 @@ namespace opentuner.Utilities
                     return item.LastValue;
                 }
             }
-            
+
+            var second = SecondOf(key);
+            if (second != null)
+                return second.SecondValue;
+
             return ""; 
         }
 
@@ -398,7 +427,11 @@ namespace opentuner.Utilities
             Dictionary<string, string> data = new Dictionary<string, string>();
 
             foreach (var item in _items)
+            {
                 data.Add(item.Key, item.LastValue);
+                if (item is DynamicPropertyItem pair && pair.SecondKey != null)
+                    data.Add(pair.SecondKey, pair.SecondValue);
+            }
 
             return data;
         }

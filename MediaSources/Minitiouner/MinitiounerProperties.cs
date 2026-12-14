@@ -195,9 +195,9 @@ namespace opentuner.MediaSources.Minitiouner
         {
             // All groups are Dock=Top, so each BringToFront() moves the group below the ones before it:
             // Tuner 1, Tuner 2, Switches (the views bring themselves to the front).
-            _expert_1 = new ExpertTunerView(TunerLabel(0), _expert_panel);
+            _expert_1 = new ExpertTunerView(TunerLabel(0), _expert_panel) { HistoryTuner = TunerNumberOffset };
             if (ts_devices == 2)
-                _expert_2 = new ExpertTunerView(TunerLabel(1), _expert_panel);
+                _expert_2 = new ExpertTunerView(TunerLabel(1), _expert_panel) { HistoryTuner = TunerNumberOffset + 1 };
 
             _switches_groupBox.BringToFront();
 
@@ -432,30 +432,28 @@ namespace opentuner.MediaSources.Minitiouner
             dynamicPropertyGroup.OnMediaButtonPressed += DynamicPropertyGroup_OnMediaButtonPressed;
             dynamicPropertyGroup.AddItem("demodstate", "Demod State", Color.PaleVioletRed);
             dynamicPropertyGroup.AddItem("ts_status", "TS Status");
-            dynamicPropertyGroup.AddItem("mer", "MER");
+            dynamicPropertyGroup.AddPair("mer", "ber", "MER / BER");
             dynamicPropertyGroup.AddItem("cn_needed", "C/N needed");
             //dynamicPropertyGroup.AddItem("db_margin", "db Margin");
             dynamicPropertyGroup.AddItem("rf_input_level", "RF Input Level");
             dynamicPropertyGroup.AddItem("rf_input", "RF Input", _genericContextStrip);
             dynamicPropertyGroup.AddItem("requested_freq_" + tuner.ToString(), "Requested Freq", _genericContextStrip);
-            dynamicPropertyGroup.AddItem("symbol_rate", "Symbol Rate", _genericContextStrip); // requested, right click to choose
-            dynamicPropertyGroup.AddItem("measured_sr", "Measured SR");                        // demodulator, only while locked
+            dynamicPropertyGroup.AddPair("symbol_rate", "measured_sr", "SR / Measured", _genericContextStrip); // requested (right click to choose), demodulator (only while locked)
             dynamicPropertyGroup.AddItem("offset", "Freq Offset", _genericContextStrip);
             dynamicPropertyGroup.AddItem("modcod", "Modcod");
-            dynamicPropertyGroup.AddItem("ber", "BER");
-            dynamicPropertyGroup.AddItem("freq_carrier_offset", "Freq Carrier Offset");
+            dynamicPropertyGroup.AddItem("freq_carrier_offset", "Carrier Offset");
             dynamicPropertyGroup.AddItem("stream_format", "Stream Format");
             dynamicPropertyGroup.AddItem("service_name", "Service Name");
             dynamicPropertyGroup.SetValueBold("service_name");
             dynamicPropertyGroup.SetValueTextColor("service_name", Color.Orange);
-            dynamicPropertyGroup.AddItem("service_name_provider", "Service Name Provider");
-            dynamicPropertyGroup.AddItem("null_packets", "Null Packets");
-            dynamicPropertyGroup.AddItem("video_codec", "Video Codec");
-            dynamicPropertyGroup.AddItem("video_resolution", "Video Resolution");
+            dynamicPropertyGroup.AddItem("service_name_provider", "Provider");
+            dynamicPropertyGroup.AddPair("bitrate", "null_packets", "Bitrate / Null");
+            dynamicPropertyGroup.AddPair("video_codec", "video_resolution", "Codec / Resolution");
             dynamicPropertyGroup.AddItem("audio_info", "Audio Info");
             dynamicPropertyGroup.AddBalanceSlider("balance_slider_" + tuner.ToString(), "Balance");
             dynamicPropertyGroup.AddSlider("volume_slider_" + tuner.ToString(), "Volume", 0, 200);
             dynamicPropertyGroup.AddMediaControls("media_controls_" + tuner.ToString(), "Media Controls");
+            dynamicPropertyGroup.UseCompactTitles();
             return dynamicPropertyGroup;
         }
 
@@ -872,6 +870,17 @@ namespace opentuner.MediaSources.Minitiouner
             return double.NaN;
         }
 
+        // the BER meter of the chip counts in 1/100 %; nothing to show without a lock
+        private static string BerText(byte demod_status, uint ber)
+        {
+            return demod_status == stv0910.DEMOD_S || demod_status == stv0910.DEMOD_S2 ? (ber / 100.0).ToString("0.00") + " %" : "-";
+        }
+
+        private static string BitrateText(double kbps)
+        {
+            return double.IsNaN(kbps) ? "-" : kbps.ToString("0") + " kbit/s";
+        }
+
         // TSBITRATE register of the demodulator in kbit/s (TS Info tab), NaN while there is no lock.
         private static double ChipBitrateKbps(byte demod_status, ushort ts_bitrate_raw, uint mclk_hz)
         {
@@ -933,7 +942,6 @@ namespace opentuner.MediaSources.Minitiouner
             // Expert tab: gauges, lock LEDs and I/Q constellation per tuner
             if (_expert_1 != null)
             {
-                _expert_1.MclkHz = new_status.mclk_hz;
                 _expert_1.RfValid = new_status.T1P2_input_power_valid;
             }
             _expert_1?.Update(new_status.T1P2_demod_status, new_status.T1P2_input_power_level, mer, new_status.T1P2_dstatus,
@@ -942,7 +950,7 @@ namespace opentuner.MediaSources.Minitiouner
                               CnNeededDb(new_status.T1P2_demod_status, new_status.T1P2_modcode),
                               new_status.T1P2_ldpc_iterations, new_status.T1P2_ldpc_max_iterations, new_status.T1P2_viterbi_error_rate,
                               new_status.T1P2_pdelstatus1, new_status.T1P2_spectrum_inverted, new_status.bcherr,
-                              new_status.errors_ldpc_count, new_status.refresh_ms, new_status.T1P2_noise, new_status.T1P2_ts_bitrate_raw,
+                              new_status.errors_ldpc_count, new_status.refresh_ms, new_status.T1P2_noise,
                               new_status.T1P2_agc2_gain, LnaGainText(new_status.T1P2_lna_gain));
             _tsinfo_1?.SetSignal(ExpectedBitrateKbps(new_status.T1P2_demod_status, new_status.T1P2_modcode, current_sr_0, new_status.T1P2_short_frame, new_status.T1P2_pilots),
                                  ChipBitrateKbps(new_status.T1P2_demod_status, new_status.T1P2_ts_bitrate_raw, new_status.mclk_hz));
@@ -959,7 +967,6 @@ namespace opentuner.MediaSources.Minitiouner
                                  (double)current_frequency_0 + current_offset_0, current_frequency_0, new_status.T1P2_agc2_gain, new_status.T1P2_dstatus);
             if (_expert_2 != null)
             {
-                _expert_2.MclkHz = new_status.mclk_hz;
                 _expert_2.RfValid = new_status.T2P1_input_power_valid;
             }
             _expert_2?.Update(new_status.T2P1_demod_status, new_status.T2P1_input_power_level, mer2, new_status.T2P1_dstatus,
@@ -968,7 +975,7 @@ namespace opentuner.MediaSources.Minitiouner
                               CnNeededDb(new_status.T2P1_demod_status, new_status.T2P1_modcode),
                               new_status.T2P1_ldpc_iterations, new_status.T2P1_ldpc_max_iterations, new_status.T2P1_viterbi_error_rate,
                               new_status.T2P1_pdelstatus1, new_status.T2P1_spectrum_inverted, new_status.bcherr,
-                              new_status.errors_ldpc_count, new_status.refresh_ms, new_status.T2P1_noise, new_status.T2P1_ts_bitrate_raw,
+                              new_status.errors_ldpc_count, new_status.refresh_ms, new_status.T2P1_noise,
                               new_status.T2P1_agc2_gain, LnaGainText(new_status.T2P1_lna_gain));
             _tsinfo_2?.SetSignal(ExpectedBitrateKbps(new_status.T2P1_demod_status, new_status.T2P1_modcode, current_sr_1, new_status.T2P1_short_frame, new_status.T2P1_pilots),
                                  ChipBitrateKbps(new_status.T2P1_demod_status, new_status.T2P1_ts_bitrate_raw, new_status.mclk_hz));
@@ -1004,7 +1011,8 @@ namespace opentuner.MediaSources.Minitiouner
             _tuner1_properties.UpdateValue("symbol_rate", current_sr_0.ToString() + " KS");
             _tuner1_properties.UpdateValue("measured_sr", (new_status.T1P2_demod_status == stv0910.DEMOD_S || new_status.T1P2_demod_status == stv0910.DEMOD_S2)
                 ? (new_status.T1P2_symbol_rate / 1000.0).ToString("N2") + " KS" : "-");
-            _tuner1_properties.UpdateValue("ber", new_status.T1P2_ber.ToString());
+            _tuner1_properties.UpdateValue("ber", BerText(new_status.T1P2_demod_status, new_status.T1P2_ber));
+            _tuner1_properties.UpdateValue("bitrate", BitrateText(ChipBitrateKbps(new_status.T1P2_demod_status, new_status.T1P2_ts_bitrate_raw, new_status.mclk_hz)));
             _tuner1_properties.UpdateValue("freq_carrier_offset", new_status.T1P2_frequency_carrier_offset.ToString() + " Hz");
             _tuner1_properties.UpdateValue("requested_freq_1", "(" + GetFrequency(0, true).ToString("N0") + ") (" + GetFrequency(0, false).ToString("N0") + ") kHz");
             _tuner1_properties.UpdateValue("rf_input", nim.InputName(new_status.T1P2_rf_input));
@@ -1112,6 +1120,10 @@ namespace opentuner.MediaSources.Minitiouner
             }
             
             source_data.demod_locked = (new_status.T1P2_demod_status >  1);
+            source_data.input_level = new_status.T1P2_input_power_valid ? new_status.T1P2_input_power_level : double.NaN;
+            source_data.input_level_unit = "dBm";
+            source_data.noise = new_status.T1P2_noise * 100.0 / 0x4000;
+            source_data.ber = new_status.T1P2_demod_status > 1 ? new_status.T1P2_ber / 100.0 : double.NaN;
 
             FillTsHealth(source_data, ts_parser_thread, ts_thread);
 
@@ -1137,7 +1149,8 @@ namespace opentuner.MediaSources.Minitiouner
                 _tuner2_properties.UpdateValue("symbol_rate", current_sr_1.ToString() + " KS");
                 _tuner2_properties.UpdateValue("measured_sr", (new_status.T2P1_demod_status == stv0910.DEMOD_S || new_status.T2P1_demod_status == stv0910.DEMOD_S2)
                     ? (new_status.T2P1_symbol_rate / 1000.0).ToString("N2") + " KS" : "-");
-                _tuner2_properties.UpdateValue("ber", new_status.T2P1_ber.ToString());
+                _tuner2_properties.UpdateValue("ber", BerText(new_status.T2P1_demod_status, new_status.T2P1_ber));
+                _tuner2_properties.UpdateValue("bitrate", BitrateText(ChipBitrateKbps(new_status.T2P1_demod_status, new_status.T2P1_ts_bitrate_raw, new_status.mclk_hz)));
                 _tuner2_properties.UpdateValue("freq_carrier_offset", new_status.T2P1_frequency_carrier_offset.ToString() + " Hz");
                 _tuner2_properties.UpdateValue("requested_freq_2", "(" + GetFrequency(1, true).ToString("N0") + ") (" + GetFrequency(1, false).ToString("N0") + ") kHz");
 
@@ -1230,6 +1243,10 @@ namespace opentuner.MediaSources.Minitiouner
                 source_data_2.db_margin = dbmargin;
                 source_data_2.service_name = _tuner2_properties.GetValue("service_name");
                 source_data_2.demod_locked = (new_status.T2P1_demod_status > 1);
+                source_data_2.input_level = new_status.T2P1_input_power_valid ? new_status.T2P1_input_power_level : double.NaN;
+                source_data_2.input_level_unit = "dBm";
+                source_data_2.noise = new_status.T2P1_noise * 100.0 / 0x4000;
+                source_data_2.ber = new_status.T2P1_demod_status > 1 ? new_status.T2P1_ber / 100.0 : double.NaN;
                 source_data_2.symbol_rate = new_status.T2P1_demod_status > 1 ? (int)(new_status.T2P1_symbol_rate / 1000) : (int)current_sr_1;
                 source_data_2.demode_state = lookups.demod_state_lookup[new_status.T2P1_demod_status];
                 source_data_2.modcode = modcod_text;

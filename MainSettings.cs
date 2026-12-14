@@ -65,6 +65,10 @@ namespace opentuner
         public bool hide_ExtraTool = false;  // can also be toggled with CTRL-E
         public bool[] show_video_info = { true, true, true, true };
 
+        // the blocks of the "Expert" tab (#340) the user folded the other way than at the start, as "tuner: block":
+        // the status details start folded away, the station block starts unfolded
+        public System.Collections.Generic.List<string> expert_open_status = new System.Collections.Generic.List<string>();
+
         public int[] mediaplayer_preferences = { 1, 1, 1, 1 };
 
         // Latency of the built-in FFMPEG player (#128): 0 = Normal (buffer 1.5 s, as before), 1 = Low, 2 = Custom (buffer from

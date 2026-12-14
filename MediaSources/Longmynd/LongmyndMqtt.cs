@@ -130,7 +130,7 @@ namespace opentuner.MediaSources.Longmynd
                     uint.TryParse(Message, out current_sr_0);
                     break;
                 case "dt/longmynd/ber":
-                    _tuner1_properties.UpdateValue("ber", Message);
+                    _tuner1_properties.UpdateValue("ber", uint.TryParse(Message, out uint ber) ? (ber / 100.0).ToString("0.00") + " %" : Message);
                     break;
                 case "dt/longmynd/mer":
                     _tuner1_properties.UpdateValue("mer", Message);
