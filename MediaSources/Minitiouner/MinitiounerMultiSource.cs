@@ -9,7 +9,7 @@ using Serilog;
 namespace opentuner.MediaSources.Minitiouner
 {
     // The MiniTiouner source of the program: one MinitiounerSource per connected board, presented as one source with up
-    // to 4 tuners (issue #29). With a single board it passes everything on to that one board unchanged.
+    // to 12 tuners (issues #29, #337). With a single board it passes everything on to that one board unchanged.
     //
     // Which boards (MiniTiouner and PicoTuner) and in which order is chosen with the board table in Hardware Info
     // (BoardSelection, #272). The tuners are numbered board after board: the first board has tuners 1..n, the next board
@@ -17,7 +17,7 @@ namespace opentuner.MediaSources.Minitiouner
     // that board.
     public class MinitiounerMultiSource : OTSource
     {
-        public const int MaxTuners = 4;
+        public const int MaxTuners = 12;
 
         // the connected boards in the order of their tuner numbers (empty before connecting)
         public List<MiniTiounerBoard> ConnectedBoards => _boards.Select(b => b.SelectedBoard).Where(b => b != null).ToList();

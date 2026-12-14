@@ -34,7 +34,7 @@ namespace opentuner.ExtraFeatures.BATCSpectrum
             _title = title;
             _tiles = tiles;
             int count = tiles.Count;
-            _columns = count <= 6 ? 3 : count <= 8 ? 4 : count == 9 ? 3 : 4;
+            _columns = count <= 2 ? 2 : count <= 6 ? 3 : count <= 8 ? 4 : count == 9 ? 3 : 4;
             DoubleBuffered = true;
             Font = new Font("Segoe UI Semibold", 9F);
             float factor = DeviceDpi / 96f;

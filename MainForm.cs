@@ -1453,8 +1453,8 @@ namespace opentuner
                 int clicked = (int)((Control)sender).Tag;
                 SelectTuner(clicked);
 
-                // many tuners (#337): the field of a free one offers the signals of the spectrum
-                if (batc_spectrum != null && batc_spectrum.SlotMode && _fullscreen_form == null && batc_spectrum.TunerFree(clicked))
+                // (#337) the field of a free tuner offers the signals of the spectrum
+                if (batc_spectrum != null && _fullscreen_form == null && batc_spectrum.TunerFree(clicked))
                     batc_spectrum.ShowSignalMenu(clicked, (Control)sender, e.Location);
                 return;
             }
@@ -2304,24 +2304,7 @@ namespace opentuner
             _large_video = -1;
             RemoveBigGrid();
 
-            if (amount > 4)
-            {
-                BuildBigGrid(amount);
-            }
-            else if (amount == 4 && !(videoSource != null && videoSource.VideoGridByColumns))
-            {
-                video_panels[0] = splitContainer4.Panel1;
-                video_panels[2] = splitContainer5.Panel1;
-                video_panels[1] = splitContainer4.Panel2;
-                video_panels[3] = splitContainer5.Panel2;
-            }
-            else
-            {
-                video_panels[0] = splitContainer4.Panel1;
-                video_panels[1] = splitContainer5.Panel1;
-                video_panels[2] = splitContainer4.Panel2;
-                video_panels[3] = splitContainer5.Panel2;
-            }
+            BuildBigGrid(amount);
 
             for (int c = 0; c < amount; c++)
             {
@@ -2343,30 +2326,11 @@ namespace opentuner
             splitContainer4.Visible = true;
             splitContainer5.Visible = true;
 
-            if (amount > 4)   // all videos sit in the big grid, in the field on the top left
-            {
-                splitContainer4.Panel2Collapsed = true;
-                splitContainer4.Panel2.Hide();
-                splitContainer3.Panel2Collapsed = true;
-                splitContainer3.Panel2.Hide();
-                return;
-            }
-
-            switch (amount)
-            {
-                case 1:
-                    splitContainer4.Panel2Collapsed = true;
-                    splitContainer4.Panel2.Hide();
-                    splitContainer3.Panel2Collapsed = true;
-                    splitContainer3.Panel2.Hide();
-                    break;
-                case 2:
-                    splitContainer4.Panel2Collapsed = true;
-                    splitContainer4.Panel2.Hide();
-                    splitContainer5.Panel2Collapsed = true;
-                    splitContainer5.Panel2.Hide();
-                    break;
-            }
+            // all videos sit in the grid, in the field on the top left
+            splitContainer4.Panel2Collapsed = true;
+            splitContainer4.Panel2.Hide();
+            splitContainer3.Panel2Collapsed = true;
+            splitContainer3.Panel2.Hide();
         }
 
         private void DisconnectCurrentSource()
@@ -2491,7 +2455,7 @@ namespace opentuner
                 splitContainer2.Panel2Collapsed = false;
                 splitContainer2.Panel2.Enabled = true;
                 splitContainer2.Panel2.Show();
-                ApplySpectrumHeight(Math.Min(videoSource.GetVideoSourceCount(), 4));     // no rows above four tuners
+                ApplySpectrumHeight(Math.Min(videoSource.GetVideoSourceCount(), 4));     // as for four tuners
 
                 this.DoubleBuffered = true;
                 DiagnosticsHelper.Measure("Connect: BATC spectrum", () =>

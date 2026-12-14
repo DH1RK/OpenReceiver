@@ -7,7 +7,7 @@ using System.Windows.Forms;
 
 namespace opentuner
 {
-    // With more than four tuners (#337) the menu bar shows them all in a line: number and name. A click selects the tuner
+    // With the spectrum (#337) the menu bar shows all tuners in a line: number and name. A click selects the tuner
     // (the tabs and its video), a click on a free one offers the signals, the middle button opens its tuning mode. "Auto"
     // at the end fills the tuners with the signals from left to right.
     public partial class MainForm
@@ -35,7 +35,7 @@ namespace opentuner
         {
             UpdateVideoGrid();
 
-            bool wanted = batc_spectrum != null && batc_spectrum.SlotMode;
+            bool wanted = batc_spectrum != null && source_connected;
             if (!wanted)
             {
                 _tuner_bar_item.Available = false;
@@ -91,6 +91,8 @@ namespace opentuner
         private const int NameLength = 10;
         private const int AutoWidth = 52;
         private const int GridButtonWidth = 28, GridDynWidth = 36, Gap = 8;
+        private const int MaxTileWidth = 170;
+
         private static readonly int GridWidth = GridDynWidth + MainForm.GridSizes.Length * GridButtonWidth + 2 * Gap;
 
         private int _grid_choice;                                   // 0 = dynamic
@@ -130,7 +132,7 @@ namespace opentuner
 
         private Rectangle Area(int tuner)
         {
-            float width = (Width - AutoWidth - GridWidth) / (float)Math.Max(1, _tiles.Count);
+            float width = Math.Min(MaxTileWidth * DeviceDpi / 96f, (Width - AutoWidth - GridWidth) / (float)Math.Max(1, _tiles.Count));
             return new Rectangle((int)(tuner * width), 0, (int)width - 2, Height);
         }
 

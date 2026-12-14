@@ -7,7 +7,7 @@ using System.Windows.Forms;
 
 namespace opentuner.ExtraFeatures.BATCSpectrum
 {
-    // The spectrum with more than four tuners (#337): no row per tuner. A signal no tuner is on carries a letter (from left to
+    // The tuners in the spectrum (#337), the same for every number of them. A signal no tuner is on carries a letter (from left to
     // right), a received signal the number of its tuner. A left click takes the signal with the selected tuner, or the next free
     // one; a right click opens the field of the tuners; a click on the video field of a free tuner offers the signals.
     public partial class BATCSpectrum
@@ -18,8 +18,6 @@ namespace opentuner.ExtraFeatures.BATCSpectrum
         private readonly DateTime[] _seen_at = new DateTime[MaxTuners];
         private Point? _mouse;
         private readonly string[] _tuner_name = new string[MaxTuners];     // the service name of what each tuner receives
-
-        public bool SlotMode => _tuners > 4;
 
         // the tuner that was chosen last (video, spectrum, tabs), -1 for none
         public int SelectedTuner { get; set; } = -1;
@@ -48,7 +46,7 @@ namespace opentuner.ExtraFeatures.BATCSpectrum
 
         private bool MarkerShown(int rx)
         {
-            return rx_blocks[rx, 0] > 0 && (!SlotMode || !TunerFree(rx));
+            return rx_blocks[rx, 0] > 0 && !TunerFree(rx);
         }
 
         private List<signal.Sig> CurrentSignals()
@@ -69,9 +67,6 @@ namespace opentuner.ExtraFeatures.BATCSpectrum
         // hold time with another symbol rate (the other station of a QSO) is taken over by the tuner that waits for it.
         private void HoldStep()
         {
-            if (!SlotMode)
-                return;
-
             DateTime now = DateTime.Now;
             List<signal.Sig> signals = CurrentSignals();
 
@@ -319,7 +314,7 @@ namespace opentuner.ExtraFeatures.BATCSpectrum
 
         // ---- drawing ----
 
-        // Without tuner rows the numbers and letters stand in the first row of the grid, under the frequencies at the top
+        // The numbers and letters stand in the first row of the grid, under the frequencies at the top
         private const float FrequencyLabelBottom = 16f;
 
         private float TopRowCentre => Math.Max(height / 16f, FrequencyLabelBottom + TunerMarker.NumberDiameter / 2f);
@@ -433,9 +428,6 @@ namespace opentuner.ExtraFeatures.BATCSpectrum
         // the letters of the free signals and, at the mouse, who takes the signal under it
         private void DrawFreeSignals(List<signal.Sig> signals)
         {
-            if (!SlotMode)
-                return;
-
             float scale = _spectrum.Width / 922f;
             float spectrum_h = _spectrum.Height - bandplan_height;
             float diameter = TunerMarker.NumberDiameter;

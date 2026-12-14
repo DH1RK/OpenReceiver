@@ -5,7 +5,7 @@ using System.Linq;
 
 namespace opentuner.ExtraFeatures.BATCSpectrum
 {
-    // The automatic of the "Auto" menu (more than four tuners, #337), each action with its own choice for the beacon:
+    // The automatic of the "Auto" menu (#337), each action with its own choice for the beacon:
     // fill the tuners once from left to right, give every new station a free tuner (and free it again when the station is gone), or let one
     // tuner scan the stations.
     // A tuner that was tuned by hand is left alone until it is stopped.
@@ -170,7 +170,7 @@ namespace opentuner.ExtraFeatures.BATCSpectrum
         // once a second, after HoldStep
         private void AutoMenuStep()
         {
-            if (!SlotMode || QuickTuneActive || DateTime.Now < autotune_start)
+            if (QuickTuneActive || DateTime.Now < autotune_start)
                 return;
 
             List<signal.Sig> signals = CurrentSignals();

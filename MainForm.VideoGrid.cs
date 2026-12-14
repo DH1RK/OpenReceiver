@@ -6,17 +6,17 @@ using System.Windows.Forms;
 
 namespace opentuner
 {
-    // The video area for more than four videos (#337): a grid of 3 x 2 (5 and 6 videos), 4 x 2 (7 and 8), 3 x 3 (9) or
-    // 4 x 3 (10 to 12). "Show large" puts that video over the whole width with the others below it (from eight videos on
+    // The video area (#337): a grid of one field, two rows (2 videos), 2 x 2 (3 and 4), 3 x 2 (5 and 6), 4 x 2 (7 and 8),
+    // 3 x 3 (9) or 4 x 3 (10 to 12). "Show large" puts that video over the whole width with the others below it (from eight videos on
     // in two rows), "only this stream" shows it alone. The fields are moved and hidden, what is
-    // in them stays, so the players go on running. Up to four videos use the splitters of the main window.
+    // in them stays, so the players go on running.
     public partial class MainForm
     {
         private TableLayoutPanel _big_grid;
         private readonly List<Panel> _big_cells = new List<Panel>();
 
         // which tuners have a field right now, by position; how many is chosen in the tuner bar (or follows the reception)
-        internal static readonly int[] GridSizes = { 2, 4, 6, 8, 9, 12 };
+        internal static readonly int[] GridSizes = { 1, 2, 3, 4, 6, 8, 9, 12 };
         private const int GridShrinkSeconds = 20;     // larger at once, smaller only after this time
         private readonly List<int> _grid_tuners = new List<int>();
         private readonly DateTime[] _chosen_at = new DateTime[12];
@@ -174,7 +174,7 @@ namespace opentuner
 
             int count = shown.Count;
             bool large = _large_video >= 0 && !_large_only;
-            int columns = count <= 4 ? 2 : count <= 6 ? 3 : count <= 8 ? 4 : count == 9 ? 3 : 4;
+            int columns = count <= 2 ? 1 : count <= 4 ? 2 : count <= 6 ? 3 : count <= 8 ? 4 : count == 9 ? 3 : 4;
             int rows = (count + columns - 1) / columns;
             if (large)
             {
@@ -212,7 +212,10 @@ namespace opentuner
                     Panel cell = _big_cells[tuner];
                     if (_large_video < 0)
                     {
-                        _big_grid.SetCellPosition(cell, new TableLayoutPanelCellPosition(place % columns, place / columns));
+                        // a source can number its videos down the columns (1 and 2 on the left)
+                        bool by_columns = count > 2 && videoSource?.VideoGridByColumns == true;
+                        _big_grid.SetCellPosition(cell, by_columns ? new TableLayoutPanelCellPosition(place / rows, place % rows)
+                            : new TableLayoutPanelCellPosition(place % columns, place / columns));
                         place++;
                     }
                     else if (tuner == _large_video)
