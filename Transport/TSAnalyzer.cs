@@ -10,6 +10,7 @@ namespace opentuner
     {
         // packets per second of the last HistorySeconds seconds, oldest first, the newest entry is the last COMPLETE second
         public uint[] PacketsPerSecond;
+        public uint[] VideoPerSecond, AudioPerSecond;   // the same seconds, only the packets of that kind (#340)
 
         // packets in the window, by category
         public long Video, Audio, Null, Overhead;
@@ -156,7 +157,9 @@ namespace opentuner
         {
             long now = Environment.TickCount64 / 1000;
             var packets = new uint[HistorySeconds];
-            var result = new TSAnalysis { PacketsPerSecond = packets };
+            var video = new uint[HistorySeconds];
+            var audio = new uint[HistorySeconds];
+            var result = new TSAnalysis { PacketsPerSecond = packets, VideoPerSecond = video, AudioPerSecond = audio };
 
             lock (_lock)
             {
@@ -166,7 +169,11 @@ namespace opentuner
                     long second = now - HistorySeconds + i;
                     int slot = (int)(second % HistorySeconds);
                     if (_history_second[slot] == second)
+                    {
                         packets[i] = _history[slot];
+                        video[i] = _video_history[slot];
+                        audio[i] = _audio_history[slot];
+                    }
                 }
 
                 for (long second = now - StatWindowSeconds; second < now; second++)

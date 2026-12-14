@@ -13,6 +13,7 @@ namespace opentuner.MediaSources.Minitiouner
     {
         private double[] _kbps = new double[0];   // NaN = no data in that second
         private double _expected_kbps = double.NaN;
+        private Color _color = Color.Yellow;
 
         public BitrateChartControl()
         {
@@ -25,24 +26,23 @@ namespace opentuner.MediaSources.Minitiouner
         // vertical range of the last paint, for the labels next to the chart
         public double ScaleMin { get; private set; }
         public double ScaleMax { get; private set; }
+        public double ScaleStep { get; private set; }     // kbit/s of one division
 
-        public void SetData(double[] kbps, double expected_kbps)
+        // round values, so that a division can be read without calculating
+        private static readonly double[] Steps = { 5, 10, 25, 50, 100, 150, 200, 250, 500, 750, 1000, 1500, 2000, 2500, 5000, 10000, 25000 };
+        private const int Divisions = 4;
+
+        public void SetData(double[] kbps, double expected_kbps, Color color)
         {
+            _color = color;
             _kbps = kbps ?? new double[0];
             _expected_kbps = expected_kbps;
+            Scale();    // here and not when painting: the caller shows the scale right after this call
             Invalidate();
         }
 
-        protected override void OnPaint(PaintEventArgs e)
+        private void Scale()
         {
-            var g = e.Graphics;
-            g.Clear(BackColor);
-
-            const int margin = 4;
-            var plot = new RectangleF(margin, margin, Width - 2 * margin - 1, Height - 2 * margin - 1);
-            if (plot.Width < 40 || plot.Height < 20)
-                return;
-
             double min = double.MaxValue, max = double.MinValue;
             foreach (double v in _kbps)
             {
@@ -62,17 +62,48 @@ namespace opentuner.MediaSources.Minitiouner
                 max = 1000;
             }
 
-            double pad = Math.Max(100, (max - min) * 0.25);
-            double scale_min = Math.Max(0, Math.Floor((min - pad) / 100) * 100);
-            double scale_max = Math.Ceiling((max + pad) / 100) * 100;
+            // the smallest round division with which the values (and a little air) fit; finer for the audio alone
+            double pad = (max - min) * 0.1;
+            double low = Math.Max(0, min - pad), high = max + pad;
+            double smallest = max < 400 ? 5 : 25;
+            double step = Steps[Steps.Length - 1];
+            double scale_min = 0;
+            foreach (double candidate in Steps)
+            {
+                double bottom = Math.Floor(low / candidate) * candidate;
+                if (candidate < smallest || bottom + Divisions * candidate < high)
+                    continue;
+
+                step = candidate;
+                scale_min = bottom;
+                break;
+            }
+            // the values in the middle, not at the bottom
+            while (scale_min >= step && scale_min + Divisions * step - high > low - scale_min + step)
+                scale_min -= step;
+            double scale_max = scale_min + Divisions * step;
             ScaleMin = scale_min;
             ScaleMax = scale_max;
+            ScaleStep = step;
+        }
+
+        protected override void OnPaint(PaintEventArgs e)
+        {
+            var g = e.Graphics;
+            g.Clear(BackColor);
+
+            const int margin = 4;
+            var plot = new RectangleF(margin, margin, Width - 2 * margin - 1, Height - 2 * margin - 1);
+            if (plot.Width < 40 || plot.Height < 20)
+                return;
+
+            double scale_min = ScaleMin, scale_max = ScaleMax;
 
             using (var grid = new Pen(Color.FromArgb(0, 110, 0)))
             {
-                for (int i = 0; i <= 4; i++)
+                for (int i = 0; i <= Divisions; i++)
                 {
-                    float y = plot.Top + plot.Height * i / 4f;
+                    float y = plot.Top + plot.Height * i / (float)Divisions;
                     g.DrawLine(grid, plot.Left, y, plot.Right, y);
                 }
                 for (int i = 0; i <= 8; i++)
@@ -95,7 +126,7 @@ namespace opentuner.MediaSources.Minitiouner
                 return;
 
             g.SmoothingMode = SmoothingMode.AntiAlias;
-            using (var trace = new Pen(Color.Yellow, 1.5f))
+            using (var trace = new Pen(_color, 1.5f))
             {
                 PointF? last = null;
                 for (int i = 0; i < count; i++)
@@ -111,6 +142,19 @@ namespace opentuner.MediaSources.Minitiouner
                     if (last.HasValue)
                         g.DrawLine(trace, last.Value, point);
                     last = point;
+                }
+            }
+
+            // min, mid and max of the scale at the left end of their lines (the newest values are at the right)
+            using (var font = new Font("Segoe UI Semibold", 8f))
+            {
+                for (int line = 0; line <= Divisions; line += Divisions / 2)
+                {
+                    string text = (scale_max - (scale_max - scale_min) * line / Divisions).ToString("0");
+                    Size size = TextRenderer.MeasureText(g, text, font, Size.Empty, TextFormatFlags.NoPadding);
+                    float y = plot.Top + plot.Height * line / Divisions;
+                    int top = (int)Math.Max(plot.Top, Math.Min(plot.Bottom - size.Height, y - size.Height / 2f));
+                    TextRenderer.DrawText(g, text, font, new Point((int)plot.Left + 2, top), Color.Gainsboro, BackColor, TextFormatFlags.NoPadding);
                 }
             }
         }

@@ -22,6 +22,10 @@ namespace opentuner.MediaSources.Minitiouner
         private readonly Label _service_value = new Label();    // the callsign, bold
         private readonly Label _provider_value = new Label();
         private readonly BitrateChartControl _chart = new BitrateChartControl();
+        // what the chart shows: the whole TS, only the video or only the audio packets (#340)
+        private readonly RadioButton _show_common = new RadioButton { Text = "Common", Checked = true };
+        private readonly RadioButton _show_video = new RadioButton { Text = "Video" };
+        private readonly RadioButton _show_audio = new RadioButton { Text = "Audio" };
         private readonly Label _scale_label = new Label();
         private readonly Label _bitrate_label = new Label();
         private readonly Label _expected_label = new Label();
@@ -140,6 +144,19 @@ namespace opentuner.MediaSources.Minitiouner
 
             _chart.Dock = DockStyle.Top;
             _group.Controls.Add(_chart);
+
+            var show_row = new FlowLayoutPanel { Dock = DockStyle.Top, Height = 26, WrapContents = false };
+            foreach (var choice in new[] { _show_common, _show_video, _show_audio })
+            {
+                choice.AutoSize = true;
+                choice.Margin = new Padding(0, 1, 16, 0);
+                choice.CheckedChanged += (s, e) => { if (((RadioButton)s).Checked) UpdateView(); };
+                show_row.Controls.Add(choice);
+            }
+            tips.SetToolTip(_show_common, "All packets of the TS, with the bit rate the signal can carry (dashed)");
+            tips.SetToolTip(_show_video, "Only the video packets");
+            tips.SetToolTip(_show_audio, "Only the audio packets");
+            _group.Controls.Add(show_row);
 
             var bitrate_header = new Panel();
             bitrate_header.Dock = DockStyle.Top;
@@ -382,12 +399,15 @@ namespace opentuner.MediaSources.Minitiouner
 
             // bit rate per second; the seconds before the first packet have no value (not 0)
             uint[] packets = analysis.PacketsPerSecond;
+            uint[] shown = _show_video.Checked ? analysis.VideoPerSecond : _show_audio.Checked ? analysis.AudioPerSecond : packets;
+            var chart_kbps = new double[packets.Length];
             var kbps = new double[packets.Length];
             bool started = false;
             for (int i = 0; i < packets.Length; i++)
             {
                 started |= packets[i] > 0;
                 kbps[i] = started ? packets[i] * (double)PacketBits / 1000.0 : double.NaN;
+                chart_kbps[i] = started ? shown[i] * (double)PacketBits / 1000.0 : double.NaN;
             }
 
             // no TS packet in the last 3 complete seconds: the station is gone, service, provider and the statistics are cleared
@@ -404,9 +424,11 @@ namespace opentuner.MediaSources.Minitiouner
             }
 
             double expected = _expected_kbps;
-            _chart.SetData(kbps, expected);
-            _scale_label.Text = "scale " + _chart.ScaleMin.ToString("0") + " ... " + _chart.ScaleMax.ToString("0") + " kb/s" +
-                                (double.IsNaN(expected) ? "" : "   (dashed: expected)");
+            double line = _show_common.Checked ? expected : double.NaN;   // the capacity is that of the whole TS
+            Color color = _show_video.Checked ? Color.DeepSkyBlue : _show_audio.Checked ? Color.FromArgb(240, 150, 60) : Color.Yellow;
+            _chart.SetData(chart_kbps, line, color);
+            _scale_label.Text = "scale " + _chart.ScaleMin.ToString("0") + " ... " + _chart.ScaleMax.ToString("0") + " kb/s,  " + _chart.ScaleStep.ToString("0") + " / div" +
+                                (double.IsNaN(line) ? "" : "   (dashed: expected)");
 
             // average of the last 3 complete seconds
             double sum = 0;
