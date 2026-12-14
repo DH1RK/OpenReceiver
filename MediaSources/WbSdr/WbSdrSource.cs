@@ -357,6 +357,7 @@ namespace opentuner.MediaSources.WbSdr
 
             _settingsManager.SaveSettings(_settings);
             StopStatusTimer();
+            CloseDetails();
 
             _reading = false;
             if (_reader_threads != null)

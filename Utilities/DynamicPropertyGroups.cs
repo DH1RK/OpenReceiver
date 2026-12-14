@@ -33,6 +33,7 @@ namespace opentuner.Utilities
         public event ButtonPressedCallback OnMediaButtonPressed;
 
         private int _id = 0;
+        private int _widest_title = 0;      // of the compact titles
 
         public void setID(int id)
         {
@@ -139,20 +140,47 @@ namespace opentuner.Utilities
 
         // The title column is only as wide as the longest title of the plain items (plus a little), not half of the group:
         // the values start closer to their titles and long values get more room. Call after adding the items.
-        public void UseCompactTitles()
+        // AlignWith: a group above or below whose values should start in the same column (when its titles are wider)
+        public void UseCompactTitles(DynamicPropertyGroup AlignWith = null)
         {
             var items = _items.OfType<DynamicPropertyItem>().ToList();
             if (items.Count == 0)
                 return;
 
-            int widest = 0;
+            int widest = AlignWith?._widest_title ?? 0;
             foreach (var item in items)
                 widest = Math.Max(widest, TextRenderer.MeasureText(item.TitleText, _groupBox.Font).Width);
+            _widest_title = widest;
 
             foreach (var item in items)
                 item.SetCompactTitleWidth(widest + 4);
             foreach (var slider in _items.OfType<DynamicPropertySlider>())
                 slider.SetCompactTitleWidth(widest + 4);
+        }
+
+        // A foldable block: what is added after this belongs to it and is hidden while it is closed (orange arrow, as on
+        // the Expert tab). Only as the last block of a group.
+        public void AddFold(string Title, bool Open, Action<bool> Toggled)
+        {
+            var header = new Label { Text = Title, AutoSize = false, Height = 22, Left = 5, Width = 160, Cursor = Cursors.Hand,
+                                     Padding = new Padding(16, 0, 0, 0), TextAlign = System.Drawing.ContentAlignment.MiddleLeft };
+            Control last = _groupBox.Controls.Count > 0 ? _groupBox.Controls[_groupBox.Controls.Count - 1] : null;
+            header.Top = last != null ? last.Top + last.Height + 5 : 25;
+            header.Paint += (s, e) => TextRenderer.DrawText(e.Graphics, Open ? "\u25BC" : "\u25B6", header.Font,
+                new System.Drawing.Rectangle(0, 0, 18, header.Height), Open ? System.Drawing.Color.White : System.Drawing.Color.Orange,
+                TextFormatFlags.Left | TextFormatFlags.VerticalCenter);
+
+            _groupBox.AutoSizeMode = AutoSizeMode.GrowAndShrink;    // shrinks again when the block is closed
+            _groupBox.Controls.Add(header);
+            _groupBox.ControlAdded += (s, e) => e.Control.Visible = Open;
+            header.Click += (s, e) =>
+            {
+                Open = !Open;
+                for (int i = _groupBox.Controls.IndexOf(header) + 1; i < _groupBox.Controls.Count; i++)
+                    _groupBox.Controls[i].Visible = Open;
+                header.Invalidate();
+                Toggled?.Invoke(Open);
+            };
         }
 
         public void AddItem(string Key, string Name)
