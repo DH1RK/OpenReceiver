@@ -22,6 +22,7 @@ namespace opentuner
             _tuner_bar = new TunerBar();
             _tuner_bar.TunerClicked += TunerBarClicked;
             _tuner_bar.AutoClicked += TunerBarAutoClicked;
+            _tuner_bar.GridClicked += fields => { SetGridFields(fields); UpdateTunerBar(); };
             _tuner_bar_item = new ToolStripControlHost(_tuner_bar) { AutoSize = false, Available = false, Padding = Padding.Empty, Margin = Padding.Empty };
             menuStrip1.Items.Add(_tuner_bar_item);
 
@@ -32,6 +33,8 @@ namespace opentuner
 
         private void UpdateTunerBar()
         {
+            UpdateVideoGrid();
+
             bool wanted = batc_spectrum != null && batc_spectrum.SlotMode;
             if (!wanted)
             {
@@ -55,7 +58,8 @@ namespace opentuner
             var size = new Size(width, _tuner_bar_height);
             _tuner_bar.Size = size;
             _tuner_bar_item.Size = size;
-            _tuner_bar.ShowTuners(batc_spectrum.TunerTiles(), batc_spectrum.AutoNew || batc_spectrum.ScanTuner >= 0);
+            _tuner_bar.ShowTuners(batc_spectrum.TunerTiles(), batc_spectrum.AutoNew || batc_spectrum.ScanTuner >= 0,
+                _settings.video_grid_fields, _grid_offer, _grid_tuners);
         }
 
         private void TunerBarClicked(int tuner, MouseButtons button, Point at)
@@ -86,6 +90,14 @@ namespace opentuner
     {
         private const int NameLength = 10;
         private const int AutoWidth = 52;
+        private const int GridButtonWidth = 28, GridDynWidth = 36, Gap = 8;
+        private static readonly int GridWidth = GridDynWidth + MainForm.GridSizes.Length * GridButtonWidth + 2 * Gap;
+
+        private int _grid_choice;                                   // 0 = dynamic
+        private int _grid_offer;                                    // shown in red: the grid grows to it, 0 = none
+        private HashSet<int> _grid_shown = new HashSet<int>();      // the tuners with a video field
+
+        public event Action<int> GridClicked;
 
         private List<ExtraFeatures.BATCSpectrum.TunerPicker.Tile> _tiles = new List<ExtraFeatures.BATCSpectrum.TunerPicker.Tile>();
         private string _shown = "";
@@ -101,11 +113,14 @@ namespace opentuner
 
         private bool _auto_on;      // an automatic is running
 
-        public void ShowTuners(List<ExtraFeatures.BATCSpectrum.TunerPicker.Tile> tiles, bool auto_on)
+        public void ShowTuners(List<ExtraFeatures.BATCSpectrum.TunerPicker.Tile> tiles, bool auto_on, int grid_choice, int grid_offer, IEnumerable<int> grid_shown)
         {
             _tiles = tiles;
             _auto_on = auto_on;
-            string shown = auto_on + "|" + string.Join("|", tiles.Select(t => t.Line1 + t.Free + t.Selected + t.Locked + t.Mark));
+            _grid_choice = grid_choice;
+            _grid_offer = grid_offer;
+            _grid_shown = new HashSet<int>(grid_shown);
+            string shown = auto_on + "|" + grid_choice + "|" + grid_offer + "|" + string.Join(",", _grid_shown) + "|" + string.Join("|", tiles.Select(t => t.Line1 + t.Free + t.Selected + t.Locked + t.Mark));
             if (shown != _shown)
             {
                 _shown = shown;
@@ -115,8 +130,16 @@ namespace opentuner
 
         private Rectangle Area(int tuner)
         {
-            float width = (Width - AutoWidth) / (float)Math.Max(1, _tiles.Count);
+            float width = (Width - AutoWidth - GridWidth) / (float)Math.Max(1, _tiles.Count);
             return new Rectangle((int)(tuner * width), 0, (int)width - 2, Height);
+        }
+
+        // button 0 is "Dyn", then the sizes
+        private Rectangle GridButton(int button)
+        {
+            int left = Width - AutoWidth - GridWidth + Gap;
+            return button == 0 ? new Rectangle(left, 0, GridDynWidth - 2, Height)
+                : new Rectangle(left + GridDynWidth + (button - 1) * GridButtonWidth, 0, GridButtonWidth - 2, Height);
         }
 
         protected override void OnPaint(PaintEventArgs e)
@@ -132,6 +155,12 @@ namespace opentuner
                     g.FillRectangle(back, area);
                 using (var stripe = new SolidBrush(tile.Free ? Color.Gray : TunerMarker.ColorOf(i)))
                     g.FillRectangle(stripe, area.X, area.Y, 20, area.Height);
+                // a line under the name: this tuner has a video field
+                if (_grid_shown.Contains(i))
+                {
+                    using (var line = new SolidBrush(TunerMarker.ColorOf(i)))
+                        g.FillRectangle(line, area.X + 20, area.Bottom - 3, area.Width - 20, 3);
+                }
                 if (tile.Selected)
                 {
                     using (var frame = new Pen(Color.White, 2f))
@@ -145,6 +174,21 @@ namespace opentuner
                     TextFormatFlags.Right | TextFormatFlags.VerticalCenter);
                 TextRenderer.DrawText(g, name, Font, new Rectangle(area.X + 22, area.Y, area.Width - 38, area.Height),
                     tile.Free ? Color.Silver : Color.White, TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis);
+            }
+
+            // the number of video fields: "Dyn" follows the reception
+            for (int b = 0; b <= MainForm.GridSizes.Length; b++)
+            {
+                Rectangle button = GridButton(b);
+                int fields = b == 0 ? 0 : MainForm.GridSizes[b - 1];
+                bool possible = fields <= _tiles.Count;
+                bool chosen = fields == _grid_choice;
+                using (var back = new SolidBrush(fields > 0 && fields == _grid_offer ? Color.Red : chosen ? Color.Orange : Color.FromArgb(63, 70, 76)))
+                    g.FillRectangle(back, button);
+                if (_grid_choice == 0 && fields == _grid_shown.Count)
+                    g.DrawRectangle(Pens.Orange, button.X, button.Y, button.Width - 1, button.Height - 1);
+                TextRenderer.DrawText(g, b == 0 ? "Dyn" : fields.ToString(), Font, button,
+                    chosen ? Color.Black : possible ? Color.White : Color.Gray, TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter);
             }
 
             var auto = new Rectangle(Width - AutoWidth, 0, AutoWidth - 1, Height - 1);
@@ -161,6 +205,17 @@ namespace opentuner
             {
                 AutoClicked?.Invoke(new Point(Width - AutoWidth, Height));
                 return;
+            }
+
+            for (int b = 0; b <= MainForm.GridSizes.Length; b++)
+            {
+                int fields = b == 0 ? 0 : MainForm.GridSizes[b - 1];
+                if (GridButton(b).Contains(e.Location))
+                {
+                    if (fields <= _tiles.Count)
+                        GridClicked?.Invoke(fields);
+                    return;
+                }
             }
 
             for (int i = 0; i < _tiles.Count; i++)

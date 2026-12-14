@@ -335,6 +335,8 @@ namespace opentuner
 
             _source_setup_item = new ToolStripMenuItem();
             _source_setup_item.Click += (s, e) => videoSource?.ShowSetup();
+            _source_tuner_item = new ToolStripMenuItem();
+            _source_tuner_item.Click += (s, e) => videoSource?.ShowTunerSetup();
 
             // all the settings dialogs are entries of the menu bar next to "Main" on the start page (#217)
             SettingsInMenuBar(true);
@@ -991,6 +993,11 @@ namespace opentuner
             _selected_tuner = video_nr;
             if (batc_spectrum != null)
                 batc_spectrum.SelectedTuner = video_nr;
+            if (video_nr < _chosen_at.Length)
+            {
+                _chosen_at[video_nr] = DateTime.Now;
+                UpdateVideoGrid();
+            }
 
             for (int i = 0; i < info_display.Count; i++)
             {
@@ -1123,6 +1130,7 @@ namespace opentuner
 
         // the second menu entry of a connected source, placed by SettingsInMenuBar
         private ToolStripMenuItem _source_setup_item;
+        private ToolStripMenuItem _source_tuner_item;
 
         private void sourceSettingsToolStripMenuItem_Click(object sender, EventArgs e)
         {
@@ -1506,6 +1514,9 @@ namespace opentuner
                     var stop_item = new ToolStripMenuItem("Stop decoder", null, (s, ev) => StopDecoder(video_nr));
                     stop_item.ShortcutKeyDisplayString = "S";
                     menu.Items.Add(stop_item);
+                    bool? notched = batc_spectrum?.TunerNotched(video_nr);
+                    if (notched.HasValue)
+                        menu.Items.Add(new ToolStripMenuItem(notched.Value ? "Remove notch" : "Notch channel", null, (s, ev) => batc_spectrum.ToggleNotchOfTuner(video_nr)) { ShortcutKeyDisplayString = "N" });
                 }
 
                 // ... and the text the station sends, if it sends one
@@ -1702,13 +1713,14 @@ namespace opentuner
         }
 
         // The keys of a video: U = UDP stream, Shift+U = steady stream, Shift+R = recording, M = mute, S = stop decoder (same as the buttons of the Properties group),
-        // L / C / R = audio left / centre / right (#257, the balance of this tuner), T = the station's text on / off (#341).
+        // L / C / R = audio left / centre / right (#257, the balance of this tuner), T = the station's text on / off (#341),
+        // N = notch the channel of this tuner (the spectrum leaves it out and its tuners stop, #337).
         private static bool IsVideoKey(Keys key)
         {
             switch (key)
             {
                 case Keys.U: case Keys.U | Keys.Shift: case Keys.R | Keys.Shift: case Keys.M: case Keys.S:
-                case Keys.L: case Keys.C: case Keys.R: case Keys.T:
+                case Keys.L: case Keys.C: case Keys.R: case Keys.T: case Keys.N:
                     return true;
             }
 
@@ -1723,6 +1735,7 @@ namespace opentuner
                 case Keys.U | Keys.Shift: ToggleSteadyStream(video_nr); break;
                 case Keys.R | Keys.Shift: ToggleRecording(video_nr); break;
                 case Keys.S: StopDecoder(video_nr); break;
+                case Keys.N: batc_spectrum?.ToggleNotchOfTuner(video_nr); break;
                 case Keys.T: ToggleStationText(video_nr); break;
                 case Keys.L: SetVideoBalance(video_nr, AudioBalance.Left); break;
                 case Keys.C: SetVideoBalance(video_nr, AudioBalance.Centre); break;
@@ -2370,6 +2383,8 @@ namespace opentuner
             string connected_settings = in_bar ? null : videoSource?.ConnectedSettingsText;
             string connected_setup = in_bar ? null : videoSource?.ConnectedSetupText;
             _source_setup_item.Available = connected_setup != null;
+            string connected_tuners = in_bar ? null : videoSource?.ConnectedTunerSetupText;
+            _source_tuner_item.Available = connected_tuners != null;
 
             var entries = new (ToolStripMenuItem item, string bar_text, string menu_text)[]
             {
@@ -2377,6 +2392,7 @@ namespace opentuner
                 (hardwareInfoToolStripMenuItem, "Hardware Info", "Hardware Info..."),
                 (sourceSettingsToolStripMenuItem, "Source Settings", connected_settings ?? "Source Settings"),
                 (_source_setup_item, connected_setup, connected_setup + "..."),
+                (_source_tuner_item, connected_tuners, connected_tuners + "..."),
                 (spectrumSettingsToolStripMenuItem, "BATC Spectrum Settings", "BATC Spectrum Settings..."),
                 (chatSettingsToolStripMenuItem, "Wideband Chat Settings", "Wideband Chat Settings..."),
                 (mqttSettingsToolStripMenuItem, "MQTT Settings", "MQTT Settings..."),
@@ -2485,6 +2501,9 @@ namespace opentuner
                     batc_spectrum.OnSignalSelected += Batc_spectrum_OnSignalSelected;
                     batc_spectrum.OnSpectrumRightClick += Batc_spectrum_OnSpectrumRightClick;
                     batc_spectrum.OnTunerSelected += SelectTuner;
+                    batc_spectrum.StopTunerRequested = StopDecoder;
+                    batc_spectrum.TunerLimit = GridTunerLimit;
+                    batc_spectrum.TunerPinned = rx => videoSource?.IsRecording(rx) == true || videoSource?.IsUdpStreaming(rx) == true;
                     OTSource.TunedByUser -= Source_TunedByUser;   // once, however often the source is connected
                     OTSource.TunedByUser += Source_TunedByUser;
                     OTSource.TunerStopped -= Source_TunerStopped;

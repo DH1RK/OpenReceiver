@@ -335,11 +335,16 @@ namespace opentuner
             return frequency < BeaconLimitBatcMHz;     // external sources report the beacon as 10491.5 MHz, below this as well
         }
 
+        public Func<Sig, bool> Ignored;     // signals no automatic takes (notched channels, #337)
+
         // a signal AutoTune may tune: not the beacon if that is to be avoided, strong enough (no dBb yet = no beacon seen,
         // accepted) and not one of the signals the other tuners are on
         private bool IsCandidate(Sig s, List<TunedSignal> in_use, bool avoid_beacon, float threshold)
         {
             if (avoid_beacon && IsBeacon(s.frequency))
+                return false;
+
+            if (Ignored != null && Ignored(s))
                 return false;
 
             if (!float.IsNaN(s.dbb) && s.dbb < threshold)

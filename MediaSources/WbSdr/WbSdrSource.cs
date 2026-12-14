@@ -109,6 +109,22 @@ namespace opentuner.MediaSources.WbSdr
 
         public override string ConnectedSettingsText => "WB SDR Live";
         public override string ConnectedSetupText => "WB SDR Settings";
+        public override string ConnectedTunerSetupText => "WB SDR Tuner Settings";
+        public override bool VideoGridLocked => _settings.LockVideoGrid;
+
+        public override void ShowTunerSetup()
+        {
+            ShowTunerSettingsDialog(null);
+        }
+
+        private void ShowTunerSettingsDialog(System.Windows.Forms.IWin32Window owner)
+        {
+            using (var tunerForm = new WbSdrTunerSettingsForm(_settings))
+            {
+                if (tunerForm.ShowDialog(owner) == DialogResult.OK)
+                    _settingsManager.SaveSettings(_settings);
+            }
+        }
 
         public override void ShowSetup()
         {
@@ -119,7 +135,7 @@ namespace opentuner.MediaSources.WbSdr
         // where it was moved to; before that it is centred on the screen.
         private void ShowSettingsDialog()
         {
-            using (var settingsForm = new WbSdrSettingsForm(_settings))
+            using (var settingsForm = new WbSdrSettingsForm(_settings, ShowTunerSettingsDialog))
             {
                 bool placed = _receiver != IntPtr.Zero && _parent != null;
                 System.Drawing.Point anchor = placed ? _parent.PointToScreen(new System.Drawing.Point(_parent.Width, 50)) : System.Drawing.Point.Empty;

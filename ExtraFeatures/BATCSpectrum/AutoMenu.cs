@@ -5,10 +5,11 @@ using System.Windows.Forms;
 namespace opentuner.ExtraFeatures.BATCSpectrum
 {
     // The "Auto" menu of the tuner bar (#337): three actions, each with its own box for the beacon. A click on a box only
-    // switches it and leaves the menu open, a click on the action runs it and closes the menu.
+    // switches it and leaves the menu open, a click on the action runs it and closes the menu. Below them three
+    // actions without a box: sort the received stations to the first tuners, stop all, and remove all notches.
     internal sealed class AutoMenu : Control
     {
-        private const int RowHeight = 26, MenuWidth = 340, BoxWidth = 90;
+        private const int RowHeight = 26, MenuWidth = 340, BoxWidth = 90, Rows = 6, BoxRows = 3;
 
         private readonly BATCSpectrum _spectrum;
         private int _hover_row = -1;
@@ -21,7 +22,7 @@ namespace opentuner.ExtraFeatures.BATCSpectrum
             DoubleBuffered = true;
             Font = new Font("Segoe UI Semibold", 9F);
             float factor = DeviceDpi / 96f;
-            Size = new Size((int)(MenuWidth * factor), (int)(3 * RowHeight * factor));
+            Size = new Size((int)(MenuWidth * factor), (int)(Rows * RowHeight * factor));
         }
 
         public static void Show(BATCSpectrum spectrum, Control owner, Point at)
@@ -47,6 +48,12 @@ namespace opentuner.ExtraFeatures.BATCSpectrum
                     return "Fill from left (once)";
                 case 1:
                     return "New stations get a tuner";
+                case 3:
+                    return "Sort from left";
+                case 4:
+                    return "Stop all";
+                case 5:
+                    return "Remove all notches (" + _spectrum.NotchCount + ")";
                 default:
                     int tuner = _spectrum.ScanTuner >= 0 ? _spectrum.ScanTuner : _spectrum.NextScanTuner();
                     return "Timed: tuner " + (tuner + 1) + " scans";
@@ -58,21 +65,27 @@ namespace opentuner.ExtraFeatures.BATCSpectrum
             Graphics g = e.Graphics;
             g.Clear(Color.FromArgb(48, 48, 48));
 
-            for (int row = 0; row < 3; row++)
+            for (int row = 0; row < Rows; row++)
             {
                 var area = new Rectangle(0, row * Scaled(RowHeight), Width, Scaled(RowHeight));
                 var box = new Rectangle(Width - Scaled(BoxWidth), area.Y, Scaled(BoxWidth), area.Height);
                 if (row == _hover_row)
                 {
                     using (var back = new SolidBrush(Color.FromArgb(95, 105, 115)))
-                        g.FillRectangle(back, _hover_box ? box : new Rectangle(0, area.Y, box.X, area.Height));
+                        g.FillRectangle(back, row >= BoxRows ? area : _hover_box ? box : new Rectangle(0, area.Y, box.X, area.Height));
                 }
 
                 bool on = row == 1 ? _spectrum.AutoNew : row == 2 && _spectrum.ScanTuner >= 0;
                 if (on)
                     g.FillEllipse(Brushes.Orange, Scaled(8), area.Y + area.Height / 2 - Scaled(4), Scaled(8), Scaled(8));
                 TextRenderer.DrawText(g, TextOf(row), Font, new Rectangle(Scaled(22), area.Y, box.X - Scaled(22), area.Height),
-                    Color.White, TextFormatFlags.VerticalCenter);
+                    row == 5 && _spectrum.NotchCount == 0 ? Color.Gray : Color.White, TextFormatFlags.VerticalCenter);
+                if (row >= BoxRows)
+                {
+                    if (row == BoxRows)
+                        g.DrawLine(Pens.Gray, Scaled(8), area.Y, Width - Scaled(8), area.Y);
+                    continue;
+                }
 
                 var check = new Rectangle(box.X + Scaled(6), area.Y + area.Height / 2 - Scaled(7), Scaled(14), Scaled(14));
                 g.DrawRectangle(Pens.Silver, check);
@@ -103,10 +116,10 @@ namespace opentuner.ExtraFeatures.BATCSpectrum
         {
             base.OnMouseUp(e);
             int row = e.Y / Scaled(RowHeight);
-            if (row < 0 || row > 2)
+            if (row < 0 || row >= Rows)
                 return;
 
-            if (e.X >= Width - Scaled(BoxWidth))
+            if (row < BoxRows && e.X >= Width - Scaled(BoxWidth))
             {
                 if (row == 0)
                     _spectrum.FillBeacon = !_spectrum.FillBeacon;
@@ -123,8 +136,14 @@ namespace opentuner.ExtraFeatures.BATCSpectrum
                 _spectrum.FillFromLeft(_spectrum.FillBeacon);
             else if (row == 1)
                 _spectrum.AutoNew = !_spectrum.AutoNew;
-            else
+            else if (row == 2)
                 _spectrum.ToggleScan();
+            else if (row == 3)
+                _spectrum.SortFromLeft();
+            else if (row == 4)
+                _spectrum.StopAll();
+            else
+                _spectrum.RemoveAllNotches();
         }
     }
 }

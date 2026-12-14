@@ -26,6 +26,8 @@ namespace opentuner.ExtraFeatures.BATCSpectrum
 
         private event Action<int> Chosen;
         private event Action<int> ModeWanted;
+        private string _extra;              // a further action below the tiles, null = none
+        private Action _extra_chosen;
 
         private TunerPicker(string title, List<Tile> tiles)
         {
@@ -39,13 +41,25 @@ namespace opentuner.ExtraFeatures.BATCSpectrum
             Size = new Size((int)(_columns * TileWidth * factor), (int)((TitleHeight + (count + _columns - 1) / _columns * TileHeight) * factor));
         }
 
-        public static void Show(Control owner, Point at, string title, List<Tile> tiles, Action<int> chosen, Action<int> mode_wanted)
+        public static void Show(Control owner, Point at, string title, List<Tile> tiles, Action<int> chosen, Action<int> mode_wanted,
+            string extra = null, Action extra_chosen = null)
         {
             var picker = new TunerPicker(title, tiles);
+            if (extra != null)
+            {
+                picker._extra = extra;
+                picker._extra_chosen = () => extra_chosen();
+                picker.Height += (int)(TitleHeight * picker.DeviceDpi / 96f);
+            }
             var host = new ToolStripControlHost(picker) { Margin = Padding.Empty, Padding = Padding.Empty, AutoSize = false, Size = picker.Size };
             var drop_down = new ToolStripDropDown { Padding = Padding.Empty, BackColor = Color.FromArgb(48, 48, 48) };
             drop_down.Items.Add(host);
 
+            if (picker._extra != null)
+            {
+                Action run = picker._extra_chosen;
+                picker._extra_chosen = () => { drop_down.Close(); run(); };
+            }
             picker.Chosen += rx => { drop_down.Close(); chosen(rx); };
             picker.ModeWanted += rx => { drop_down.Close(); mode_wanted(rx); };
             drop_down.Closed += (s, e) => owner.BeginInvoke(new MethodInvoker(drop_down.Dispose));
@@ -57,6 +71,12 @@ namespace opentuner.ExtraFeatures.BATCSpectrum
             float factor = DeviceDpi / 96f;
             return new Rectangle((int)(tuner % _columns * TileWidth * factor), (int)((TitleHeight + tuner / _columns * TileHeight) * factor),
                 (int)(TileWidth * factor), (int)(TileHeight * factor));
+        }
+
+        private Rectangle ExtraArea()
+        {
+            int height = (int)(TitleHeight * DeviceDpi / 96f);
+            return new Rectangle(0, Height - height, Width, height);
         }
 
         private int TileAt(Point point)
@@ -74,6 +94,14 @@ namespace opentuner.ExtraFeatures.BATCSpectrum
             Graphics g = e.Graphics;
             g.Clear(Color.FromArgb(48, 48, 48));
             TextRenderer.DrawText(g, _title, Font, new Point(6, 4), Color.Orange);
+            if (_extra != null)
+            {
+                Rectangle button = ExtraArea();
+                button.Inflate(-2, -2);
+                using (var back = new SolidBrush(_hover == _tiles.Count ? Color.FromArgb(95, 105, 115) : Color.FromArgb(63, 70, 76)))
+                    g.FillRectangle(back, button);
+                TextRenderer.DrawText(g, _extra, Font, button, Color.White, TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter);
+            }
 
             for (int i = 0; i < _tiles.Count; i++)
             {
@@ -106,7 +134,7 @@ namespace opentuner.ExtraFeatures.BATCSpectrum
         protected override void OnMouseMove(MouseEventArgs e)
         {
             base.OnMouseMove(e);
-            int tile = TileAt(e.Location);
+            int tile = _extra != null && ExtraArea().Contains(e.Location) ? _tiles.Count : TileAt(e.Location);
             if (tile != _hover)
             {
                 _hover = tile;
@@ -117,6 +145,11 @@ namespace opentuner.ExtraFeatures.BATCSpectrum
         protected override void OnMouseUp(MouseEventArgs e)
         {
             base.OnMouseUp(e);
+            if (_extra != null && ExtraArea().Contains(e.Location))
+            {
+                _extra_chosen();
+                return;
+            }
             int tile = TileAt(e.Location);
             if (tile < 0)
                 return;

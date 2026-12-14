@@ -110,6 +110,9 @@ namespace opentuner
 
         private const int MaxVideos = 12;
 
+        // video fields above four videos (#337): 2, 4, 6, 8, 9 or 12, 0 = as many as tuners receive
+        public int video_grid_fields = 0;
+
         private static T[] Fill<T>(T[] values, System.Func<int, T> missing)
         {
             var filled = new T[System.Math.Max(MaxVideos, values?.Length ?? 0)];

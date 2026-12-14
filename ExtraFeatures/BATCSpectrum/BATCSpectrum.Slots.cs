@@ -184,7 +184,7 @@ namespace opentuner.ExtraFeatures.BATCSpectrum
                 signal.Sig on = signals.FirstOrDefault(s => Covers(s, rx_blocks[rx, 0]));
                 // the service name of the received stream, else what the spectrum knows of the signal, else the frequency
                 tile.Line1 = !string.IsNullOrEmpty(_tuner_name[rx]) ? _tuner_name[rx]
-                    : string.IsNullOrWhiteSpace(on.callsign) ? frequency : on.callsign.Trim();
+                    : NameOf(on).Length == 0 ? frequency : NameOf(on);
                 tile.Line2 = (state.sr * 1000).ToString("0") + " kS";
             }
             else if (!state.stopped && frequency.Length > 0)
@@ -199,11 +199,11 @@ namespace opentuner.ExtraFeatures.BATCSpectrum
             return tile;
         }
 
-        private void ShowTunerPicker(int x, int y, string title, Action<int> chosen)
+        private void ShowTunerPicker(int x, int y, string title, Action<int> chosen, string extra = null, Action extra_chosen = null)
         {
             List<signal.Sig> signals = CurrentSignals();
             var tiles = Enumerable.Range(0, Math.Min(_tuners, tuner_state.Length)).Select(rx => TileOf(rx, signals)).ToList();
-            TunerPicker.Show(_spectrum, new Point(x, y), title, tiles, chosen, rx => ShowTuneModeDialogFor(rx, x, y));
+            TunerPicker.Show(_spectrum, new Point(x, y), title, tiles, chosen, rx => ShowTuneModeDialogFor(rx, x, y), extra, extra_chosen);
         }
 
         // right click in the signal area: the frequency under the mouse (of the signal if there is one) for the chosen tuner
@@ -228,7 +228,8 @@ namespace opentuner.ExtraFeatures.BATCSpectrum
                 debug("Spectrum right click - RX: " + rx + " Freq: " + freq + " SR: " + signal_sr);
                 OnSpectrumRightClick?.Invoke(rx, freq, signal_sr);
                 HoldByHand(rx);
-            });
+            },
+            s.frequency > 0 ? (Notched(s) ? "Remove notch" : "Notch channel") : null, () => ToggleNotchAt(s.frequency, s.sr));
         }
 
         // click on the video field of a free tuner: the signals of the spectrum, from left to right
@@ -266,8 +267,8 @@ namespace opentuner.ExtraFeatures.BATCSpectrum
         private ToolStripMenuItem SignalEntry(int rx, signal.Sig s, string key)
         {
             string text = key + "    " + s.frequency.ToString("0.000", CultureInfo.InvariantCulture) + " MHz    " + (s.sr * 1000).ToString("0") + " kS";
-            if (!string.IsNullOrWhiteSpace(s.callsign))
-                text += "    " + s.callsign.Trim();
+            if (NameOf(s).Length > 0)
+                text += "    " + NameOf(s);
 
             return new ToolStripMenuItem(text, null, (sender, e) =>
             {
@@ -296,7 +297,7 @@ namespace opentuner.ExtraFeatures.BATCSpectrum
         public void FillFromLeft(bool with_beacon)
         {
             List<signal.Sig> signals = CurrentSignals().Where(Labelled).Where(s => with_beacon || !signal.IsBeacon(s.frequency))
-                .OrderBy(s => s.fft_centre).Take(Math.Min(_tuners, tuner_state.Length)).ToList();
+                .OrderBy(s => s.fft_centre).Take(Math.Min(Math.Min(_tuners, tuner_state.Length), TunerLimit?.Invoke() ?? _tuners)).ToList();
             if (signals.Count == 0)
                 return;
 
@@ -318,10 +319,115 @@ namespace opentuner.ExtraFeatures.BATCSpectrum
 
         // ---- drawing ----
 
+        // Without tuner rows the numbers and letters stand in the first row of the grid, under the frequencies at the top
+        private const float FrequencyLabelBottom = 16f;
+
+        private float TopRowCentre => Math.Max(height / 16f, FrequencyLabelBottom + TunerMarker.NumberDiameter / 2f);
+
+        // the beacon always has a name: the one a receiver has read, else its known service name
+        private const string BeaconServiceName = "A71A";
+
+        private static string NameOf(signal.Sig s)
+        {
+            if (!string.IsNullOrWhiteSpace(s.callsign))
+                return s.callsign.Trim();
+            return signal.IsBeacon(s.frequency) ? BeaconServiceName : "";
+        }
+
+        // the level below the beacon; the beacon itself is the reference. Empty if levels are not shown
+        private string LevelOf(signal.Sig s)
+        {
+            if (!setup.ShowDbb)
+                return "";
+            if (signal.IsBeacon(s.frequency))
+                return "0dBb ref.";
+            return float.IsNaN(s.dbb) ? "" : s.dbb.ToString("0.0", System.Globalization.CultureInfo.InvariantCulture) + "dBb";
+        }
+
         // a signal that gets a label (weaker ones are only drawn, unless a tuner is on them)
         private bool Labelled(signal.Sig s)
         {
-            return float.IsNaN(s.dbb) || s.dbb >= spectrumSettings.threshold || TunerOnSignal(s) >= 0;
+            return TunerOnSignal(s) >= 0 || (!Notched(s) && (float.IsNaN(s.dbb) || s.dbb >= spectrumSettings.threshold));
+        }
+
+        // ---- the texts of the signals: at the bottom, in the last rows of the grid ----
+
+        private struct SignalText
+        {
+            public signal.Sig Signal;
+            public string[] Lines;          // callsign, frequency, symbol rate, level (empty = not shown)
+            public float Centre, Width;
+        }
+
+        private void DrawSignalTexts(List<signal.Sig> signals)
+        {
+            float scale = _spectrum.Width / 922f;
+            float bottom = _spectrum.Height - bandplan_height - 2;
+
+            using (Font font = ScaledFont("Segoe UI Semibold", 10))
+            using (var format = new StringFormat { Alignment = StringAlignment.Center })
+            {
+                float line_height = font.GetHeight(tmp);
+                var texts = signals.Where(Labelled).OrderBy(s => s.fft_centre).Select(s =>
+                {
+                    var lines = new[] { NameOf(s), s.frequency.ToString("#.000"), (s.sr * 1000).ToString("#kS"), LevelOf(s) };
+                    return new SignalText { Signal = s, Lines = lines.Where((line, i) => i < 3 || line.Length > 0).ToArray(),
+                        Centre = s.fft_centre * scale, Width = lines.Max(line => tmp.MeasureString(line, font).Width) };
+                }).ToList();
+
+                // all lines where there is room, else only callsign and symbol rate, neighbours on two levels
+                var placed = new List<RectangleF>();
+                var crowded = new List<SignalText>();
+                for (int i = 0; i < texts.Count; i++)
+                {
+                    SignalText text = texts[i];
+                    bool overlaps = texts.Where((other, k) => k != i).Any(other => Math.Abs(other.Centre - text.Centre) < (other.Width + text.Width) / 2f - 4f);
+                    if (overlaps)
+                        crowded.Add(text);
+                    else
+                        placed.Add(DrawSignalText(text, text.Lines, bottom, font, format));
+                }
+
+                foreach (SignalText text in crowded)
+                {
+                    var lines = new[] { text.Lines[0].Length > 0 ? text.Lines[0] : text.Lines[1], text.Lines[2] };
+                    float width = lines.Max(line => tmp.MeasureString(line, font).Width);
+                    var low = new RectangleF(text.Centre - width / 2f, bottom - 2 * line_height, width, 2 * line_height);
+                    var high = new RectangleF(low.X, low.Y - 2 * line_height, width, low.Height);
+                    Func<RectangleF, float> covered = area => placed.Sum(other => { RectangleF part = RectangleF.Intersect(area, other); return part.Width * part.Height; });
+                    placed.Add(DrawSignalText(text, lines, covered(low) <= covered(high) ? bottom : bottom - 2 * line_height, font, format));
+                }
+
+                // under the mouse: everything
+                Point? mouse = _mouse;
+                if (mouse == null || mouse.Value.Y > _spectrum.Height - bandplan_height)
+                    return;
+
+                foreach (SignalText text in texts.Where(t => Covers(t.Signal, mouse.Value.X / scale)).Take(1))
+                {
+                    using (var back = new SolidBrush(Color.FromArgb(220, 30, 30, 30)))
+                        tmp.FillRectangle(back, text.Centre - text.Width / 2f, bottom - text.Lines.Length * line_height, text.Width, text.Lines.Length * line_height);
+                    DrawSignalText(text, text.Lines, bottom, font, format);
+                }
+            }
+        }
+
+        // the lines centred under the signal, standing on this y position; returns the area they take
+        private RectangleF DrawSignalText(SignalText text, string[] lines, float bottom, Font font, StringFormat format)
+        {
+            float line_height = font.GetHeight(tmp);
+            float top = bottom - lines.Length * line_height;
+            float width = lines.Max(line => tmp.MeasureString(line, font).Width);
+            float centre = Math.Max(width / 2f, Math.Min(_spectrum.Width - width / 2f, text.Centre));
+
+            // the callsign in the colour of the first receiver tuned to this signal (#218), orange if there is none
+            int tuner = TunerOnSignal(text.Signal);
+            using (var name_brush = new SolidBrush(tuner >= 0 ? TunerMarker.NameColorOf(tuner) : Color.Orange))
+            {
+                for (int i = 0; i < lines.Length; i++)
+                    tmp.DrawString(lines[i], font, i == 0 ? name_brush : Brushes.White, new PointF(centre, top + i * line_height), format);
+            }
+            return new RectangleF(centre - width / 2f, top, width, lines.Length * line_height);
         }
 
         // the letters of the free signals and, at the mouse, who takes the signal under it
@@ -333,8 +439,6 @@ namespace opentuner.ExtraFeatures.BATCSpectrum
             float scale = _spectrum.Width / 922f;
             float spectrum_h = _spectrum.Height - bandplan_height;
             float diameter = TunerMarker.NumberDiameter;
-            float high_y = spectrum_h * 0.72f;
-            float low_y = spectrum_h - (spectrum_h - high_y) / 2f;
 
             using (Font font = ScaledFont("Segoe UI Semibold", 10))
             using (var format = new StringFormat { Alignment = StringAlignment.Center, LineAlignment = StringAlignment.Center })
@@ -347,8 +451,7 @@ namespace opentuner.ExtraFeatures.BATCSpectrum
                     if (BusyTunerOn(s) >= 0)
                         continue;
 
-                    float y = YOf(s.fft_strength) >= high_y - diameter / 2f - 14f ? low_y : high_y;
-                    var circle = new RectangleF(s.fft_centre * scale - diameter / 2f, y - diameter / 2f, diameter, diameter);
+                    var circle = new RectangleF(s.fft_centre * scale - diameter / 2f, TopRowCentre - diameter / 2f, diameter, diameter);
                     tmp.FillEllipse(fill, circle);
                     tmp.DrawEllipse(border, circle);
                     tmp.DrawString((letter++).ToString(), font, Brushes.White, circle, format);

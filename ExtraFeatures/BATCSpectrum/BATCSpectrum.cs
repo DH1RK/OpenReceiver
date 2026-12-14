@@ -46,13 +46,43 @@ namespace opentuner.ExtraFeatures.BATCSpectrum
         {
             double full_range_db = (255.0 * 255.0 - FloorUnits) / UnitsPerDb;       // what the display showed before (15.6 dB)
             vertical_gain = range_db >= 1 ? full_range_db / range_db : 1.0;
+            shown_gain = vertical_gain;
+        }
+
+        // Without tuner rows (more than four tuners, #337) the height follows the strongest signal, like the spectrum of
+        // the DATV Profile Switcher: the noise floor is a little above the bandplan, the strongest signal near the top.
+        private double shown_gain = 1.0;            // what the drawing uses
+        private double shown_floor;                 // the y position of the noise floor, 0 = the usual one
+        private double peak_units;                  // the strongest signal, quick up and slowly down
+        const double SmallestPeakDb = 6;            // without a strong signal the noise is not blown up
+        const double FloorAt = 0.86, PeakAt = 0.15; // parts of the height above the bandplan, from the top
+
+        private void FollowPeak(UInt16[] fft_data, int spectrum_h)
+        {
+            if (!SlotMode || height <= 0 || spectrum_h <= 0)
+            {
+                shown_gain = vertical_gain;
+                shown_floor = 0;
+                return;
+            }
+
+            double peak = 0;
+            for (int i = 1; i < fft_data.Length - 3; i++)
+                peak = Math.Max(peak, fft_data[i]);
+            peak = Math.Max(peak, FloorUnits + SmallestPeakDb * UnitsPerDb);
+            peak_units += (peak - peak_units) * (peak > peak_units ? 0.5 : 0.03);
+
+            shown_floor = spectrum_h * FloorAt;
+            double peak_y = Math.Max(spectrum_h * PeakAt, TopRowCentre + TunerMarker.NumberDiameter / 2f + 4);
+            shown_gain = Math.Max(spectrum_h * 0.2, shown_floor - peak_y) / (HeightScale * Math.Max(1.0, (peak_units - FloorUnits) / 255.0));
         }
 
         // y position of a spectrum value (given in units / 255, 0 to 255)
         private float YOf(double value255)
         {
             double floor255 = FloorUnits / 255.0;
-            return (float)(height - HeightScale * (floor255 + (value255 - floor255) * vertical_gain));
+            double floor_y = shown_floor > 0 ? shown_floor : height - HeightScale * floor255;
+            return (float)(floor_y - HeightScale * (value255 - floor255) * shown_gain);
         }
         const int BandplanBaseHeight = 30;
         static int bandplan_height = BandplanBaseHeight;
@@ -216,6 +246,7 @@ namespace opentuner.ExtraFeatures.BATCSpectrum
             web_socket = setup.CreateFeed();
 
             sigs = new signal(list_lock);
+            sigs.Ignored = Notched;
             sigs.ExternalSource = setup.External;
             sigs.OverpowerExternal = setup.Overpower;
             sigs.AdiPluto = setup.Mode == SpectrumSetup.IioDevice;
@@ -826,6 +857,8 @@ namespace opentuner.ExtraFeatures.BATCSpectrum
                 }
             }
             float x = rx_blocks[tuner, 0] * scale + (before - (together - 1) / 2f) * (TunerMarker.NumberDiameter + 8f);
+            if (SlotMode)
+                return new PointF(x, TopRowCentre);
 
             // A weak signal (about -4 dBb and below) is so low that its curve reaches the circle: the circle then goes down to half the
             // distance to the bottom, just above the typical noise floor. A few pixels of hysteresis, so it does not jump.
@@ -866,10 +899,15 @@ namespace opentuner.ExtraFeatures.BATCSpectrum
             lock (list_lock)        //hopefully lock signals list while drawing
             {
                 //draw the text for each signal found
-                foreach (signal.Sig s in signals)
+                if (SlotMode)
+                    DrawSignalTexts(signals);
+
+                foreach (signal.Sig s in SlotMode ? new List<signal.Sig>() : signals)
                 {
                     // a signal weaker than the Threshold (dB below the beacon) is drawn but gets no label (#236), unless a receiver is tuned to it
                     if (!float.IsNaN(s.dbb) && s.dbb < spectrumSettings.threshold && TunerOnSignal(s) < 0)
+                        continue;
+                    if (Notched(s) && TunerOnSignal(s) < 0)
                         continue;
 
                     // the info block (Dn: SR: Up: CH:) is over the beacon: the text of the station a receiver is tuned to is not shown then
@@ -877,7 +915,7 @@ namespace opentuner.ExtraFeatures.BATCSpectrum
                         continue;
 
                     // no level of an external source (not linear, the beacon may be partly out of view)
-                    string dbb_line = float.IsNaN(s.dbb) || !setup.ShowDbb ? "" : "\n " + s.dbb.ToString("0.0", System.Globalization.CultureInfo.InvariantCulture) + "dBb";
+                    string dbb_line = LevelOf(s).Length == 0 ? "" : "\n " + LevelOf(s);
 
                     // the decoded callsign (first line) in orange, the rest white: the white text starts with an empty line
                     using (Font signal_font = ScaledFont("Segoe UI Semibold", 10))
@@ -887,7 +925,7 @@ namespace opentuner.ExtraFeatures.BATCSpectrum
                         // the callsign in the colour of the first receiver tuned to this signal (#218), orange if there is none
                         int on_tuner = TunerOnSignal(s);
                         using (var callsign_brush = new SolidBrush(on_tuner >= 0 ? TunerMarker.NameColorOf(on_tuner) : Color.Orange))
-                            tmp.DrawString(s.callsign, signal_font, callsign_brush, text_position);
+                            tmp.DrawString(NameOf(s), signal_font, callsign_brush, text_position);
                         tmp.DrawString("\n" + s.frequency.ToString("#.000") + "\n " + (s.sr * 1000).ToString("#kS") + dbb_line, signal_font, Brushes.White, text_position);
                     }
                 }
@@ -906,6 +944,7 @@ namespace opentuner.ExtraFeatures.BATCSpectrum
                         TunerMarker.DrawNumber(tmp, tuner, centre, tuner == _marker_hover);
                     }
                 }
+                DrawNotches();
                 DrawFreeSignals(signals);
             }
 
@@ -962,6 +1001,11 @@ namespace opentuner.ExtraFeatures.BATCSpectrum
                 Rectangle beacon = BeaconBar();
                 float x = (beacon.IsEmpty ? 8 : Math.Max(2, beacon.X)) + LabelOffsetX;
                 float y = (beacon.IsEmpty ? height - bandplan_height : beacon.Y) - size.Height - 1;
+                if (SlotMode)
+                {
+                    x = 8;
+                    y = height / 8f + 2;
+                }
                 _label_rect = Rectangle.Round(new RectangleF(x, y, size.Width, size.Height));
                 tmp.DrawString(text, font, brush, new PointF(x, y));
             }
@@ -1147,6 +1191,8 @@ namespace opentuner.ExtraFeatures.BATCSpectrum
             float spectrum_w = _spectrum.Width;
             float spectrum_wScale = spectrum_w / 922;
 
+            FollowPeak(fft_data, spectrum_h);
+
             int i = 1;
             int y = 0;
 
@@ -1246,7 +1292,8 @@ namespace opentuner.ExtraFeatures.BATCSpectrum
                         string label = colon >= 0 ? cells[cell].Substring(0, colon + 1) : "";
                         string value = cells[cell].Substring(label.Length);
                         float x = block_left + (cell == 0 ? 0 : tab_x);
-                        float label_y = S(22) + line * line_height;
+                        float info_top = SlotMode ? TopRowCentre + TunerMarker.NumberDiameter / 2f + 2 : S(22);
+                        float label_y = info_top + line * line_height;
 
                         tmp.DrawString(label, info_font, Brushes.Orange, new PointF(x, label_y), info_format);
                         tmp.DrawString(value, info_font, Brushes.White, new PointF(x + tmp.MeasureString(label, info_font, int.MaxValue, info_format).Width, label_y), info_format);
@@ -1682,7 +1729,8 @@ namespace opentuner.ExtraFeatures.BATCSpectrum
 
             if (SlotMode)
             {
-                ShowTunerPicker(x, y, name, chosen => { tuneBandplanChannelRx(n, chosen); HoldByHand(chosen); });
+                ShowTunerPicker(x, y, name, chosen => { tuneBandplanChannelRx(n, chosen); HoldByHand(chosen); },
+                    NotchText(n), () => ToggleNotch(n));
                 return;
             }
 
@@ -1694,6 +1742,8 @@ namespace opentuner.ExtraFeatures.BATCSpectrum
                 int selected_rx = rx;
                 menu.Items.Add("Tune RX" + (rx + 1).ToString(), null, (s, e) => tuneBandplanChannelRx(n, selected_rx));
             }
+            menu.Items.Add(new ToolStripSeparator());
+            menu.Items.Add(NotchText(n), null, (s, e) => ToggleNotch(n));
             menu.Closed += (s, e) => _spectrum.BeginInvoke(new MethodInvoker(menu.Dispose)); // after the item click ran
             menu.Show(_spectrum, new Point(x, y));
         }

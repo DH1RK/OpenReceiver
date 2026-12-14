@@ -43,6 +43,11 @@ namespace opentuner.MediaSources
         public virtual string ConnectedSettingsText => null;
         public virtual string ConnectedSetupText => null;
         public virtual void ShowSetup() { }
+        // ... and a third entry for the settings of the tuners
+        public virtual string ConnectedTunerSetupText => null;
+        public virtual void ShowTunerSetup() { }
+        // the number of video fields chosen in the tuner bar stays (#337)
+        public virtual bool VideoGridLocked => false;
 
         // Like ShowSettings, but `closed` is called when the user is done: ShowSettings of most sources returns only after
         // its (modal) dialog was closed, a source with several dialogs (MiniTiouner boards) overrides this.

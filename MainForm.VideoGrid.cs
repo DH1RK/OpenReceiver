@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Drawing;
+using System.Linq;
 using System.Windows.Forms;
 
 namespace opentuner
@@ -13,6 +14,123 @@ namespace opentuner
     {
         private TableLayoutPanel _big_grid;
         private readonly List<Panel> _big_cells = new List<Panel>();
+
+        // which tuners have a field right now, by position; how many is chosen in the tuner bar (or follows the reception)
+        internal static readonly int[] GridSizes = { 2, 4, 6, 8, 9, 12 };
+        private const int GridShrinkSeconds = 20;     // larger at once, smaller only after this time
+        private readonly List<int> _grid_tuners = new List<int>();
+        private readonly DateTime[] _chosen_at = new DateTime[12];
+        private DateTime? _smaller_since;
+
+        // more tuners receive than fields are chosen: the bar shows the next size in red, after a short time it is taken
+        private const int GridGrowSeconds = 5;
+        private int _grid_accepted;     // the receiving tuners at the last click: so many do not enlarge the grid again
+        private DateTime? _grow_since;
+        private int _grid_offer;        // the size that is shown in red, 0 = none
+
+        // how many tuners the spectrum's automatics may use
+        private int GridTunerLimit()
+        {
+            return videoSource?.VideoGridLocked == true && _settings.video_grid_fields > 0 ? _settings.video_grid_fields : int.MaxValue;
+        }
+
+        private void GrowVideoGrid(int receiving, int count)
+        {
+            int choice = _settings.video_grid_fields;
+            _grid_accepted = Math.Min(_grid_accepted, receiving);
+
+            int offer = 0;
+            if (choice > 0 && videoSource?.VideoGridLocked != true && receiving > Math.Max(choice, _grid_accepted))
+                offer = Math.Min(GridSizes.FirstOrDefault(size => size >= receiving), count);
+            _grid_offer = offer > choice ? offer : 0;
+
+            if (_grid_offer == 0)
+                _grow_since = null;
+            else if ((DateTime.Now - (_grow_since ??= DateTime.Now)).TotalSeconds >= GridGrowSeconds)
+            {
+                Serilog.Log.Information("Video grid: " + receiving + " tuners receive, enlarged to " + _grid_offer + " fields");
+                _settings.video_grid_fields = _grid_offer;
+                _grid_offer = 0;
+                _grow_since = null;
+            }
+        }
+
+        // a click on a button of the tuner bar
+        private void SetGridFields(int fields)
+        {
+            _settings.video_grid_fields = fields;
+            _grid_accepted = Enumerable.Range(0, _big_cells.Count).Count(TunerReceives);
+            UpdateVideoGrid(true);
+        }
+
+        private bool TunerReceives(int tuner)
+        {
+            return (tuner < _tuner_locked.Length && _tuner_locked[tuner]) || (batc_spectrum != null && !batc_spectrum.TunerFree(tuner));
+        }
+
+        // Looks twice a second (and after a choice) which tuners get a field. Not in the large views.
+        private void UpdateVideoGrid(bool now = false)
+        {
+            if (_big_grid == null || batc_spectrum == null || _large_video >= 0 || _fullscreen_form != null)
+                return;
+
+            int count = _big_cells.Count;
+            var receiving = Enumerable.Range(0, count).Where(TunerReceives).ToList();
+            GrowVideoGrid(receiving.Count, count);
+            int choice = _settings.video_grid_fields;
+
+            int wanted = choice > 0 ? choice : GridSizes.FirstOrDefault(size => size >= receiving.Count);
+            wanted = Math.Min(wanted <= 0 ? count : wanted, count);
+
+            // smaller only when it has been enough for a while (a choice by hand counts at once)
+            if (wanted < _grid_tuners.Count && choice == 0 && !now)
+            {
+                _smaller_since ??= DateTime.Now;
+                if ((DateTime.Now - _smaller_since.Value).TotalSeconds < GridShrinkSeconds)
+                    wanted = _grid_tuners.Count;
+            }
+            else
+                _smaller_since = null;
+
+            var before = _grid_tuners.ToList();
+            if (wanted != _grid_tuners.Count)
+            {
+                // the receiving ones first (the last chosen of them if there are too many), then those that had a field, then by number
+                var members = Enumerable.Range(0, count)
+                    .OrderByDescending(i => i == _selected_tuner && (choice > 0 || receiving.Contains(i)))
+                    .ThenByDescending(receiving.Contains)
+                    .ThenByDescending(i => _chosen_at[i])
+                    .ThenByDescending(_grid_tuners.Contains)
+                    .ThenBy(i => i)
+                    .Take(wanted).OrderBy(i => i).ToList();
+                _grid_tuners.Clear();
+                _grid_tuners.AddRange(members);
+                _smaller_since = null;
+            }
+            else
+            {
+                // the same size: whoever misses takes the field of a free tuner, the chosen one also that of the one chosen longest ago
+                var missing = receiving.Where(i => !_grid_tuners.Contains(i)).ToList();
+                if (_selected_tuner >= 0 && _selected_tuner < count && !_grid_tuners.Contains(_selected_tuner)
+                    && (choice > 0 || receiving.Contains(_selected_tuner)))
+                {
+                    missing.Remove(_selected_tuner);
+                    missing.Insert(0, _selected_tuner);
+                }
+
+                foreach (int tuner in missing)
+                {
+                    int place = _grid_tuners.FindIndex(i => i != _selected_tuner && !receiving.Contains(i));
+                    if (place < 0 && tuner == _selected_tuner)
+                        place = _grid_tuners.IndexOf(_grid_tuners.OrderBy(i => _chosen_at[i]).First());
+                    if (place >= 0)
+                        _grid_tuners[place] = tuner;
+                }
+            }
+
+            if (!before.SequenceEqual(_grid_tuners))
+                ArrangeBigGrid();
+        }
 
         private void BuildBigGrid(int amount)
         {
@@ -27,6 +145,10 @@ namespace opentuner
                 video_panels[i] = cell;
             }
 
+            _grid_tuners.Clear();
+            _grid_tuners.AddRange(Enumerable.Range(0, amount));
+            _smaller_since = null;
+
             splitContainer4.Panel1.Controls.Add(_big_grid);
             ArrangeBigGrid();
             _big_grid.SizeChanged += (s, e) => FitLargeVideo();
@@ -40,19 +162,24 @@ namespace opentuner
             _big_grid.Dispose();
             _big_grid = null;
             _big_cells.Clear();
+            _grid_tuners.Clear();
             Array.Clear(video_panels, 0, video_panels.Length);
         }
 
         private void ArrangeBigGrid()
         {
-            int count = _big_cells.Count;
+            var shown = _grid_tuners.ToList();
+            if (_large_video >= 0 && !shown.Contains(_large_video))
+                shown.Add(_large_video);
+
+            int count = shown.Count;
             bool large = _large_video >= 0 && !_large_only;
-            int columns = count <= 6 ? 3 : count <= 8 ? 4 : count == 9 ? 3 : 4;
+            int columns = count <= 4 ? 2 : count <= 6 ? 3 : count <= 8 ? 4 : count == 9 ? 3 : 4;
             int rows = (count + columns - 1) / columns;
             if (large)
             {
                 int below_rows = count >= 8 ? 2 : 1;
-                columns = (count - 1 + below_rows - 1) / below_rows;
+                columns = Math.Max(1, (count - 1 + below_rows - 1) / below_rows);
                 rows = 1 + below_rows;
             }
             else if (_large_only)
@@ -64,8 +191,11 @@ namespace opentuner
             _big_grid.SuspendLayout();
             try
             {
-                foreach (Panel cell in _big_cells)
-                    _big_grid.SetColumnSpan(cell, 1);
+                for (int i = 0; i < _big_cells.Count; i++)
+                {
+                    _big_grid.SetColumnSpan(_big_cells[i], 1);
+                    _big_cells[i].Visible = _large_only ? i == _large_video : shown.Contains(i);
+                }
 
                 _big_grid.ColumnStyles.Clear();
                 _big_grid.RowStyles.Clear();
@@ -76,23 +206,24 @@ namespace opentuner
                 for (int i = 0; i < rows; i++)
                     _big_grid.RowStyles.Add(new RowStyle(SizeType.Percent, 100f / rows));
 
-                int below = 0;
-                for (int i = 0; i < count; i++)
+                int place = 0;
+                foreach (int tuner in shown)
                 {
-                    Panel cell = _big_cells[i];
-                    cell.Visible = !_large_only || i == _large_video;
-
+                    Panel cell = _big_cells[tuner];
                     if (_large_video < 0)
-                        _big_grid.SetCellPosition(cell, new TableLayoutPanelCellPosition(i % columns, i / columns));
-                    else if (i == _large_video)
+                    {
+                        _big_grid.SetCellPosition(cell, new TableLayoutPanelCellPosition(place % columns, place / columns));
+                        place++;
+                    }
+                    else if (tuner == _large_video)
                     {
                         _big_grid.SetCellPosition(cell, new TableLayoutPanelCellPosition(0, 0));
                         _big_grid.SetColumnSpan(cell, columns);
                     }
                     else if (large)
                     {
-                        _big_grid.SetCellPosition(cell, new TableLayoutPanelCellPosition(below % columns, 1 + below / columns));
-                        below++;
+                        _big_grid.SetCellPosition(cell, new TableLayoutPanelCellPosition(place % columns, 1 + place / columns));
+                        place++;
                     }
                 }
             }

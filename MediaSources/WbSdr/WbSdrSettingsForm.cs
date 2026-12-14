@@ -13,21 +13,18 @@ namespace opentuner.MediaSources.WbSdr
     internal class WbSdrSettingsForm : Form
     {
         private readonly WbSdrSettings _settings;
+        private readonly Action<Form> _showTunerSettings;
 
         private readonly TextBox textSdrAddress = new TextBox();
         private readonly NumericUpDown numericLnbOffset = NewNumber(0, 30000000);
         private readonly NumericUpDown numericCenterFrequency = NewNumber(70000, 30000000);
         private readonly ComboBox comboCaptureMode = new ComboBox();
         private readonly CheckBox checkUseGpu = new CheckBox();
-        private readonly ComboBox comboTunerCount = new ComboBox();
-        private readonly Label[] labelTuner = new Label[WbSdrSource.MaxTuners];
-        private readonly Control[] lineTuner = new Control[WbSdrSource.MaxTuners];
-        private readonly NumericUpDown[] numericTunerFrequency = new NumericUpDown[WbSdrSource.MaxTuners];
-        private readonly NumericUpDown[] numericTunerSymbolRate = new NumericUpDown[WbSdrSource.MaxTuners];
 
-        public WbSdrSettingsForm(WbSdrSettings settings)
+        public WbSdrSettingsForm(WbSdrSettings settings, Action<Form> showTunerSettings)
         {
             _settings = settings;
+            _showTunerSettings = showTunerSettings;
 
             Text = "WB SDR-Receiver Settings";
             Font = new Font("Segoe UI Semibold", 10F);
@@ -69,33 +66,10 @@ namespace opentuner.MediaSources.WbSdr
             checkUseGpu.Checked = _settings.UseGpu;
             AddRow(layout, "", checkUseGpu);
 
-            comboTunerCount.DropDownStyle = ComboBoxStyle.DropDownList;
-            comboTunerCount.Width = 200;
-            for (int count = 1; count <= WbSdrSource.MaxTuners; count++)
-                comboTunerCount.Items.Add(count.ToString());
-            comboTunerCount.SelectedIndex = _settings.TunerCount - 1;
-            AddRow(layout, "Tuners (from the next connect)", comboTunerCount);
-
-            // one line per tuner, all of them: the window keeps its size, the tuners that are not used are greyed out
-            for (int tuner = 0; tuner < WbSdrSource.MaxTuners; tuner++)
-            {
-                numericTunerFrequency[tuner] = new MHzNumber { Minimum = 70, Maximum = 30000, Width = 110 };
-                numericTunerFrequency[tuner].Value = Limit(numericTunerFrequency[tuner], _settings.DefaultFrequency[tuner] / 1000m);
-
-                numericTunerSymbolRate[tuner] = NewNumber(0, 8000);
-                numericTunerSymbolRate[tuner].Width = 80;
-                numericTunerSymbolRate[tuner].Value = Limit(numericTunerSymbolRate[tuner], _settings.DefaultSR[tuner]);
-
-                var line = new FlowLayoutPanel { AutoSize = true, WrapContents = false, Margin = Padding.Empty };
-                line.Controls.Add(numericTunerFrequency[tuner]);
-                line.Controls.Add(NewUnit("MHz"));
-                line.Controls.Add(numericTunerSymbolRate[tuner]);
-                line.Controls.Add(NewUnit(tuner == 0 ? "kS (0 = off)" : "kS"));
-                lineTuner[tuner] = line;
-                labelTuner[tuner] = AddRow(layout, "Tuner " + (tuner + 1), line);
-            }
-            comboTunerCount.SelectedIndexChanged += (sender, e) => ShowUsedTuners();
-            ShowUsedTuners();
+            // the tuners have a window of their own
+            var buttonTuners = new Button { Text = "Tuner Settings...", AutoSize = true };
+            buttonTuners.Click += (sender, e) => _showTunerSettings(this);
+            AddRow(layout, "Tuners", buttonTuners);
 
             var buttons = new FlowLayoutPanel();
             buttons.AutoSize = true;
@@ -130,41 +104,6 @@ namespace opentuner.MediaSources.WbSdr
             };
         }
 
-        private void ShowUsedTuners()
-        {
-            for (int tuner = 0; tuner < WbSdrSource.MaxTuners; tuner++)
-                labelTuner[tuner].Enabled = lineTuner[tuner].Enabled = tuner <= comboTunerCount.SelectedIndex;
-        }
-
-        private static Label NewUnit(string text)
-        {
-            return new Label { Text = text, AutoSize = true, Anchor = AnchorStyles.Left, Margin = new Padding(0, 3, 12, 0) };
-        }
-
-        // A frequency in MHz with three decimals, shown with a point; a point or a comma can be typed.
-        private sealed class MHzNumber : NumericUpDown
-        {
-            public MHzNumber()
-            {
-                DecimalPlaces = 3;
-                Increment = 0.001m;
-            }
-
-            protected override void UpdateEditText()
-            {
-                ChangingText = true;
-                Text = Value.ToString("0.000", CultureInfo.InvariantCulture);
-            }
-
-            protected override void ValidateEditText()
-            {
-                UserEdit = false;
-                if (decimal.TryParse((Text ?? "").Trim().Replace(',', '.'), NumberStyles.AllowDecimalPoint, CultureInfo.InvariantCulture, out decimal value))
-                    Value = Math.Max(Minimum, Math.Min(Maximum, value));
-                UpdateEditText();
-            }
-        }
-
         private static NumericUpDown NewNumber(int minimum, int maximum)
         {
             return new NumericUpDown { Minimum = minimum, Maximum = maximum, Width = 120 };
@@ -191,14 +130,6 @@ namespace opentuner.MediaSources.WbSdr
             _settings.CenterFrequency = (uint)numericCenterFrequency.Value;
             _settings.CaptureMode = comboCaptureMode.SelectedIndex;
             _settings.UseGpu = checkUseGpu.Checked;
-
-            _settings.TunerCount = comboTunerCount.SelectedIndex + 1;
-
-            for (int tuner = 0; tuner < WbSdrSource.MaxTuners; tuner++)
-            {
-                _settings.DefaultFrequency[tuner] = (uint)Math.Round(numericTunerFrequency[tuner].Value * 1000m);
-                _settings.DefaultSR[tuner] = (uint)numericTunerSymbolRate[tuner].Value;
-            }
         }
     }
 }

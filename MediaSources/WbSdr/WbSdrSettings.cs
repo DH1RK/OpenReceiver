@@ -19,6 +19,8 @@ namespace opentuner.MediaSources.WbSdr
         public bool UseGpu = true;                  // error correction on the graphics card
 
         public int TunerCount = 4;                  // 1 .. 12 tuners (#337), from the next connect on
+        // ticked: a chosen number of video fields stays, the automatics take no more tuners than that
+        public bool LockVideoGrid = false;
 
         // the lists below have a place for every possible tuner (Normalize() fills up those of an older file)
         public const int MaxTuners = 12;

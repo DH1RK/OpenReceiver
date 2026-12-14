@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 namespace opentuner.ExtraFeatures.BATCSpectrum
 {
     // Settings of the BATC spectrum, stored in settings\spectrumSettings.json. AutoTune design and the settings window
@@ -23,6 +24,14 @@ namespace opentuner.ExtraFeatures.BATCSpectrum
         public bool autoFillBeacon = false;
         public bool autoNewBeacon = false;
         public bool autoScanBeacon = false;
+
+        // channels of the bandplan that the letters and the automatics leave out (right click on the bar, #337)
+        public class Notch
+        {
+            public double MHz;
+            public double WidthMHz;
+        }
+        public List<Notch> notches = new List<Notch>();
 
         // 0 classic, 1 classic + line, 2 box from top to line, 3 box from line to bottom, 4 line
         public int overPowerIndicatorLayout = 0;

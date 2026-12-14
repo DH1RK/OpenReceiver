@@ -50,7 +50,7 @@ namespace opentuner.Utilities
             }
         }
 
-        // "TELE" at the right end (#341): grey = the station sends no text, orange = it does, blue = the text is shown
+        // "T" at the right end (#341, the station's text): grey = the station sends no text, orange = it does, blue = the text is shown
         [System.ComponentModel.DesignerSerializationVisibility(System.ComponentModel.DesignerSerializationVisibility.Hidden)]
         public TeleState Tele
         {
@@ -128,7 +128,7 @@ namespace opentuner.Utilities
             float rec_width = last_info_data.recording ? g.MeasureString("R", font).Width + 4 : 0;
             float man_width = last_info_data.fec_manual ? g.MeasureString("M", font).Width + 4 : 0;
             float pid_width = last_info_data.pid_manual ? g.MeasureString("P", font).Width + 4 : 0;
-            float tele_width = g.MeasureString("TELE", font).Width + 4;
+            float tele_width = g.MeasureString("T", font).Width + 4;
             float needed = DrawContent(g, false);
             float available = Width - 4 - udp_width - rec_width - man_width - pid_width - tele_width;
             float scale = 1f;
@@ -148,10 +148,10 @@ namespace opentuner.Utilities
 
             g.ResetTransform();
 
-            // TELE has the right end, the other letters stand left of it
+            // T has the right end, the other letters stand left of it
             Brush tele_brush = _tele == TeleState.Shown ? Brushes.DeepSkyBlue : _tele == TeleState.Available ? Brushes.Orange : Brushes.DimGray;
-            g.DrawString("TELE", font, tele_brush, new PointF(Width - tele_width - 2, 5));
-            _text_rect = new RectangleF(Width - tele_width - 2, 0, tele_width + 2, Height);
+            g.DrawString("T", font, tele_brush, new PointF(Width - tele_width - 2, 5));
+            _text_rect = new RectangleF(Width - tele_width - 8, 0, tele_width + 8, Height);     // one letter: a wider place to click
             float right = Width - tele_width;
 
             if (last_info_data.streaming)
