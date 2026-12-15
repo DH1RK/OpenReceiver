@@ -4,7 +4,7 @@
 	"Version": "0.3.1.0",
 	"Author": "DH1RK",
 	"Description": "Controls OpenReceiver (DATV receiver software): select a tuner, mute, tabs, views and volume.",
-	"URL": "https://github.com/DH1RK/open_tuner/tree/main/StreamDeckPlugin",
+	"URL": "https://github.com/DH1RK/OpenReceiver/tree/main/StreamDeckPlugin",
 	"UUID": "com.dh1rk.openreceiver",
 	"Icon": "imgs/plugin",
 	"Category": "OpenReceiver",

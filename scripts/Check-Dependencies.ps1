@@ -1,6 +1,6 @@
 <#
 .SYNOPSIS
-    Checks the external pieces OpenReceiver is built and shipped with for newer versions (fork tooling, dh1rk/open_tuner).
+    Checks the external pieces OpenReceiver is built and shipped with for newer versions (fork tooling, DH1RK/OpenReceiver).
 
 .DESCRIPTION
     Run it before a release (it changes nothing, it only reports). The table has three parts: External
@@ -61,7 +61,7 @@ param(
 $ErrorActionPreference = "Continue"
 $repoRoot = Split-Path -Parent $PSScriptRoot
 [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
-$userAgent = "Mozilla/5.0 (Check-Dependencies.ps1 of dh1rk/open_tuner)"
+$userAgent = "Mozilla/5.0 (Check-Dependencies.ps1 of DH1RK/OpenReceiver)"
 
 $results = New-Object System.Collections.Generic.List[object]
 $script:CurrentSection = "External"  # External | NuGet | Consistency, set before each block below
