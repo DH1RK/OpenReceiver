@@ -25,7 +25,6 @@ namespace opentuner.ExtraFeatures.BATCSpectrum
         private int _hover = -1;
 
         private event Action<int> Chosen;
-        private event Action<int> ModeWanted;
         private string _extra;              // a further action below the tiles, null = none
         private Action _extra_chosen;
 
@@ -41,7 +40,7 @@ namespace opentuner.ExtraFeatures.BATCSpectrum
             Size = new Size((int)(_columns * TileWidth * factor), (int)((TitleHeight + (count + _columns - 1) / _columns * TileHeight) * factor));
         }
 
-        public static void Show(Control owner, Point at, string title, List<Tile> tiles, Action<int> chosen, Action<int> mode_wanted,
+        public static void Show(Control owner, Point at, string title, List<Tile> tiles, Action<int> chosen,
             string extra = null, Action extra_chosen = null)
         {
             var picker = new TunerPicker(title, tiles);
@@ -61,7 +60,6 @@ namespace opentuner.ExtraFeatures.BATCSpectrum
                 picker._extra_chosen = () => { drop_down.Close(); run(); };
             }
             picker.Chosen += rx => { drop_down.Close(); chosen(rx); };
-            picker.ModeWanted += rx => { drop_down.Close(); mode_wanted(rx); };
             drop_down.Closed += (s, e) => owner.BeginInvoke(new MethodInvoker(drop_down.Dispose));
             drop_down.Show(owner, at);
         }
@@ -154,9 +152,7 @@ namespace opentuner.ExtraFeatures.BATCSpectrum
             if (tile < 0)
                 return;
 
-            if (e.Button == MouseButtons.Middle)
-                ModeWanted?.Invoke(tile);
-            else
+            if (e.Button != MouseButtons.Middle)
                 Chosen?.Invoke(tile);
         }
     }

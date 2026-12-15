@@ -44,7 +44,7 @@ namespace opentuner.MediaSources.WbSdr
         private readonly FrequencyTunerView[] _frequency_views = new FrequencyTunerView[MaxTuners];
 
         // Two tuners per page, 1 and 2 or 3 and 4, the pair of the tuner that was selected last (click on its video). The video
-        // fields are in the same order, see VideoGridByColumns.
+        // fields lie side by side in the grid, in rows.
         private const int TunersPerPage = 2;
         private readonly Panel[] _property_pages = new Panel[MaxTuners / TunersPerPage];
         private readonly Panel[] _tsinfo_pages = new Panel[MaxTuners / TunersPerPage];
@@ -64,7 +64,7 @@ namespace opentuner.MediaSources.WbSdr
         private readonly string[] _last_video_codec = Enumerable.Repeat("", MaxTuners).ToArray();
         private readonly string[] _last_audio_codec = Enumerable.Repeat("", MaxTuners).ToArray();
 
-        public override bool VideoGridByColumns { get { return true; } }
+        public override bool VideoGridByColumns { get { return false; } }   // 1 2 3 on the top row, 4 5 6 below (#365)
 
         public override List<KeyValuePair<string, Control>> GetExtraTabs()
         {

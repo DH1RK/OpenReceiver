@@ -72,6 +72,7 @@ namespace opentuner
         List<StreamInfoContainer> info_display = new List<StreamInfoContainer>();
         // the station's text over each video (#341), same index as info_display
         private readonly List<StationTextOverlay> _text_overlays = new List<StationTextOverlay>();
+        private readonly List<TunerNumberBadge> _number_badges = new List<TunerNumberBadge>();   // the number of the tuner in its video (#365)
 
         private bool source_connected = false;
 
@@ -1317,6 +1318,8 @@ namespace opentuner
             // after the parts were taken: the text is not one of them, it follows the video on its own
             StationTextOverlay text_overlay = video_control != null ? new StationTextOverlay(video_control, _settings) : null;
             _text_overlays.Add(text_overlay);
+            if (video_control != null)
+                _number_badges.Add(new TunerNumberBadge(video_control, nr));
             if (text_overlay != null && video_info_display != null)
             {
                 StreamInfoContainer info_line = video_info_display;

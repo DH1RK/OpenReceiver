@@ -88,7 +88,7 @@ namespace opentuner.ExtraFeatures.BATCSpectrum
                     && (now - _seen_at[rx]).TotalSeconds <= HoldSeconds;
                 _seen_at[rx] = now;
 
-                if (came_back && !TunerLocked(rx) && spectrumSettings.tuneMode[rx] == BATCSpectrumSettings.ModeManual
+                if (came_back && !TunerLocked(rx)
                     && Math.Abs(on.sr - state.sr) > 0.0005f)
                 {
                     debug("Spectrum: tuner " + (rx + 1) + " follows the returned signal with " + (on.sr * 1000).ToString("0") + " kS");
@@ -198,7 +198,7 @@ namespace opentuner.ExtraFeatures.BATCSpectrum
         {
             List<signal.Sig> signals = CurrentSignals();
             var tiles = Enumerable.Range(0, Math.Min(_tuners, tuner_state.Length)).Select(rx => TileOf(rx, signals)).ToList();
-            TunerPicker.Show(_spectrum, new Point(x, y), title, tiles, chosen, rx => ShowTuneModeDialogFor(rx, x, y), extra, extra_chosen);
+            TunerPicker.Show(_spectrum, new Point(x, y), title, tiles, chosen, extra, extra_chosen);
         }
 
         // right click in the signal area: the frequency under the mouse (of the signal if there is one) for the chosen tuner
@@ -279,13 +279,6 @@ namespace opentuner.ExtraFeatures.BATCSpectrum
         {
             List<signal.Sig> signals = CurrentSignals();
             return Enumerable.Range(0, Math.Min(_tuners, tuner_state.Length)).Select(rx => TileOf(rx, signals)).ToList();
-        }
-
-        // the tuning mode of a tuner, at a place on the screen
-        public void ShowTuneMode(int rx, Point screen)
-        {
-            Point at = _spectrum.PointToClient(screen);
-            ShowTuneModeDialogFor(rx, at.X, at.Y);
         }
 
         // the signals from left to right to the tuners 1, 2, 3 ...; a further tuner that stands on one of them counts as free

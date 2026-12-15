@@ -131,10 +131,7 @@ namespace opentuner
                 return;
 
             if (button == MouseButtons.Middle)
-            {
-                batc_spectrum.ShowTuneMode(tuner, _tuner_bar.PointToScreen(at));
                 return;
-            }
 
             SelectTuner(tuner);
             if (button == MouseButtons.Right || batc_spectrum.TunerFree(tuner))
