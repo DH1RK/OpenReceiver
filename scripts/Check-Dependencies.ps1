@@ -23,7 +23,7 @@
     personal, not in the repo): what the program started from Visual Studio really loads.
     The result is a short table: OK / NEWER (check it) / DIFFERS (files disagree) / MISSING / UNKNOWN. The exit code is always 0 when the script
     itself ran; it is advice, not a gate. If something is NEWER: read the change list (links are printed), test
-    it, then update SETUP.md, Utilities\PlaybackPathsSetupForm.cs, opentuner.csproj and MainSettings.cs (see
+    it, then update SETUP.md, Forms\PlaybackPathsSetupForm.cs, opentuner.csproj and Settings\MainSettings.cs (see
     "Tested against" in SETUP.md).
 
 .PARAMETER SkipNuGet
@@ -148,7 +148,7 @@ else {
 if ($bundled) {
     $script:CurrentSection = "Consistency"
     $differs = 0
-    foreach ($file in @("MainSettings.cs", "Utilities\PlaybackPathsSetupForm.cs", "SETUP.md", "THIRD-PARTY-NOTICES.md")) {
+    foreach ($file in @("Settings\MainSettings.cs", "Forms\PlaybackPathsSetupForm.cs", "SETUP.md", "THIRD-PARTY-NOTICES.md")) {
         $text = Get-Content (Join-Path $repoRoot $file) -Raw
         $found = @()
         foreach ($pattern in @('ffmpeg-(\d+\.\d+(?:\.\d+)?)-full_build-shared', 'codexffmpeg/releases/tag/(\d+\.\d+(?:\.\d+)?)', 'tested against FFmpeg (\d+\.\d+(?:\.\d+)?)', 'FFmpeg/FFmpeg/tree/n(\d+\.\d+(?:\.\d+)?)')) {
