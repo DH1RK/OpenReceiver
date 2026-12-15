@@ -132,7 +132,27 @@ namespace opentuner.MediaSources.WbSdr
         {
             WbSdrRadioProfile profile = _settings.GetProfile();
             return profile.Id + "|" + _settings.SdrAddress.Trim() + "|" + _settings.SampleRateMsps.ToString("0.###", System.Globalization.CultureInfo.InvariantCulture) + "|"
-                + profile.WidthFor(_settings.SampleBits).Bits + "|" + _settings.LnbOffset;
+                + profile.WidthFor(_settings.SampleBits).Bits + "|" + _settings.LnbOffset + "|" + _settings.LnbSupply + "|" + _settings.LnbSupplyOutput + "|" + _settings.LnbSupplyBoard + "|" + _settings.LnbSupplyDisplay;
+        }
+
+        // The LNB supply of a MiniTiouner board (settings): on before the SDR starts, off again when the source is closed
+        private readonly LnbSupplyBoard _lnb_supply = new LnbSupplyBoard();
+        internal string LnbSupplyText { get; private set; } = "-";
+
+        private void SwitchLnbSupply()
+        {
+            if (_settings.LnbSupply == LnbSupplyBoard.Off)
+            {
+                LnbSupplyText = "-";
+                return;
+            }
+
+            string volt = _settings.LnbSupply == LnbSupplyBoard.Volt18 ? "18 V" : "13 V";
+            string output = "LNB-" + (_settings.LnbSupplyOutput == 1 ? "B" : "A");
+            string failed = _lnb_supply.Open(_settings.LnbSupplyBoard, _settings.LnbSupplyOutput, _settings.LnbSupply, _settings.LnbSupplyDisplay, _settings.GetProfile().Name);
+            LnbSupplyText = failed == null ? volt + " on " + output : "not on: " + failed;
+            if (failed != null)
+                Log.Warning("WB SDR: LNB supply (" + volt + ", " + output + ") " + LnbSupplyText);
         }
 
         private void ShowSettingsDialog()
@@ -299,15 +319,20 @@ namespace opentuner.MediaSources.WbSdr
                 radio = radio,
             };
 
-            _opened_with = profile.Id + "|" + _settings.SdrAddress.Trim() + "|" + _settings.SampleRateMsps.ToString("0.###", System.Globalization.CultureInfo.InvariantCulture) + "|" + capture.Bits + "|" + _settings.LnbOffset;
+            _opened_with = profile.Id + "|" + _settings.SdrAddress.Trim() + "|" + _settings.SampleRateMsps.ToString("0.###", System.Globalization.CultureInfo.InvariantCulture) + "|" + capture.Bits + "|" + _settings.LnbOffset
+                + "|" + _settings.LnbSupply + "|" + _settings.LnbSupplyOutput + "|" + _settings.LnbSupplyBoard;
             Log.Information("WB SDR: opening " + profile.Name + " " + _settings.SdrAddress + ", " + capture.Name + ", centre " + _settings.CenterFrequency +
                             " kHz, LNB oscillator " + _settings.LnbOffset + " kHz, gain " + _settings.Gain);
+
+            SwitchLnbSupply();
 
             var error = new byte[512];
             _receiver = OtSdrNative.ots_create(ref config, error, error.Length);
 
             if (_receiver != IntPtr.Zero)
                 return true;
+
+            _lnb_supply.Close();
 
             why = "The SDR at " + _settings.SdrAddress + " could not be opened: " + OtSdrNative.Text(error);
             return false;
@@ -562,6 +587,8 @@ namespace opentuner.MediaSources.WbSdr
                     OtSdrNative.ots_destroy(receiver);
                 }
             }
+
+            _lnb_supply.Close();
         }
 
         // The spectrum of the whole capture for the spectrum display (#334): the same samples as the tuners, no second connection to the radio.

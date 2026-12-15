@@ -134,6 +134,8 @@ namespace opentuner.MediaSources.Minitiouner
                 _boards[i].Close();
         }
 
+        public override bool VideoLayoutChoice => true;
+
         public override bool DeviceConnected => _boards.Any(b => b.DeviceConnected);
 
         // "video_number" of the callbacks is 1-based and local to the board

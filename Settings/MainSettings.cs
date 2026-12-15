@@ -113,6 +113,9 @@ namespace opentuner
         // video fields above four videos (#337): 2, 4, 6, 8, 9 or 12, 0 = as many as tuners receive
         public int video_grid_fields = 0;
 
+        // how the video fields lie, a preference (tuner bar button of a source that offers it): 0 automatic, 1 side by side, 2 one below the other
+        public int video_layout = 0;
+
         private static T[] Fill<T>(T[] values, System.Func<int, T> missing)
         {
             var filled = new T[System.Math.Max(MaxVideos, values?.Length ?? 0)];

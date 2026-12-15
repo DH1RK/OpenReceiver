@@ -187,6 +187,20 @@ namespace opentuner
                 columns = 1;
                 rows = 1;
             }
+            else if (count >= 2 && videoSource?.VideoLayoutChoice == true && _settings.video_layout != 0)
+            {
+                // the user chose: side by side (one row up to 4 fields, then two or three rows) or one below the other (one column up to 3, then two or three)
+                if (_settings.video_layout == 1)
+                {
+                    rows = count <= 4 ? 1 : count <= 8 ? 2 : 3;
+                    columns = (count + rows - 1) / rows;
+                }
+                else
+                {
+                    columns = count <= 3 ? 1 : count <= 8 ? 2 : 3;
+                    rows = (count + columns - 1) / columns;
+                }
+            }
 
             _big_grid.SuspendLayout();
             try

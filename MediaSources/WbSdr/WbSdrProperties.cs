@@ -64,6 +64,8 @@ namespace opentuner.MediaSources.WbSdr
         private readonly string[] _last_video_codec = Enumerable.Repeat("", MaxTuners).ToArray();
         private readonly string[] _last_audio_codec = Enumerable.Repeat("", MaxTuners).ToArray();
 
+        public override bool VideoLayoutChoice { get { return true; } }
+
         public override bool VideoGridByColumns { get { return false; } }   // 1 2 3 on the top row, 4 5 6 below (#365)
 
         public override List<KeyValuePair<string, Control>> GetExtraTabs()
@@ -321,6 +323,7 @@ namespace opentuner.MediaSources.WbSdr
             _source_properties.AddItem("sdr_cpu", "PC Load");
             _source_properties.AddItem("sdr_model", "Device");
             _source_properties.AddItem("sdr_firmware", "Firmware");
+            _source_properties.AddItem("sdr_lnb", "LNB Supply");
             _source_properties.UseCompactTitles(_tuner_properties[0]);     // values in one column with the tuners below
 
             ShowTunerPair(0);
@@ -912,6 +915,7 @@ namespace opentuner.MediaSources.WbSdr
             string device = OtSdrNative.Text(radio.device), detail = OtSdrNative.Text(radio.detail);
             _source_properties.UpdateValue("sdr_model", box != null && box.Model.Length > 0 ? box.Model.Split('(')[0].Trim() : device.Length > 0 ? device : "-");
             _source_properties.UpdateValue("sdr_firmware", box != null && box.Firmware.Length > 0 ? box.Firmware : detail.Length > 0 ? detail : "-");
+            _source_properties.UpdateValue("sdr_lnb", LnbSupplyText);
 
             if (_details_open && _settings.GetProfile().HasBoxInfo && now >= _box_next && System.Threading.Interlocked.CompareExchange(ref _box_reading, 1, 0) == 0)
             {

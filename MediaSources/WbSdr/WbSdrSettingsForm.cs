@@ -25,6 +25,11 @@ namespace opentuner.MediaSources.WbSdr
         private readonly TrackBar trackSampleRate = new TrackBar();
         private readonly NumericUpDown numericSampleRate = new NumericUpDown();
         private readonly Label labelRateInfo = new Label();
+        private readonly ComboBox comboLnbSupply = new ComboBox();
+        private readonly ComboBox comboLnbOutput = new ComboBox();
+        private readonly ComboBox comboLnbBoard = new ComboBox();
+        private readonly CheckBox checkLnbDisplay = new CheckBox();
+        private System.Collections.Generic.List<opentuner.MediaSources.Minitiouner.MiniTiounerBoard> _lnb_boards;
         private bool _syncingRate;
         private const double RateStep = 0.5;
         private const double MinRate = 2;
@@ -160,6 +165,35 @@ namespace opentuner.MediaSources.WbSdr
             checkUseGpu.AutoSize = true;
             checkUseGpu.Checked = _settings.UseGpu;
             AddRow(layout, "", checkUseGpu);
+
+            // the LNB supply of a MiniTiouner (an SDR cannot power the LNB)
+            comboLnbSupply.DropDownStyle = ComboBoxStyle.DropDownList;
+            comboLnbSupply.Items.AddRange(new object[] { "Off", "13 V (vertical)", "18 V (horizontal)" });
+            comboLnbSupply.SelectedIndex = Math.Max(0, Math.Min(2, _settings.LnbSupply));
+            comboLnbSupply.Width = 300;
+            AddRow(layout, "LNB supply (MiniTiouner)", comboLnbSupply);
+
+            comboLnbOutput.DropDownStyle = ComboBoxStyle.DropDownList;
+            comboLnbOutput.Items.AddRange(new object[] { "LNB-A", "LNB-B" });
+            comboLnbOutput.SelectedIndex = _settings.LnbSupplyOutput == 1 ? 1 : 0;
+            comboLnbOutput.Width = 300;
+            AddRow(layout, "LNB output", comboLnbOutput);
+
+            _lnb_boards = opentuner.MediaSources.WbSdr.LnbSupplyBoard.Boards();
+            comboLnbBoard.DropDownStyle = ComboBoxStyle.DropDownList;
+            comboLnbBoard.Items.Add("The first board");
+            foreach (var board in _lnb_boards)
+                comboLnbBoard.Items.Add(board.Name);
+            int chosen = _lnb_boards.FindIndex(b => b.MatchesSerial(_settings.LnbSupplyBoard));
+            comboLnbBoard.SelectedIndex = chosen >= 0 ? chosen + 1 : 0;
+            comboLnbBoard.Width = 300;
+            AddRow(layout, "MiniTiouner board", comboLnbBoard);
+            checkLnbDisplay.Text = "Show it on the Digole display";
+            checkLnbDisplay.AutoSize = true;
+            checkLnbDisplay.Checked = _settings.LnbSupplyDisplay;
+            AddRow(layout, "", checkLnbDisplay);
+            comboLnbSupply.SelectedIndexChanged += (sender, e) => { comboLnbOutput.Enabled = comboLnbBoard.Enabled = checkLnbDisplay.Enabled = comboLnbSupply.SelectedIndex > 0; };
+            comboLnbOutput.Enabled = comboLnbBoard.Enabled = checkLnbDisplay.Enabled = comboLnbSupply.SelectedIndex > 0;
 
             // the tuners have a window of their own
             var buttonTuners = new Button { Text = "Tuner Settings...", AutoSize = true };
@@ -316,6 +350,11 @@ namespace opentuner.MediaSources.WbSdr
             _settings.LnbOffset = (uint)numericLnbOffset.Value;
             _settings.CenterFrequency = (uint)(Math.Round((double)numericCenterFrequency.Value / 250.0) * 250);
             _settings.UseGpu = checkUseGpu.Checked;
+            _settings.LnbSupply = comboLnbSupply.SelectedIndex;
+            _settings.LnbSupplyOutput = comboLnbOutput.SelectedIndex;
+            _settings.LnbSupplyDisplay = checkLnbDisplay.Checked;
+            int board = comboLnbBoard.SelectedIndex - 1;
+            _settings.LnbSupplyBoard = board >= 0 && board < _lnb_boards.Count ? _lnb_boards[board].ChipSerials[0] : "";
         }
     }
 }

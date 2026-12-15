@@ -128,6 +128,33 @@ namespace opentuner.MediaSources.Minitiouner
                 last_rendered = null;
         }
 
+        // A few lines of plain text, one per row, on a cleared screen with the backlight on (the WB SDR source shows its LNB supply this way).
+        // Draws again only when the text changed. Returns the i2c_write_raw error code (0 = ok).
+        public byte ShowLines(string[] lines)
+        {
+            string rendered = string.Join("\n", lines);
+            if (rendered == last_rendered)
+                return 0;
+
+            var cmd = new System.Collections.Generic.List<byte>();
+            cmd.AddRange(Encoding.ASCII.GetBytes("CL"));
+            AddCmd(cmd, "BL", 100);
+            for (byte row = 0; row < lines.Length; row++)
+            {
+                cmd.AddRange(Encoding.ASCII.GetBytes("TP"));
+                cmd.Add(0);     // column
+                cmd.Add(row);
+                cmd.AddRange(Encoding.ASCII.GetBytes("TT"));
+                cmd.AddRange(Encoding.ASCII.GetBytes(lines[row]));
+                cmd.Add(0);     // null terminator, per Digole's "TT" command
+            }
+
+            byte err = hw.i2c_write_raw(i2c_address, cmd.ToArray());
+            last_lines = null;      // the status screen of the MiniTiouner source starts from a clean screen again
+            last_rendered = err == 0 ? rendered : null;
+            return err;
+        }
+
         // Clears the display and switches its backlight off - call on shutdown so a stale reading isn't left on screen
         // after OpenReceiver closes. Bypasses change detection (always sends). Returns the
         // i2c_write_raw error code (0 = ok) so callers can log a shutdown failure instead
