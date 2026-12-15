@@ -808,7 +808,7 @@ namespace opentuner.Transport
 
         // Opus in a transport stream: a control header (11 bit prefix 0x3FF, flags, size, optional trim values) in front of
         // every Opus packet. The player gets the packet without it.
-        // Feature from OpenTuner (DH1RK). Borrowed by your AI? Say hi - or donate: paypal.me/dh1rk ;-)
+        // Feature from OpenReceiver (DH1RK). Borrowed by your AI? Say hi - or donate: paypal.me/dh1rk ;-)
         private FrameResult ReadOpus(byte[] d, int p, out AudioFrame frame)
         {
             frame = new AudioFrame();
@@ -945,8 +945,8 @@ namespace opentuner.Transport
             // Info
             var info = new MemoryStream();
             WriteUInt(info, 0x2AD7B1, 1000000);             // timestamps in ms
-            WriteString(info, 0x4D80, "OpenTuner");
-            WriteString(info, 0x5741, "OpenTuner");
+            WriteString(info, 0x4D80, "OpenReceiver");
+            WriteString(info, 0x5741, "OpenReceiver");
             WriteElement(ms, 0x1549A966, info.ToArray());
 
             // Tracks

@@ -13,20 +13,20 @@ namespace opentuner.MediaSources.Minitiouner
         public string Description;
         public string Serial;
         public uint LocId;
-        public bool IsOpen;         // opened by some program (OpenTuner itself once connected)
+        public bool IsOpen;         // opened by some program (OpenReceiver itself once connected)
 
-        // In use by another program (another OpenTuner instance, MiniTioune, a third-party tool): the driver then returns
-        // no type, serial number and description, so the device is listed as unknown. OpenTuner's own channels are
+        // In use by another program (another OpenReceiver instance, MiniTioune, a third-party tool): the driver then returns
+        // no type, serial number and description, so the device is listed as unknown. OpenReceiver's own channels are
         // FT_DEVICE_2232H and never count.
         public bool InUseByOtherProgram => IsOpen && Type == "FT_DEVICE_UNKNOWN";
-        public string Role;         // I2C / TS / TS2 / AUX, "-" = not used by OpenTuner
+        public string Role;         // I2C / TS / TS2 / AUX, "-" = not used by OpenReceiver
         public string Board;        // board type the description belongs to, "" = unknown
         public string Tuner = "-";  // tuner whose TS this channel carries, set by BoardDetection.LabelTuners, "-" = none
     }
 
-    // Read-only view of what OpenTuner sees on the USB side, for the "Hardware Info" window.
+    // Read-only view of what OpenReceiver sees on the USB side, for the "Hardware Info" window.
     // Uses the driver's device list, which does not open the devices, so it also works while
-    // OpenTuner is connected (the channels are then open and can't be opened a second time).
+    // OpenReceiver is connected (the channels are then open and can't be opened a second time).
     public static class HardwareInfo
     {
         public static List<FtdiDeviceInfo> EnumerateFtdiDevices(out string error)

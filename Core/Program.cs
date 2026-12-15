@@ -54,7 +54,7 @@ namespace opentuner
                         break;
 
                     case "--instance":
-                        // which rows of the MiniTiouner Pro table (Hardware Info) this OpenTuner uses, 1 = default
+                        // which rows of the MiniTiouner Pro table (Hardware Info) this OpenReceiver uses, 1 = default
                         if (i + 1 < args.Length && int.TryParse(args[i + 1], out int instance) && instance >= 1)
                         {
                             opentuner.MediaSources.Minitiouner.BoardTable.Instance = instance;
@@ -158,7 +158,7 @@ namespace opentuner
             LogEventLevel lastMinimumLevel = levelSwitch.MinimumLevel;
             levelSwitch.MinimumLevel = LogEventLevel.Information;
 
-            Log.Information("Starting OpenTuner");
+            Log.Information("Starting OpenReceiver");
 
             // swith logging level back
             levelSwitch.MinimumLevel = lastMinimumLevel;

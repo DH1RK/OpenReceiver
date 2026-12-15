@@ -47,17 +47,17 @@ namespace opentuner.MediaSources.Longmynd
         // properties
         private uint current_frequency_0 = 0;
         private uint current_sr_0 = 0;
-        private uint requested_frequency_0 = 0;   // what OpenTuner asked for (kHz, with the LNB offset), for the carrier offset
+        private uint requested_frequency_0 = 0;   // what OpenReceiver asked for (kHz, with the LNB offset), for the carrier offset
         private uint requested_sr_0 = 0;          // kS, for the RF level
         private long _last_bch_error_ticks = 0;   // TS status: when the BCH ERRORFLAG was last seen set
         private long _locked_since_ticks = 0;     // TS status: since when the demodulator is locked, 0 = not locked
         private string _last_ts_status_text = ""; // TS status as shown, for the log
-        private long _tune_ticks = 0;                 // when OpenTuner last tuned, for the lock time of the Expert tab
+        private long _tune_ticks = 0;                 // when OpenReceiver last tuned, for the lock time of the Expert tab
         private double _lock_time_ms = -1;            // time from tuning to lock, -1 = not locked yet
         private double _freq_correction_ppm = 0;      // Special tab: reference error in ppm of the IF
 
         // The correction is a reference (crystal) error, so it scales with the tuner frequency: kHz = ppm * IF / 1e6. It is added to
-        // the frequency sent to the Longmynd, like with the MiniTiouner; the nominal frequency stays what OpenTuner shows.
+        // the frequency sent to the Longmynd, like with the MiniTiouner; the nominal frequency stays what OpenReceiver shows.
         private int CorrectionKHz(uint if_khz)
         {
             return (int)Math.Round(_freq_correction_ppm * if_khz / 1e6);

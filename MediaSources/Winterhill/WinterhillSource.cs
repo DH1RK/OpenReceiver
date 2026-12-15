@@ -51,7 +51,7 @@ namespace opentuner.MediaSources.WinterHill
         private string[] last_mer = new string[4] { "", "", "", "" };
         private string[] last_video_codec = new string[4] { "", "", "", "" };
         private string[] last_audio_codec = new string[4] { "", "", "", "" };
-        private uint[] _requested_sr = new uint[4];          // kS, what OpenTuner asked for (shown without a lock)
+        private uint[] _requested_sr = new uint[4];          // kS, what OpenReceiver asked for (shown without a lock)
         private bool[] _was_locked = new bool[4];
         
         private int[] demodstate = new int[4] {0, 0, 0, 0};

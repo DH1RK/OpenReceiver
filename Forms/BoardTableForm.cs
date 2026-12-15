@@ -7,10 +7,10 @@ using opentuner.MediaSources.Minitiouner;
 
 namespace opentuner
 {
-    // The board table, shown in Hardware Info (#272): every MiniTiouner board and PicoTuner on USB, which OpenTuner instance
+    // The board table, shown in Hardware Info (#272): every MiniTiouner board and PicoTuner on USB, which OpenReceiver instance
     // (command line option --instance, 1 if not given) uses it, the order of the tuner numbers, and for a MiniTiouner Pro
     // which aux chip belongs to its master chip. Saved in settings\minitiouner_boards.json.
-    // The table is set up once (new hardware, new version): it can only be changed while no OpenTuner is connected (see
+    // The table is set up once (new hardware, new version): it can only be changed while no OpenReceiver is connected (see
     // LockReason), it shows the boards found when Hardware Info opens or at "Refresh", and saving replaces the whole file.
     public class BoardTablePanel : Panel
     {
@@ -38,7 +38,7 @@ namespace opentuner
                 Dock = DockStyle.Top,
                 Height = 40,
                 Padding = new Padding(6, 4, 6, 0),
-                Text = "MiniTiouner boards and PicoTuners (source Minitiouner Variant), one setup for all instances. Instance: which OpenTuner "
+                Text = "MiniTiouner boards and PicoTuners (source Minitiouner Variant), one setup for all instances. Instance: which OpenReceiver "
                      + "(--instance <n>, default 1) uses it, \"auto\" = the first that connects, \"off\" = none. \"Move up\" / \"Move down\" set the tuner order. "
                      + "MiniTiouner Pro: pair its aux chip. PicoTuner: known by its USB port, in another socket it counts as new."
             };
@@ -211,7 +211,7 @@ namespace opentuner
 
         private void Save()
         {
-            // another OpenTuner may have been started since the table was filled
+            // another OpenReceiver may have been started since the table was filled
             string locked = LockReason();
             if (locked.Length > 0)
             {
@@ -242,7 +242,7 @@ namespace opentuner
 
             BoardTable.Save(rows);
             Saved?.Invoke();   // fills the table again
-            _message.Text = "Saved. It takes effect at the next connect of each OpenTuner instance.";
+            _message.Text = "Saved. It takes effect at the next connect of each OpenReceiver instance.";
         }
     }
 }

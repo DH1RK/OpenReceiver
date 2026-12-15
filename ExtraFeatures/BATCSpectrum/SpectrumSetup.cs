@@ -8,7 +8,7 @@ namespace opentuner
         public const int Default = 0;       // the BATC server
         // 1 is free: the source for a Tezuka receiver (the PlutoSky R2 source was taken out again, #220), saved settings keep their number
         public const int OtherBridge = 2;   // a bridge on another machine (e.g. a Pi), by URL
-        public const int IioDevice = 3;     // an ADI Pluto (AD9361/AD9363/AD9364) read over libiio, the spectrum is calculated by OpenTuner
+        public const int IioDevice = 3;     // an ADI Pluto (AD9361/AD9363/AD9364) read over libiio, the spectrum is calculated by OpenReceiver
         public const int Receiver = 4;      // the spectrum of the WB SDR receiver itself (#334): the same samples that the tuners use, no second connection to the radio
 
         // set by the source that has such a spectrum (WB SDR) while it is open, null otherwise; the setup gives the smoothing

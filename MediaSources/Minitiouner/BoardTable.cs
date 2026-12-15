@@ -5,14 +5,14 @@ using opentuner.Utilities;
 
 namespace opentuner.MediaSources.Minitiouner
 {
-    // One board in the table: a MiniTiouner board or a PicoTuner, which OpenTuner instance uses it and its place in the
+    // One board in the table: a MiniTiouner board or a PicoTuner, which OpenReceiver instance uses it and its place in the
     // tuner order. For a MiniTiouner Pro also the aux chip that belongs to it (cannot be seen from USB when several Pros
     // are connected, the user pairs them).
     public class BoardTableRow
     {
         public string Master = "";      // chip serial without the A/B letter, "pico_<USB port>" for a PicoTuner
         public string Aux = "";         // "" = not paired: the Pro runs with one TS
-        public int Instance = BoardTable.AutoInstance;  // OpenTuner instance (--instance) that uses the board, or AutoInstance / Off
+        public int Instance = BoardTable.AutoInstance;  // OpenReceiver instance (--instance) that uses the board, or AutoInstance / Off
         public int Order = 0;           // place in the table, 1 = first; 0 = not set
     }
 
@@ -22,7 +22,7 @@ namespace opentuner.MediaSources.Minitiouner
         public List<BoardTableRow> Rows = new List<BoardTableRow>();
     }
 
-    // The table is one file (settings\minitiouner_boards.json) that all OpenTuner instances in a folder read; it is
+    // The table is one file (settings\minitiouner_boards.json) that all OpenReceiver instances in a folder read; it is
     // only written from Hardware Info. A board that is not in the table can be used by every instance.
     public static class BoardTable
     {

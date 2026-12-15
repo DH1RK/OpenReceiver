@@ -8,14 +8,14 @@ namespace opentuner
     //
     // The mapping of the bins to the QO-100 frequencies, the noise floor and the scale (11000 units, 3459 units per dB) are the ones of
     // the BATC server. The spectrum is not delivered by a device, it is calculated here (FFT of the IQ samples).
-    // The test tool Testing\IioSpectrum compiles this file too, so the test and OpenTuner use the same code.
+    // The test tool Testing\IioSpectrum compiles this file too, so the test and OpenReceiver use the same code.
     sealed class IioSpectrumProcessor
     {
         public const int Bins = 922;                // BATC raster
         public const double StartMHz = 10490.5;
         public const double WidthMHz = 9.0;
         public const double FloorUnits = 11000;
-        public const double UnitsPerDb = 65536.0 * 0.052778;   // OpenTuner CalcDbb
+        public const double UnitsPerDb = 65536.0 * 0.052778;   // OpenReceiver CalcDbb
 
         const double FloorPercentile = 30;
         const int FloorHalfBins = 205;              // 2 MHz at 9.76 kHz per bin
@@ -182,7 +182,7 @@ namespace opentuner
                 DespikeCentre(lin);
 
             // average over time (linear power): unaveraged the noise ripples by several dB and
-            // OpenTuner takes every 1.5 dB above the floor for a signal
+            // OpenReceiver takes every 1.5 dB above the floor for a signal
             if (average_seconds > 0)
             {
                 var now = DateTime.UtcNow;
@@ -213,7 +213,7 @@ namespace opentuner
                 db[k] = 10 * Math.Log10(lin[k]);
             LastDb = db;
 
-            // the 922 bins of the BATC band (same rule as OpenTuner signal.cs: start + (bin + 1) / 922 * 9)
+            // the 922 bins of the BATC band (same rule as OpenReceiver signal.cs: start + (bin + 1) / 922 * 9)
             double span_mhz = sample_rate_hz / 1e6;
             double bin_w = WidthMHz / Bins;
             var out_db = new double[Bins];
@@ -280,7 +280,7 @@ namespace opentuner
         // 1500 kS signal the floor made a ramp of about 0.5 dB and the centre of the signal came out 8 kHz too low (#283). So the bins
         // more than NoiseMarginDb above the first estimate (and SignalGuardBins around them) are signal, the floor is taken from the
         // noise close by (+-NoiseHalfBins), and under a signal it is the straight line between the noise just left and just right of it.
-        const double NoiseMarginDb = 1.0;           // the signal threshold of OpenTuner is 1.45 dB above the floor
+        const double NoiseMarginDb = 1.0;           // the signal threshold of OpenReceiver is 1.45 dB above the floor
         const int SignalGuardBins = 5;              // 49 kHz: the feet of the flanks
         const int NoiseHalfBins = 51;               // 0.5 MHz
         const int NoiseMinBins = 10;                // fewer noise bins in reach: no value there, filled from the neighbours

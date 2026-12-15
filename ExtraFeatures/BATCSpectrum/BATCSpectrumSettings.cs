@@ -37,9 +37,9 @@ namespace opentuner.ExtraFeatures.BATCSpectrum
         public int overPowerIndicatorLayout = 0;
 
         // ---- the source of the spectrum (#215) ----------------------------------------------------------------------
-        // 0 = the BATC server, 2 = other bridge (URL, e.g. on a Pi), 3 = ADI Pluto (OpenTuner reads an AD9361/AD9363/AD9364 over libiio
+        // 0 = the BATC server, 2 = other bridge (URL, e.g. on a Pi), 3 = ADI Pluto (OpenReceiver reads an AD9361/AD9363/AD9364 over libiio
         // and calculates the spectrum). 1 is free (the former PlutoSky R2 source, taken out in #220; a saved 1 is read as the BATC server).
-        // spectrumSetup is the setup OpenTuner starts with, spectrumFallback (-1 = none, else 0, 2 or 3) the one it switches to when the first
+        // spectrumSetup is the setup OpenReceiver starts with, spectrumFallback (-1 = none, else 0, 2 or 3) the one it switches to when the first
         // gives no spectrum for a while. A right click on the source name in the spectrum chooses a setup for the running session only.
         public int spectrumSetup = 0;
         public int spectrumFallback = -1;

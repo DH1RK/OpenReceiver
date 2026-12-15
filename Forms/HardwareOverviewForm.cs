@@ -11,7 +11,7 @@ using Serilog;
 
 namespace opentuner
 {
-    // Read-only overview of what OpenTuner sees on the USB side (FTDI devices with the role it would give
+    // Read-only overview of what OpenReceiver sees on the USB side (FTDI devices with the role it would give
     // each channel) and what the connected source reports about its hardware. "Copy" puts the same text
     // on the clipboard, e.g. to attach it to an issue.
     // (Not to be confused with the old, unused hardwareInfoForm.)
@@ -187,7 +187,7 @@ namespace opentuner
                 : "FTDI devices (as listed by the USB driver): " + _device_list.Count + ", MiniTiouner channels: " + used;
             string pico_summary = _pico_error != null ? "PicoTuners: " + _pico_error : "PicoTuners (libusb): " + _pico_list.Count;
             _summary.Text = ftdi_summary + ", " + pico_summary
-                  + "\r\n(\"open\" = used by OpenTuner itself, \"in use\" = held by another program; gray = not a MiniTiouner chip, skipped)";
+                  + "\r\n(\"open\" = used by OpenReceiver itself, \"in use\" = held by another program; gray = not a MiniTiouner chip, skipped)";
 
             var text = new StringBuilder();
             text.AppendLine("Boards (channels grouped per board)");
@@ -199,7 +199,7 @@ namespace opentuner
                 Log.Warning("Hardware info: FTDI device {Index} is in use by another program (type {Type}, serial \"{Serial}\", description \"{Description}\", LocId 0x{LocId:X}, open)",
                     d.Index, d.Type, d.Serial, d.Description, d.LocId);
                 text.AppendLine("Device " + d.Index + " (LocId 0x" + d.LocId.ToString("X") + ") is in use by another program, so the driver cannot name it.");
-                text.AppendLine("Close that program (another OpenTuner instance, MiniTioune, a third-party tool), then Refresh.");
+                text.AppendLine("Close that program (another OpenReceiver instance, MiniTioune, a third-party tool), then Refresh.");
                 text.AppendLine();
             }
             if (_source_list == null)
@@ -270,11 +270,11 @@ namespace opentuner
             if (_other_source != null)
                 return "this instance uses the source " + _other_source + ", the table applies to Minitiouner Variant only.";
             if (_source != null)
-                return "this OpenTuner is connected. Change the table before connecting (\"Connect at start\" switched off).";
+                return "this OpenReceiver is connected. Change the table before connecting (\"Connect at start\" switched off).";
 
             int own = Process.GetCurrentProcess().Id;
-            if (Process.GetProcessesByName("opentuner").Any(p => p.Id != own))
-                return "close the other OpenTuner instances, then Refresh.";
+            if (Process.GetProcessesByName(Process.GetCurrentProcess().ProcessName).Any(p => p.Id != own))
+                return "close the other OpenReceiver instances, then Refresh.";
 
             return "";
         }
@@ -303,7 +303,7 @@ namespace opentuner
         // the settings and log files of another instance, to clean up (the instance must not be running)
         private void DeleteInstanceFiles()
         {
-            // another OpenTuner may have been started since the window was filled
+            // another OpenReceiver may have been started since the window was filled
             string locked = BoardTableLock();
             if (locked.Length > 0)
             {
@@ -329,7 +329,7 @@ namespace opentuner
         private string BuildReport()
         {
             var sb = new StringBuilder();
-            sb.AppendLine("OpenTuner hardware info " + DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss"));
+            sb.AppendLine("OpenReceiver hardware info " + DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss"));
             if (Owner != null)
                 sb.AppendLine("Window title: " + Owner.Text);
             sb.AppendLine();

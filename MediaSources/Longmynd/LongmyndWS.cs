@@ -201,7 +201,7 @@ namespace opentuner.MediaSources.Longmynd
 
         private void Monitorws_OnMessage(object sender, OTMessageEventArgs e)
         {
-            // the first messages and then every 60th go to the log, to see whether a Longmynd that stays silent sends nothing or OpenTuner drops it
+            // the first messages and then every 60th go to the log, to see whether a Longmynd that stays silent sends nothing or OpenReceiver drops it
             System.Threading.Interlocked.Exchange(ref _last_monitor_message_ticks, Environment.TickCount64);
             int message_number = System.Threading.Interlocked.Increment(ref _monitor_messages);
             if (message_number <= 3 || message_number % 60 == 0)
@@ -250,7 +250,7 @@ namespace opentuner.MediaSources.Longmynd
 
 
             // The Longmynd reports what was sent (with the ppm correction and the manual offset of the Special tab) plus the carrier offset.
-            // OpenTuner works with the nominal frequency (the info line, the spectrum), so the correction is taken off again.
+            // OpenReceiver works with the nominal frequency (the info line, the spectrum), so the correction is taken off again.
             uint reported_if_khz = (uint)Math.Max(0, mm.packet.rx.frequency);
             current_frequency_0 = (uint)Math.Max(0, (long)reported_if_khz - CorrectionKHz(reported_if_khz));
             current_sr_0 = (uint)mm.packet.rx.symbolrate;
@@ -291,7 +291,7 @@ namespace opentuner.MediaSources.Longmynd
 
             string ts_status_now;
             Color ts_status_color;
-            if (!locked)   // no lock: "-", like the MiniTiouner. OpenTuner follows what Longmynd reports, it does not have to tune first
+            if (!locked)   // no lock: "-", like the MiniTiouner. OpenReceiver follows what Longmynd reports, it does not have to tune first
             {
                 ts_status_now = "-";
                 ts_status_color = Color.Transparent;
@@ -358,7 +358,7 @@ namespace opentuner.MediaSources.Longmynd
             // Expert tab: constellation, gauges and error counts (the register lamps are not available with Longmynd)
             if (_expert_1 != null)
             {
-                // lock time: from the last tuning by OpenTuner to the lock, "-" if it was not tuned by OpenTuner
+                // lock time: from the last tuning by OpenReceiver to the lock, "-" if it was not tuned by OpenReceiver
                 if (!locked)
                     _lock_time_ms = -1;
                 else if (_lock_time_ms < 0 && _tune_ticks != 0)
@@ -396,14 +396,14 @@ namespace opentuner.MediaSources.Longmynd
             _tsinfo_1?.SetSignal(opentuner.MediaSources.Minitiouner.MinitiounerSource.ExpectedBitrateKbps(chip_demod_status, (uint)Math.Max(0, rx.modcod), (uint)(rx.symbolrate / 1000), rx.short_frame, rx.pilot_symbols), double.NaN);
 
             // Special tab: carrier offset, frequency found, measured symbol rate and the derotator, from the frequency Longmynd reports
-            // (what was sent plus the carrier offset, in whole kHz) and the symbol rate OpenTuner asked for
+            // (what was sent plus the carrier offset, in whole kHz) and the symbol rate OpenReceiver asked for
             if (_frequency_1 != null)
             {
                 uint reported_if_khz = (uint)Math.Max(0, rx.frequency);
                 uint nominal_rf_khz = requested_frequency_0 > 0 ? requested_frequency_0 : reported_if_khz + _settings.Offset1;
                 uint nominal_if_khz = nominal_rf_khz > _settings.Offset1 ? nominal_rf_khz - _settings.Offset1 : 0;
                 int sent_if_khz = (int)nominal_if_khz + CorrectionKHz(nominal_if_khz);
-                // without a tuning by OpenTuner the sent frequency is unknown, so there is no carrier offset
+                // without a tuning by OpenReceiver the sent frequency is unknown, so there is no carrier offset
                 int carrier_offset_hz = requested_frequency_0 > 0 ? (int)(((long)reported_if_khz - sent_if_khz) * 1000) : 0;
                 uint measured_sr_hz = (uint)Math.Max(0, rx.symbolrate);
                 // the search range of the Longmynd is 1.5 x the symbol rate (its option -S, default 1.5), it cannot be changed while it runs
@@ -417,7 +417,7 @@ namespace opentuner.MediaSources.Longmynd
             // Longmynd only outputs a transport stream, so a lock means "Transport" (the MiniTiouner reads the format from the chip)
             _tuner1_properties.UpdateValue("stream_format", locked ? "Transport" : "");
 
-            // carrier offset: where Longmynd found the carrier compared to the frequency OpenTuner asked for
+            // carrier offset: where Longmynd found the carrier compared to the frequency OpenReceiver asked for
             if (locked && requested_frequency_0 > 0)
             {
                 long carrier_offset_khz = GetFrequency(0, true) - (long)requested_frequency_0;

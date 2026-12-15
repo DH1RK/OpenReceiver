@@ -906,7 +906,7 @@ namespace opentuner
                 }
             }
 
-            // the first one that can be opened: another one may be in use (a second OpenTuner instance)
+            // the first one that can be opened: another one may be in use (a second OpenReceiver instance)
             IUsbDevice pico_device = null;
             foreach (IUsbDevice candidate in candidates)
             {
@@ -985,7 +985,7 @@ namespace opentuner
             if (err != 0)
             {
                 Log.Warning("PicoTuner at {Port}: start failed at step '{Step}' ({Detail})", Port, start_step, transfer_error);
-                hw_close();   // the device is given back, else it stays "in use" until OpenTuner is closed (#272)
+                hw_close();   // the device is given back, else it stays "in use" until OpenReceiver is closed (#272)
             }
 
             return err;

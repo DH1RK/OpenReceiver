@@ -83,7 +83,7 @@ namespace opentuner.MediaSources.Minitiouner
                 .Select(c => c.Serial).OrderBy(x => x, StringComparer.Ordinal).ToList();
         }
 
-        // allInstances false (default): the boards the table (BoardTable, Hardware Info) gives to another OpenTuner
+        // allInstances false (default): the boards the table (BoardTable, Hardware Info) gives to another OpenReceiver
         // instance (--instance) are left out. true: all boards, for the table itself.
         public static List<MiniTiounerBoard> Detect(List<FtdiDeviceInfo> devices, List<string> warnings, bool allInstances = false)
         {

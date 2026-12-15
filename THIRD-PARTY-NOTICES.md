@@ -20,7 +20,7 @@ the licenses of the NuGet packages are the ones named in the package (`.nuspec`)
 | libxml2 (`libiio\libxml2.dll`) | 2.9.14 | MIT, Copyright (C) Daniel Veillard (text below) | https://gitlab.gnome.org/GNOME/libxml2 |
 | Zstandard (`libiio\libzstd.dll`) | 1.5.6 | BSD-3-Clause (the README of zstd 1.5.6: "dual-licensed under BSD OR GPLv2", the BSD in its file `LICENSE`; used here under the BSD, text in `licenses\BSD-3-Clause-zstd.txt`), Copyright (c) Meta Platforms, Inc. and affiliates | https://github.com/facebook/zstd |
 | Microsoft Visual C++ runtime (`libiio\msvcp140.dll`, `libiio\vcruntime140.dll`) | VS 2022 | Redistributable files of Microsoft Visual C++ (license terms of the Visual Studio redistributables), copied unchanged from the libiio release | https://learn.microsoft.com/en-us/cpp/windows/redistributing-visual-cpp-files |
-| libiio-sharp (compiled into `opentuner.exe`; source in `ThirdParty\libiio-sharp\`) | libiio v1.0.0 + 30 commits (commit 48893bc9), `bindings/csharp` | MIT, Copyright (C) Analog Devices, Inc. (text in `ThirdParty\libiio-sharp\COPYING_MIT.txt` and below) | https://github.com/analogdevicesinc/libiio/tree/main/bindings/csharp |
+| libiio-sharp (compiled into `OpenReceiver.exe`; source in `ThirdParty\libiio-sharp\`) | libiio v1.0.0 + 30 commits (commit 48893bc9), `bindings/csharp` | MIT, Copyright (C) Analog Devices, Inc. (text in `ThirdParty\libiio-sharp\COPYING_MIT.txt` and below) | https://github.com/analogdevicesinc/libiio/tree/main/bindings/csharp |
 
 GPL-3.0-or-later (FFmpeg) and GPL-2.0-or-later (mpv) can be combined with the GPL-3.0 of OpenTuner.
 The FFmpeg and libmpv builds can be replaced by other builds (Settings > Playback Paths, see `SETUP.md`).

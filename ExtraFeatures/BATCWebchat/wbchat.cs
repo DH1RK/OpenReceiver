@@ -166,7 +166,7 @@ namespace opentuner
 
             string tip = "Azure: " + (100.0 * share).ToString("0.0") + " % of the free tier (F0) used this month,\n"
                 + used.ToString("N0") + " of " + TranslationUsage.FreeLimit.ToString("N0") + " characters.\n"
-                + "Counted by OpenTuner on this PC from the answers of Azure; starts again on the 1st (00:00 UTC).";
+                + "Counted by OpenReceiver on this PC from the answers of Azure; starts again on the 1st (00:00 UTC).";
             if (_translate_tip.GetToolTip(barTranslateUsage) != tip)
                 _translate_tip.SetToolTip(barTranslateUsage, tip);
         }

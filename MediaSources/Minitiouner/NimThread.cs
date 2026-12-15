@@ -1265,7 +1265,7 @@ namespace opentuner
                     }
                 }
 
-                // Leave the Digole blank (CL) instead of a stale reading after OpenTuner closes. Done here, on the
+                // Leave the Digole blank (CL) instead of a stale reading after OpenReceiver closes. Done here, on the
                 // worker thread's own way out, not from Stop() (called from the UI thread) -
                 // guarded by HwLock like every other hardware access on this thread, so it can't
                 // interleave with MinitiounerSource.Close()'s own LED/LNB shutoff writes.

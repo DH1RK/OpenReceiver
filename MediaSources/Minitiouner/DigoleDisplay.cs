@@ -129,7 +129,7 @@ namespace opentuner.MediaSources.Minitiouner
         }
 
         // Clears the display and switches its backlight off - call on shutdown so a stale reading isn't left on screen
-        // after OpenTuner closes. Bypasses change detection (always sends). Returns the
+        // after OpenReceiver closes. Bypasses change detection (always sends). Returns the
         // i2c_write_raw error code (0 = ok) so callers can log a shutdown failure instead
         // of it being silently discarded.
         public byte Clear()

@@ -274,7 +274,7 @@
     <value>5</value>
   </data>
   <data name="linkGithubIssues.Text" xml:space="preserve">
-    <value>OpenTuner Github Issues Page</value>
+    <value>OpenReceiver Github Issues Page</value>
   </data>
   <data name="&gt;&gt;linkGithubIssues.Name" xml:space="preserve">
     <value>linkGithubIssues</value>

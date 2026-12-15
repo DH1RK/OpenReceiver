@@ -15,9 +15,9 @@ namespace opentuner.ExtraFeatures.StreamDeck
 {
     // WebSocket server for the Stream Deck plugin (#88): only on 127.0.0.1, own port, JSON messages.
     //
-    // Plugin -> OpenTuner: {"cmd":"select","tuner":2} - commands are handed to CommandReceived (called on a thread pool thread,
+    // Plugin -> OpenReceiver: {"cmd":"select","tuner":2} - commands are handed to CommandReceived (called on a thread pool thread,
     //                      the receiver has to switch to the UI thread). "tuner" is 1 based, left out = the selected tuner.
-    // OpenTuner -> plugin: the state as JSON (see MainForm), sent to every client when it changes and to a new client at once.
+    // OpenReceiver -> plugin: the state as JSON (see MainForm), sent to every client when it changes and to a new client at once.
     //
     // Security: there is no login, and the Origin header is not checked. Any program on this computer can connect and send the
     // commands, and a web page in a browser on this computer can as well (the browser allows WebSocket connections to 127.0.0.1).
@@ -69,7 +69,7 @@ namespace opentuner.ExtraFeatures.StreamDeck
             }
             catch (Exception ex)
             {
-                // e.g. the port is used by another program: OpenTuner keeps running without the server
+                // e.g. the port is used by another program: OpenReceiver keeps running without the server
                 Log.Warning(ex, "Stream Deck server could not be started on port " + port);
                 _listener = null;
                 return false;

@@ -79,7 +79,7 @@ namespace opentuner.MediaSources.Minitiouner
             {
                 Log.Error("Connect: no board for instance {Instance} on USB", BoardTable.Instance);
                 MessageBox.Show("No MiniTiouner board or PicoTuner is free for this instance.\n\n" +
-                                "Hardware Info shows the devices found and, in the board table, which instance uses them.", "OpenTuner");
+                                "Hardware Info shows the devices found and, in the board table, which instance uses them.", "OpenReceiver");
                 return -1;
             }
 
