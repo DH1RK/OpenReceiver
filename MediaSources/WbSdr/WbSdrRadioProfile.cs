@@ -69,13 +69,20 @@ namespace opentuner.MediaSources.WbSdr
             {
                 Id = "sdrplay", Library = "sdrplay", Name = "SDRplay RSP (RSP1B ...) - Experimental, pse feedb.", AddressLabel = "Device (empty: the first)", DefaultAddress = "",
                 DefaultRate = 8, MaxRate = 10, OrangeAbove = 8, RedAbove = 10, Widths = new[] { Sixteen },
-                MaxTuners = 6, DefaultTuners = 4
+                MaxTuners = 6, DefaultTuners = 4   // gain in dB, 28 is about a third of its range
             },
             new WbSdrRadioProfile
             {
                 Id = "airspy", Library = "airspy", Name = "Airspy R2 / Mini - Experimental, pse feedb.", AddressLabel = "Device (empty: the first)", DefaultAddress = "",
-                DefaultRate = 6, MaxRate = 10, OrangeAbove = 6, RedAbove = 10, Widths = new[] { Sixteen },
-                MaxTuners = 6, DefaultTuners = 4
+                DefaultRate = 10, MaxRate = 10, OrangeAbove = 10, RedAbove = 10, Widths = new[] { Sixteen },   // an R2 samples 10 or 2.5 MS/s, a Mini 6 or 3
+                MaxTuners = 6, DefaultTuners = 4, DefaultGain = 7   // 21 steps, not dB: a third
+            },
+            new WbSdrRadioProfile
+            {
+                Id = "hackrf", Library = "hackrf", Name = "HackRF One - Experimental, pse feedb.", AddressLabel = "Serial (empty: the first)", DefaultAddress = "",
+                DefaultRate = 10, MaxRate = 20, OrangeAbove = 10, RedAbove = 20,
+                Widths = new[] { new Width { Name = "8 bit (the HackRF's own width)", Bits = 16 } },
+                MaxTuners = 6, DefaultTuners = 4, DefaultGain = 34, AllowAutomaticGain = false   // LNA + VGA together, 0 to 102 dB: a third
             },
         };
 
