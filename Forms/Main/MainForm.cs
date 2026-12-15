@@ -349,7 +349,7 @@ namespace opentuner
             // 2024/07/09"), and InitializeComponent() applies it via resources.ApplyResources(this,
             // "$this") - setting Text before that call gets silently overwritten by the resx value
             // every time, regardless of what it's set to.
-            Text = "OpenTuner" + (opentuner.MediaSources.Minitiouner.BoardTable.InstanceGiven ? " #" + opentuner.MediaSources.Minitiouner.BoardTable.Instance : "") + " (" + Builtin.GitUser + " - " + Builtin.GitDescribe + BranchSuffix() + ")";
+            Text = "OpenReceiver" + (opentuner.MediaSources.Minitiouner.BoardTable.InstanceGiven ? " #" + opentuner.MediaSources.Minitiouner.BoardTable.Instance : "") + " (" + Builtin.GitUser + " - " + Builtin.GitDescribe + BranchSuffix() + ")";
 
             // Always log the version information
             // swith logging level to Information
@@ -584,9 +584,9 @@ namespace opentuner
                 if (properties.demod_locked)
                     batc_spectrum.SetTunerName(video_nr, callsign);
 
-                // A source can be tuned from outside: a Longmynd that already runs on a frequency when OpenTuner starts, or one that is
+                // A source can be tuned from outside: a Longmynd that already runs on a frequency when OpenReceiver starts, or one that is
                 // changed at the Longmynd. The grey block of the tuner in the spectrum follows what the source reports, unless the report
-                // fits what OpenTuner tuned itself (see FollowTuner).
+                // fits what OpenReceiver tuned itself (see FollowTuner).
                 if (video_nr >= 0 && properties.frequency > 0 && properties.symbol_rate > 0)
                     batc_spectrum.FollowTuner(video_nr, (uint)properties.frequency, (uint)properties.symbol_rate);
             }

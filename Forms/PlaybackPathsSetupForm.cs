@@ -28,7 +28,7 @@ namespace opentuner.Utilities
             _ffmpegPathBox.Text = ffmpegPath;
             _libmpvPathBox.Text = libmpvPath;
 
-            Text = "OpenTuner - Playback Setup";
+            Text = "OpenReceiver - Playback Setup";
             FormBorderStyle = FormBorderStyle.FixedDialog;
             StartPosition = FormStartPosition.CenterScreen;
             MaximizeBox = false;
@@ -38,8 +38,8 @@ namespace opentuner.Utilities
 
             var intro = new Label
             {
-                Text = "OpenTuner needs one or more native playback libraries that can't be installed via NuGet\n" +
-                       "(the exact build has to match this version of OpenTuner). Point OpenTuner at where you\n" +
+                Text = "OpenReceiver needs one or more native playback libraries that can't be installed via NuGet\n" +
+                       "(the exact build has to match this version of OpenReceiver). Point OpenReceiver at where you\n" +
                        "extracted them, or download them now - see SETUP.md for details. You can skip this and\n" +
                        "set it later under Settings > Playback Paths.",
                 AutoSize = false,

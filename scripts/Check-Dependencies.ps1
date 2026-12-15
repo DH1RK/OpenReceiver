@@ -1,6 +1,6 @@
 <#
 .SYNOPSIS
-    Checks the external pieces OpenTuner is built and shipped with for newer versions (fork tooling, dh1rk/open_tuner).
+    Checks the external pieces OpenReceiver is built and shipped with for newer versions (fork tooling, dh1rk/open_tuner).
 
 .DESCRIPTION
     Run it before a release (it changes nothing, it only reports). The table has three parts: External
@@ -38,7 +38,7 @@
     Adds the column "License": the license of every NuGet package (from its .nuspec on nuget.org: the SPDX
     expression, or the license file / URL when there is none) and a short summary. Needs one request per package.
     The "check" mark is a rough guide (is it a well-known license that can be combined with the GPL-3.0 of
-    OpenTuner?), not a legal opinion. For the FFmpeg and libmpv builds the column shows the license named in
+    OpenReceiver?), not a legal opinion. For the FFmpeg and libmpv builds the column shows the license named in
     THIRD-PARTY-NOTICES.md for the builds of the zip; a build you use instead may have another license, look at it.
 
 .PARAMETER Open
@@ -273,7 +273,7 @@ foreach ($configuration in @("Debug", "Release")) {
 }
 
 # licenses (-Licenses) ----------------------------------------------------------------------------------------
-# Licenses that can be combined with the GPL-3.0 of OpenTuner without a second look (a rough guide, not legal advice).
+# Licenses that can be combined with the GPL-3.0 of OpenReceiver without a second look (a rough guide, not legal advice).
 $knownLicenses = @("MIT", "Apache-2.0", "BSD-2-Clause", "BSD-3-Clause", "ISC", "LGPL-2.1-or-later", "LGPL-2.1-only",
     "LGPL-3.0-or-later", "LGPL-3.0-only", "GPL-3.0-or-later", "GPL-3.0-only")
 $script:licenseCache = @{}
@@ -358,7 +358,7 @@ if ($newer -eq 0 -and $differs -eq 0 -and $missing -eq 0) { Write-Host "Nothing 
 
 if ($Licenses) {
     Write-Host ""
-    Write-Host "Licenses of the NuGet packages (rough guide for the GPL-3.0 of OpenTuner, not legal advice):" -ForegroundColor Cyan
+    Write-Host "Licenses of the NuGet packages (rough guide for the GPL-3.0 of OpenReceiver, not legal advice):" -ForegroundColor Cyan
     $nugetRows = @($results | Where-Object { $_.Kind -eq "nuget" })
     foreach ($group in ($nugetRows | Group-Object { $_.License } | Sort-Object Count -Descending)) {
         $color = if ($group.Name -match "\(check\)") { "Yellow" } else { "Gray" }

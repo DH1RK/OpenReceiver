@@ -681,7 +681,7 @@
             this.groupBox2.Size = new System.Drawing.Size(417, 79);
             this.groupBox2.TabIndex = 9;
             this.groupBox2.TabStop = false;
-            this.groupBox2.Text = "Open Tuner Settings (takes effect after restart)";
+            this.groupBox2.Text = "OpenReceiver Settings (takes effect after restart)";
             // 
             // checkBoxMuted
             // 

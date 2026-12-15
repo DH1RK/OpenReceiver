@@ -12,13 +12,13 @@ using System.Runtime.Versioning;
 // General Information about an assembly is controlled through the following
 // set of attributes. Change these attribute values to modify the information
 // associated with an assembly.
-[assembly: AssemblyTitle("Open Tuner")]
+[assembly: AssemblyTitle("OpenReceiver")]
 [assembly: AssemblyDescription("Frontend for Minitiouner Variants")]
 [assembly: AssemblyConfiguration("")]
 [assembly: AssemblyCompany("Amateur Radio - ZR6TG")]
-[assembly: AssemblyProduct("Open Tuner")]
+[assembly: AssemblyProduct("OpenReceiver")]
 [assembly: AssemblyCopyright("Copyright ©  2023 - Tom Van den Bon")]
-[assembly: AssemblyTrademark("Open Tuner")]
+[assembly: AssemblyTrademark("OpenReceiver")]
 [assembly: AssemblyCulture("")]
 
 // Setting ComVisible to false makes the types in this assembly not visible

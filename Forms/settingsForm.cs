@@ -105,7 +105,7 @@ namespace opentuner
         private TextBox txtStationTextSeconds;
         private TextBox txtStationTextFont;
 
-        // "Main Settings": everything about how OpenTuner starts and what it keeps, in one frame at the top (the frame "Media
+        // "Main Settings": everything about how OpenReceiver starts and what it keeps, in one frame at the top (the frame "Media
         // Source" with the default source and the frame "Open Tuner Settings" are merged into it).
         private void BuildMainSettings()
         {
@@ -155,10 +155,10 @@ namespace opentuner
             var tips = new ToolTip { AutoPopDelay = 30000 };
             tips.SetToolTip(checkStationText, "A station can send a text with its picture (programme guide). Ticked: a new text appears over the video on its own. " +
                                               "Else it waits for a click on TELE or the key T.");
-            tips.SetToolTip(checkStreamDeck, "Switches on a server on 127.0.0.1 (this PC only) for the OpenTuner plugin of the Stream Deck software. " +
-                                             "Read at the start of OpenTuner. If the port is used by another program the server does not start (see the log).");
+            tips.SetToolTip(checkStreamDeck, "Switches on a server on 127.0.0.1 (this PC only) for the OpenReceiver plugin of the Stream Deck software. " +
+                                             "Read at the start of OpenReceiver. If the port is used by another program the server does not start (see the log).");
             tips.SetToolTip(checkConnectAtStart, "Connects the selected source right after the start (command line: --autoconnect).");
-            tips.SetToolTip(checkNoSave, "What changes while OpenTuner runs (window, tuner values, ...) is not saved when it closes (command line: --nosave). " +
+            tips.SetToolTip(checkNoSave, "What changes while OpenReceiver runs (window, tuner values, ...) is not saved when it closes (command line: --nosave). " +
                                          "The Save button of this dialog still saves.");
             tips.SetToolTip(checkLockWindow, "The window opens with the size and position it has when you tick this option and press Save. " +
                                              "Changes made during a session are not saved. Place the window first, then tick it.");

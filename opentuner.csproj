@@ -8,7 +8,7 @@
          System.Windows.Media.Colors - the one genuine PresentationCore dependency in the app. -->
     <UseWPF>true</UseWPF>
     <RootNamespace>opentuner</RootNamespace>
-    <AssemblyName>opentuner</AssemblyName>
+    <AssemblyName>OpenReceiver</AssemblyName>
     <StartupObject>opentuner.Program</StartupObject>
     <ApplicationIcon>tv.ico</ApplicationIcon>
     <Deterministic>true</Deterministic>
@@ -17,7 +17,7 @@
     <!-- CS8981 (#315): lower case type names such as nim, stvvglna, signal and socket keep the names of the code they come from. -->
     <NoWarn>$(NoWarn);CS8981</NoWarn>
     <!-- The VLC package copies its libraries for x86, x64 and arm64 into the output folder (and so into the zip).
-         OpenTuner is x64 only: copy just libvlc\win-x64 (see also EnsureLibVlcNativeLibsCopied below). -->
+         OpenReceiver is x64 only: copy just libvlc\win-x64 (see also EnsureLibVlcNativeLibsCopied below). -->
     <VlcWindowsX86Enabled>false</VlcWindowsX86Enabled>
     <VlcWindowsArm64Enabled>false</VlcWindowsArm64Enabled>
     <!-- Keep the pre-conversion bin\Debug\ / bin\Release\ layout (no \net472\ subfolder) -
@@ -26,7 +26,7 @@
     <AppendTargetFrameworkToOutputPath>false</AppendTargetFrameworkToOutputPath>
   </PropertyGroup>
 
-  <!-- Testing\ holds local test tools with their own projects (e.g. PlutoSkyBridge); their sources must not be compiled into OpenTuner. -->
+  <!-- Testing\ holds local test tools with their own projects (e.g. PlutoSkyBridge); their sources must not be compiled into OpenReceiver. -->
   <ItemGroup>
     <Compile Remove="Testing\**" />
     <EmbeddedResource Remove="Testing\**" />
@@ -120,7 +120,7 @@
        there's no package path to copy from: FfmpegSharedBuildPath defaults to the same folder as
        MainSettings.ffmpeg_path's default and can be overridden per machine with
        -p:FfmpegSharedBuildPath=... Missing source folder (e.g. on a clean checkout without that
-       local build, or CI) is not an error - the copy is just skipped, and OpenTuner's first-run
+       local build, or CI) is not an error - the copy is just skipped, and OpenReceiver's first-run
        setup dialog (Program.cs / PlaybackPathsSetupForm) takes over guiding the user instead. -->
   <PropertyGroup>
     <FfmpegSharedBuildPath Condition="'$(FfmpegSharedBuildPath)' == ''">D:\Video\ffmpeg-9.0.2-full_build-shared\bin\</FfmpegSharedBuildPath>

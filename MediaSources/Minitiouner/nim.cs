@@ -34,7 +34,7 @@ namespace opentuner
 
         // The input letters of the user: A = RF IN_2 (upper socket, reaches the STV6120 on RFB = TOP),
         // B = RF IN_1 (lower socket, RFC = BOTTOM). This is the assignment established by the MiniTiouner-S,
-        // the PicoTuner (DJ7TP), the E-Tiouner (ELAD), the MiniTioune software and OpenTuner 0.B / 0.C.2.
+        // the PicoTuner (DJ7TP), the E-Tiouner (ELAD), the MiniTioune software and OpenReceiver 0.B / 0.C.2.
         public const byte NIM_INPUT_A = NIM_INPUT_TOP;
         public const byte NIM_INPUT_B = NIM_INPUT_BOTTOM;
 

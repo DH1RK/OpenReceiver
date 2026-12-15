@@ -36,7 +36,7 @@ namespace opentuner
         public bool enable_chatform_checkbox = true;
         public bool enable_mqtt_checkbox = false;
         // Grays the "MQTT" checkbox out entirely (Enabled, not just Checked) - for users who only
-        // want OpenTuner as receive software and never touch MQTT status publishing.
+        // want OpenReceiver as receive software and never touch MQTT status publishing.
         public bool show_mqtt_feature = true;
         public bool enable_quicktune_checkbox = false;
 
@@ -58,7 +58,7 @@ namespace opentuner
         // "Do not save settings when closing" (the command line option is --nosave)
         public bool no_save_on_exit = false;
 
-        // "Keep window size and position": the window size, position and state are not overwritten when OpenTuner closes
+        // "Keep window size and position": the window size, position and state are not overwritten when OpenReceiver closes
         public bool gui_window_locked = false;
 
         public bool hide_properties = false; // can also be toggled with CTRL-P

@@ -27,7 +27,7 @@ namespace opentuner
         // only acts while connected (the watchdog calls it when no data comes any more)
         public abstract void stop();
 
-        // closes for good (another setup is chosen, or OpenTuner closes)
+        // closes for good (another setup is chosen, or OpenReceiver closes)
         public virtual void Shutdown()
         {
             stop();

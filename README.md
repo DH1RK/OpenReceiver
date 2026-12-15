@@ -1,4 +1,6 @@
-# Open Tuner
+# OpenReceiver
+
+OpenReceiver is the new name of this fork of OpenTuner (originally by Tom, ZR6TG). The companion program for transmitting is OpenTransmitter.
 Open Windows Software for use with DATV tuner variants based on the Minitiouner range.
 
 ## Main reasons for making these changes:
@@ -21,7 +23,7 @@ I track bugs, features, and other work items using GitHub Issues. Please use the
 ## Downloads and setup
 [Compiled development (D) and official (R) versions](https://github.com/DH1RK/open_tuner/releases)
 
-[Prerequisites / setup](SETUP.md) - what to download and where to point OpenTuner at it
+[Prerequisites / setup](SETUP.md) - what to download and where to point OpenReceiver at it
 
 [More info](https://www.zr6tg.co.za/open-tuner/)
 
@@ -53,4 +55,4 @@ Key characteristics of a development release:
 ✅ Feature changes are kept to a minimum, with the focus shifting towards stabilization and bug fixing.
 
 ## License and disclaimer
-OpenTuner is licensed under the GNU General Public License v3.0 (see [LICENSE](LICENSE)). The licenses of the components it uses (FFmpeg, libmpv, VLC, NuGet packages) are listed in [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md); both files are in the release zip. The WB SDR-Receiver is based on [OnAir](https://github.com/adswill/OnAir-SDR) by Kristijonas Adomaitis and the [OnAir contributors](https://github.com/adswill/OnAir-SDR/blob/main/CONTRIBUTORS.md). It is provided "as is", without warranty of any kind. You use it, and the hardware it controls (LNB supply, EXTERN outputs, transmit functions), at your own risk.
+OpenReceiver is licensed under the GNU General Public License v3.0 (see [LICENSE](LICENSE)). The licenses of the components it uses (FFmpeg, libmpv, VLC, NuGet packages) are listed in [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md); both files are in the release zip. The WB SDR-Receiver is based on [OnAir](https://github.com/adswill/OnAir-SDR) by Kristijonas Adomaitis and the [OnAir contributors](https://github.com/adswill/OnAir-SDR/blob/main/CONTRIBUTORS.md). It is provided "as is", without warranty of any kind. You use it, and the hardware it controls (LNB supply, EXTERN outputs, transmit functions), at your own risk.

@@ -232,10 +232,10 @@ namespace opentuner.ExtraFeatures.BATCSpectrum
             txtSpectrumUrl = new TextBox { Width = 440 };
 
             var tips = new ToolTip { AutoPopDelay = 30000 };
-            tips.SetToolTip(comboSource, "Where the QO-100 spectrum comes from when OpenTuner starts: the BATC server, a bridge on another machine (URL), " +
+            tips.SetToolTip(comboSource, "Where the QO-100 spectrum comes from when OpenReceiver starts: the BATC server, a bridge on another machine (URL), " +
                                          "or an ADI Pluto read over libiio. The ADI Pluto shows the dBb (switch in its section) and the overpower, " +
                                          "the other bridge neither.");
-            tips.SetToolTip(comboFallback, "The setup OpenTuner switches to when the first one gives no spectrum for 15 seconds, e.g. the ADI Pluto if the BATC server is down. " +
+            tips.SetToolTip(comboFallback, "The setup OpenReceiver switches to when the first one gives no spectrum for 15 seconds, e.g. the ADI Pluto if the BATC server is down. " +
                                            "It does not switch back by itself (right click on the source name in the spectrum).");
             tips.SetToolTip(txtRange, "Vertical range of the spectrum in dB above the noise floor (5 to 60, default 15). A smaller value gives the signals more room, " +
                                       "the floor stays where it is. This is the value of the BATC server; the ADI Pluto and the other bridge have their own.");
@@ -249,8 +249,8 @@ namespace opentuner.ExtraFeatures.BATCSpectrum
             tips.SetToolTip(txtLnbLo, "LNB LO in MHz. 0 = the Freq Offset of tuner 1 in the Source Settings of the connected source (MiniTiouner, Longmynd, WinterHill), " +
                                       "9360 if no source is connected. Enter it here if the ADI Pluto is on another LNB.");
             tips.SetToolTip(txtIioUri, "libiio address of the Pluto with the ADI firmware: replace <pluto-ip> by its IP address, e.g. ip:192.168.6.1 (the address of its USB network or LAN), or enter usb:... " +
-                                       "It is read with libiio 1.0 (libiio\\libiio1.dll next to opentuner.exe). The receiver is set when the source starts: 16 MS/s, 16 MHz bandwidth, " +
-                                       "LO = view centre minus LNB LO, manual gain. Nothing is restored when OpenTuner ends.");
+                                       "It is read with libiio 1.0 (libiio\\libiio1.dll next to OpenReceiver.exe). The receiver is set when the source starts: 16 MS/s, 16 MHz bandwidth, " +
+                                       "LO = view centre minus LNB LO, manual gain. Nothing is restored when OpenReceiver ends.");
             tips.SetToolTip(txtIioGain, "Hardware gain of the receiver in dB, manual (-1 to 73). The LNB amplifies a lot, so the gain of the Pluto mainly moves the level up or down; " +
                                         "20 dB is a good start. Keep it constant: the levels (dBb) only stay comparable with a fixed gain.");
             tips.SetToolTip(checkIioDbb, "Show the level of the signals relative to the beacon (dBb) at the signals. The ADI receiver is linear and sees the whole beacon. " +

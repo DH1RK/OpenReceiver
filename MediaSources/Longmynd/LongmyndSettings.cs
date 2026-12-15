@@ -20,14 +20,14 @@ namespace opentuner.MediaSources.Longmynd
         // general
         public int TS_Port = 1234;
 
-        // address Longmynd sends the TS to and OpenTuner listens on: empty = this PC's first detected IPv4 address
-        // (Auto), a multicast address (224.0.0.0 - 239.255.255.255) makes OpenTuner join that group
+        // address Longmynd sends the TS to and OpenReceiver listens on: empty = this PC's first detected IPv4 address
+        // (Auto), a multicast address (224.0.0.0 - 239.255.255.255) makes OpenReceiver join that group
         public string TS_Address = "";
 
         // diagnostics: only receive the TS on TS_Address:TS_Port (e.g. streamed by a MiniTiouner), no Longmynd control
         public bool TestMode = false;
 
-        // WebSocket interface: when the Longmynd reports another TS address / port than OpenTuner listens on, OpenTuner tells it
+        // WebSocket interface: when the Longmynd reports another TS address / port than OpenReceiver listens on, OpenReceiver tells it
         // (once per connection, like "Update TS to ..." in the Longmynd Properties) so the video starts; off = leave it to another client (#247)
         public bool SetTsOnConnect = true;
 

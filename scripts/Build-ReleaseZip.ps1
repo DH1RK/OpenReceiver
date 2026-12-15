@@ -3,7 +3,7 @@
     Builds the win-x64 release zip for a GitHub release (fork tooling, dh1rk/open_tuner).
 
 .DESCRIPTION
-    Packages bin\Release into _Releases\opentuner-<Tag>-win-x64.zip (the folder is created, it is not in the repo), the same way
+    Packages bin\Release into _Releases\OpenReceiver-<Tag>-win-x64.zip (the folder is created, it is not in the repo), the same way
     beta1/beta2/beta3 were built by hand. Excludes local/personal state (settings\, logs\,
     stray *.ts recordings, Screenshots\/Videos\ contents) and the *top-level* bin\Release\win-x64\
     folder (a leftover `dotnet publish -r win-x64` self-contained output, not needed here) -
@@ -73,7 +73,7 @@ $ErrorActionPreference = "Stop"
 $repoRoot = Split-Path -Parent $PSScriptRoot
 $src = Join-Path $repoRoot "bin\$Configuration"
 $staging = Join-Path $repoRoot "bin\release-package-$Tag"
-$zipPath = Join-Path $repoRoot "_Releases\opentuner-$Tag-win-x64.zip"
+$zipPath = Join-Path $repoRoot "_Releases\OpenReceiver-$Tag-win-x64.zip"
 
 # The window title shows `git describe` (baked in at build time, see opentuner.csproj). A clean
 # release build must therefore be made from a checkout where HEAD *is* the tag and no tracked file
@@ -162,13 +162,13 @@ if (-not $AllowUnclean) {
 }
 Write-Host "Checked: otsdr\ (WB SDR-Receiver library)."
 
-# The license of OpenTuner (GPL-3.0) and the notices of the third-party components go into the zip root (#114).
+# The license of OpenReceiver (GPL-3.0) and the notices of the third-party components go into the zip root (#114).
 foreach ($licenseFile in @("LICENSE", "THIRD-PARTY-NOTICES.md")) {
     $licensePath = Join-Path $repoRoot $licenseFile
     if (-not (Test-Path $licensePath)) { throw "$licenseFile is missing in the repo root - it belongs into the zip." }
     Copy-Item -Path $licensePath -Destination (Join-Path $staging $licenseFile) -Force
 }
-# README.md and SETUP.md (what to install, where to point OpenTuner at it) go into the zip root too (#134).
+# README.md and SETUP.md (what to install, where to point OpenReceiver at it) go into the zip root too (#134).
 foreach ($docFile in @("README.md", "SETUP.md")) {
     $docPath = Join-Path $repoRoot $docFile
     if (-not (Test-Path $docPath)) { throw "$docFile is missing in the repo root - it belongs into the zip." }

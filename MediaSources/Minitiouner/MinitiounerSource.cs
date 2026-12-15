@@ -2043,7 +2043,7 @@ namespace opentuner.MediaSources.Minitiouner
             // racing NimThread and doesn't need HwLock either. Not tied to _settings.ExternState
             // (that's just the persisted UI checkbox state for next connect) - this
             // unconditionally drives the physical pins off so nothing stays energized after
-            // OpenTuner closes.
+            // OpenReceiver closes.
             CloseStep("switch off EXTERN outputs", () => hardware_interface?.aux_gpio_write(0));
         }
 

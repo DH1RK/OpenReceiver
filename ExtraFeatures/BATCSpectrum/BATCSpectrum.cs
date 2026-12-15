@@ -1295,8 +1295,8 @@ namespace opentuner.ExtraFeatures.BATCSpectrum
             return freq_mhz >= start_freq - 0.5 && freq_mhz <= start_freq + 9.5;
         }
 
-        // A source that was tuned from outside (a Longmynd that already runs when OpenTuner starts, or one changed at the Longmynd)
-        // reports its frequency and symbol rate: the block of the tuner follows it. A report that fits what OpenTuner tuned itself
+        // A source that was tuned from outside (a Longmynd that already runs when OpenReceiver starts, or one changed at the Longmynd)
+        // reports its frequency and symbol rate: the block of the tuner follows it. A report that fits what OpenReceiver tuned itself
         // (click, bandplan, right click, AutoTune: SetTunerState) changes nothing, so the block stays as the click made it and
         // does not turn wider or move by the carrier offset after every tuning.
         public void FollowTuner(int rx, uint freq_khz, uint sr_ks)
@@ -1323,7 +1323,7 @@ namespace opentuner.ExtraFeatures.BATCSpectrum
 
             TunerState state = tuner_state[rx];
 
-            // After OpenTuner tuned, the source still reports the OLD tuning for a while (the Longmynd retunes, hunts, locks) and
+            // After OpenReceiver tuned, the source still reports the OLD tuning for a while (the Longmynd retunes, hunts, locks) and
             // then the new one with the measured symbol rate. Neither may move the block, so reports are ignored for this time.
             if ((DateTime.Now - state.changed).TotalSeconds < FollowIgnoreSeconds)
                 return;

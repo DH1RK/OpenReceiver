@@ -6,7 +6,7 @@ using System.Windows.Forms;
 
 namespace opentuner
 {
-    // The Stream Deck plugin (#88) talks to OpenTuner through StreamDeckServer: commands come in on the socket's thread and are
+    // The Stream Deck plugin (#88) talks to OpenReceiver through StreamDeckServer: commands come in on the socket's thread and are
     // run on the UI thread, the state is built on the UI thread and sent when it changed.
     public partial class MainForm
     {

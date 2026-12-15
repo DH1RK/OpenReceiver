@@ -9,7 +9,7 @@ namespace opentuner.ExtraFeatures.BATCWebchat
 {
     // The characters Azure Translator has charged this month (issue #270). Azure tells them with every answer; the counter
     // of the Azure account itself needs a sign-in to Azure, which the translation key is not. Kept in a file in the user
-    // directory ("<month> <characters>"), so every OpenTuner of the user (all versions, folders and instances) counts into
+    // directory ("<month> <characters>"), so every OpenReceiver of the user (all versions, folders and instances) counts into
     // it; what other PCs or programs send with the key is not in it. The month is the one of Azure (from the 1st, 00:00 UTC).
     public static class TranslationUsage
     {
