@@ -99,8 +99,8 @@ namespace opentuner
             string auto_text = batc_spectrum.AutoNew && scan >= 0 ? "Auto: New+S" + (scan + 1) : batc_spectrum.AutoNew ? "Auto: New" : scan >= 0 ? "Auto: Scan " + (scan + 1) : "Auto";
             _tuner_bar.AutoText = auto_text;
             _tuner_bar_row.AutoText = auto_text;
-            _tuner_bar.AudioDbScale = _settings.audio_db_scale;
-            _tuner_bar_row.AudioDbScale = _settings.audio_db_scale;
+            _tuner_bar.AudioDbScale = _settings.audio_db_scale || _settings.audio_alc_on;
+            _tuner_bar_row.AudioDbScale = _settings.audio_db_scale || _settings.audio_alc_on;
             _tuner_bar.BlacklistCount = batc_spectrum.BlacklistCount;
             _tuner_bar_row.BlacklistCount = batc_spectrum.BlacklistCount;
             _tuner_bar.GridExtra = SpectrumExtra;
@@ -251,7 +251,7 @@ namespace opentuner
         public int BlacklistCount;       // names on the blacklist
         public event Action BlacklistClicked;
         public event Action AudioClicked;
-        public bool AudioDbScale;        // the dB scale for the volume is on
+        public bool AudioDbScale;        // the dB scale for the volume or the ALC is on (AUD lights up)
 
         public int GridExtra;           // 1: the spectrum has a field of the grid
 

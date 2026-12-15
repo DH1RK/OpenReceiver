@@ -74,10 +74,13 @@ namespace opentuner.MediaPlayers.FFMPEG
 
             //config.Player.KeyBindings.Remove(KeyBindingAction.FullScreen);
 
-            // the dB scale of the volume (#357) is an audio filter ("volume"): the slider position is not a whole percent of the amplitude then
-            _filter_volume = AudioCurve.DbScale;
-            if (AudioCurve.DbScale)
-                config.Audio.Filters = new List<FlyleafLib.MediaFramework.MediaDecoder.Filter> { new FlyleafLib.MediaFramework.MediaDecoder.Filter { Id = VolumeFilterId, Name = "volume", Args = "volume=" + GainText(player_volume) } };
+            // the dB scale of the volume and the ALC (#357) are audio filters
+            _filter_volume = AudioCurve.DbScale || AudioAlc.On;
+            if (_filter_volume)
+            {
+                config.Audio.Filters = BuildFilters(player_volume);
+                _filters_applied = AudioAlc.Signature;
+            }
 
             player = new Player(config);
             
@@ -269,14 +272,27 @@ namespace opentuner.MediaPlayers.FFMPEG
             player.TakeSnapshotToFile(FileName);
         }
 
-        private const string VolumeFilterId = "otvol";
+        private const string VolumeFilterId = "otvol", NormaliserFilterId = "otnorm", LimiterFilterId = "otlim";
 
         private static string GainText(int volume) => AudioCurve.Gain(volume).ToString("0.######", System.Globalization.CultureInfo.InvariantCulture);
+
+        // normaliser, the volume, limiter (the first and the last only with the ALC)
+        private static List<FlyleafLib.MediaFramework.MediaDecoder.Filter> BuildFilters(int volume)
+        {
+            var filters = new List<FlyleafLib.MediaFramework.MediaDecoder.Filter>();
+            if (AudioAlc.On && AudioAlc.UseNormaliser)
+                filters.Add(new FlyleafLib.MediaFramework.MediaDecoder.Filter { Id = NormaliserFilterId, Name = "dynaudnorm", Args = AudioAlc.NormaliserArgs });
+            filters.Add(new FlyleafLib.MediaFramework.MediaDecoder.Filter { Id = VolumeFilterId, Name = "volume", Args = "volume=" + GainText(volume) });
+            if (AudioAlc.On)
+                filters.Add(new FlyleafLib.MediaFramework.MediaDecoder.Filter { Id = LimiterFilterId, Name = "alimiter", Args = AudioAlc.LimiterArgs });
+            return filters;
+        }
 
         public override void SetVolume(int Volume)
         {
             player_volume = Volume;
-            if (!AudioCurve.DbScale && !_filter_volume)
+            bool filters = AudioCurve.DbScale || AudioAlc.On;
+            if (!filters && !_filter_volume)
             {
                 player.Audio.Volume = Volume;
                 return;
@@ -284,18 +300,18 @@ namespace opentuner.MediaPlayers.FFMPEG
 
             try
             {
-                // the scale changed: the filter is made (or the player is back to the plain volume)
-                if (AudioCurve.DbScale != (config.Audio.Filters != null && config.Audio.Filters.Count > 0))
+                // the scale or the ALC changed: the chain is made again (or the player is back to the plain volume)
+                string signature = filters ? AudioAlc.Signature : "";
+                if (signature != _filters_applied)
                 {
-                    config.Audio.Filters = AudioCurve.DbScale
-                        ? new List<FlyleafLib.MediaFramework.MediaDecoder.Filter> { new FlyleafLib.MediaFramework.MediaDecoder.Filter { Id = VolumeFilterId, Name = "volume", Args = "volume=" + GainText(Volume) } }
-                        : new List<FlyleafLib.MediaFramework.MediaDecoder.Filter>();
+                    config.Audio.Filters = filters ? BuildFilters(Volume) : new List<FlyleafLib.MediaFramework.MediaDecoder.Filter>();
                     config.Audio.ReloadFilters();
-                    Log.Information("FFMPEG: volume scale " + (AudioCurve.DbScale ? "dB (audio filter)" : "linear"));
+                    _filters_applied = signature;
+                    Log.Information("FFMPEG: audio filters " + (filters ? (AudioAlc.On ? (AudioAlc.UseNormaliser ? "normaliser (" + AudioAlc.NormaliserArgs + "), " : "") + "volume, limiter (" + AudioAlc.LimiterArgs + ")" : "volume (dB scale)") : "off"));
                 }
-                _filter_volume = AudioCurve.DbScale;
+                _filter_volume = filters;
 
-                if (AudioCurve.DbScale)
+                if (filters)
                 {
                     player.Audio.Volume = 100;      // unity: the level comes from the filter
                     int result = config.Audio.UpdateFilter(VolumeFilterId, "volume", GainText(Volume));
@@ -315,10 +331,11 @@ namespace opentuner.MediaPlayers.FFMPEG
                     _filter_failed_logged = true;
                     Log.Warning(ex, "FFMPEG: the volume filter failed");
                 }
-                player.Audio.Volume = (int)Math.Round(Math.Min(100, AudioCurve.Gain(Volume) * 100));
+                player.Audio.Volume = (int)Math.Round(Math.Min(150, AudioCurve.Gain(Volume) * 100));
             }
         }
 
+        private string _filters_applied = "";    // the chain that was built last (AudioAlc.Signature), "" = none
         private bool _filter_volume;        // the volume is an audio filter
         private bool _filter_failed_logged;
 
