@@ -160,6 +160,9 @@ namespace opentuner.MediaSources.WbSdr
 
         private static bool _loaded;
 
+        [System.Runtime.InteropServices.DllImport("kernel32.dll", CharSet = System.Runtime.InteropServices.CharSet.Unicode, SetLastError = true)]
+        private static extern bool SetDllDirectory(string path);
+
         // Loads the DLL from the otsdr\ folder, so that the DllImports above find it. false: why says what is wrong.
         public static bool TryLoad(out string why)
         {
@@ -177,6 +180,8 @@ namespace opentuner.MediaSources.WbSdr
                     return false;
                 }
 
+                // the library of a radio (librtlsdr, ...) is loaded by the receiver library later, by its name: its folder is searched too
+                SetDllDirectory(Path.GetDirectoryName(path));
                 NativeLibrary.Load(path);
 
                 int version = ots_api_version();

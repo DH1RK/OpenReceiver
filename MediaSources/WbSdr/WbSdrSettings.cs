@@ -76,6 +76,9 @@ namespace opentuner.MediaSources.WbSdr
             SampleBits = profile.WidthFor(SampleBits).Bits;
             if (SdrAddress == null)
                 SdrAddress = profile.DefaultAddress;
+            // the device number of an RTL-SDR, Airspy or SDRplay is a number: an address left from another radio would not open
+            if ((profile.Library == "rtlsdr" || profile.Library == "airspy" || profile.Library == "sdrplay") && !uint.TryParse(SdrAddress.Trim(), out _))
+                SdrAddress = profile.DefaultAddress;
 
             if (TunerCount < 1 || TunerCount > MaxTuners)
                 TunerCount = 4;

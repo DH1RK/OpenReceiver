@@ -282,8 +282,9 @@ namespace opentuner.MediaSources.WbSdr
             if (next == null || next == _profile)
                 return;
 
+            // (a kind of address of its own, such as the number of an RTL-SDR instead of an IP address, always starts with the default)
             string typed = textSdrAddress.Text.Trim();
-            bool keep = typed.Length > 0 && typed != _profile.DefaultAddress;
+            bool keep = typed.Length > 0 && typed != _profile.DefaultAddress && next.AddressLabel == _profile.AddressLabel;
             _profile = next;
             if (!keep)
                 textSdrAddress.Text = _profile.DefaultAddress;

@@ -681,6 +681,8 @@ namespace opentuner.ExtraFeatures.BATCSpectrum
         {
             try
             {
+              lock (_draw_lock)
+              {
                 height = Math.Max(_spectrum.Height, MinHeight);
                 UpdateScale();
                 bmp2 = new Bitmap(_spectrum.Width, bandplan_height);     //bandplan
@@ -692,6 +694,7 @@ namespace opentuner.ExtraFeatures.BATCSpectrum
                 {
                     drawspectrum_bandplan();
                 }
+              }
             }
             catch (Exception ex)
             {
@@ -1064,9 +1067,28 @@ namespace opentuner.ExtraFeatures.BATCSpectrum
 
         }
 
+        // the spectrum is drawn on the thread of the data (WebSocket or the radio) while the window size changes on the UI thread
+        private readonly object _draw_lock = new object();
+
         private void drawspectrum(UInt16[] fft_data)
         {
-            tmp.Clear(Color.Black);     //clear canvas
+            lock (_draw_lock)
+                DrawSpectrumLocked(fft_data);
+        }
+
+        private void DrawSpectrumLocked(UInt16[] fft_data)
+        {
+            try
+            {
+                tmp.Clear(Color.Black);     //clear canvas
+            }
+            catch (InvalidOperationException ex)
+            {
+                // "Object is currently in use elsewhere": the canvas stayed busy and every later picture failed (1400 times in one run, #365): a new canvas
+                Log.Warning(ex, "BATC spectrum: the canvas was busy, a new one is made");
+                tmp = Graphics.FromImage(bmp);
+                tmp.Clear(Color.Black);
+            }
 
 
             int spectrum_h = _spectrum.Height - bandplan_height;
