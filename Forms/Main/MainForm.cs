@@ -2731,7 +2731,7 @@ namespace opentuner
 
         private void linkGithubIssues_Click(object sender, EventArgs e)
         {
-            opentuner.Utilities.CommonFunctions.OpenUrl("https://github.com/DH1RK/open_tuner/issues");
+            opentuner.Utilities.CommonFunctions.OpenUrl("https://github.com/DH1RK/OpenReceiver/issues");
 
         }
 

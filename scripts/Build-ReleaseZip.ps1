@@ -1,6 +1,6 @@
 <#
 .SYNOPSIS
-    Builds the win-x64 release zip for a GitHub release (fork tooling, dh1rk/open_tuner).
+    Builds the win-x64 release zip for a GitHub release (fork tooling, DH1RK/OpenReceiver).
 
 .DESCRIPTION
     Packages bin\Release into _Releases\OpenReceiver-<Tag>-win-x64.zip (the folder is created, it is not in the repo), the same way
@@ -34,7 +34,7 @@
     publishing an asset is a visible action, so it needs an explicit opt-in.
 
 .PARAMETER Repo
-    "owner/repo" to upload to when -Upload is set. Default: DH1RK/open_tuner.
+    "owner/repo" to upload to when -Upload is set. Default: DH1RK/OpenReceiver.
 
 .PARAMETER SkipStreamDeckPlugin
     Do not build and pack the Stream Deck plugin (#88). By default the plugin is built (npm run build) and packed
@@ -62,7 +62,7 @@ param(
 
     [switch]$Upload,
 
-    [string]$Repo = "DH1RK/open_tuner",
+    [string]$Repo = "DH1RK/OpenReceiver",
 
     [switch]$SkipStreamDeckPlugin,
 
