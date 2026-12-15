@@ -61,12 +61,12 @@
   <ItemGroup>
     <!-- Not on NuGet - local FTDI-provided wrapper DLL -->
     <Reference Include="FTD2XX_NET">
-      <HintPath>.\FTD2XX_NET.dll</HintPath>
+      <HintPath>ThirdParty\FTD2XX_NET.dll</HintPath>
     </Reference>
   </ItemGroup>
 
   <ItemGroup>
-    <Content Include="extra\bandplan.xml">
+    <Content Include="Data\bandplan.xml" Link="extra\bandplan.xml">
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
     </Content>
   </ItemGroup>
