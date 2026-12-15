@@ -32,7 +32,7 @@ namespace opentuner.MediaSources.WbSdr
         private readonly Label _address = NewValue(), _capture = NewValue(), _range = NewValue(), _state = NewValue();
         private readonly Label _gain = NewValue(), _level = NewValue(), _lost = NewValue();
         private readonly CheckBox _automatic = new CheckBox();
-        private readonly TrackBar _slider = new TrackBar();
+        private readonly opentuner.MediaSources.Minitiouner.SpectrumSlider _slider = new opentuner.MediaSources.Minitiouner.SpectrumSlider();
         private readonly Label _sliderValue = new Label();
         private readonly Timer _apply = new Timer { Interval = 300 };
         private readonly TraceBar _merTrace = new TraceBar("MER (2 s average)", " dB");
@@ -82,6 +82,7 @@ namespace opentuner.MediaSources.WbSdr
             _slider.TickFrequency = 10;
             _slider.LargeChange = 5;
             _slider.Width = 260;
+            _slider.Height = opentuner.MediaSources.Minitiouner.SpectrumSlider.StandardHeight;
             _slider.ValueChanged += slider_ValueChanged;
             _slider.MouseWheel += slider_MouseWheel;
             _sliderValue.AutoSize = true;

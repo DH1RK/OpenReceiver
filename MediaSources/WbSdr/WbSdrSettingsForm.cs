@@ -22,7 +22,7 @@ namespace opentuner.MediaSources.WbSdr
         private readonly NumericUpDown numericLnbOffset = NewNumber(0, 30000000);
         private readonly NumericUpDown numericCenterFrequency = NewNumber(70000, 30000000);
         private readonly ComboBox comboStartChannel = new ComboBox();
-        private readonly TrackBar trackSampleRate = new TrackBar();
+        private readonly opentuner.MediaSources.Minitiouner.SpectrumSlider trackSampleRate = new opentuner.MediaSources.Minitiouner.SpectrumSlider();
         private readonly NumericUpDown numericSampleRate = new NumericUpDown();
         private readonly Label labelRateInfo = new Label();
         private readonly ComboBox comboLnbSupply = new ComboBox();
@@ -45,7 +45,7 @@ namespace opentuner.MediaSources.WbSdr
             Text = "WB SDR-Receiver Settings";
             Font = new Font("Segoe UI Semibold", 10F);
             FormBorderStyle = FormBorderStyle.FixedDialog;
-            StartPosition = FormStartPosition.CenterScreen;
+            StartPosition = FormStartPosition.CenterParent;
             MaximizeBox = false;
             MinimizeBox = false;
             ShowInTaskbar = false;
@@ -97,7 +97,7 @@ namespace opentuner.MediaSources.WbSdr
             // the sample rate (= the width of the window) as a slider in steps of 0.5 MS/s and as a number that may be typed
             trackSampleRate.Width = 220;
             trackSampleRate.AutoSize = false;
-            trackSampleRate.Height = 32;
+            trackSampleRate.Height = opentuner.MediaSources.Minitiouner.SpectrumSlider.StandardHeight;
             trackSampleRate.TickStyle = TickStyle.BottomRight;
             trackSampleRate.SmallChange = 1;        // one position = 0.5 MS/s, with the keys, a click in the bar and the mouse wheel
             trackSampleRate.LargeChange = 1;
@@ -218,19 +218,6 @@ namespace opentuner.MediaSources.WbSdr
             CancelButton = buttonCancel;
 
             DarkTheme.ApplyDialog(this);
-        }
-
-        // instead of the centre of the screen: at the anchor plus the offset, kept inside the screen (the size is known on load)
-        public void PlaceAt(Point anchor, int offsetX, int offsetY)
-        {
-            StartPosition = FormStartPosition.Manual;
-            Load += (sender, e) =>
-            {
-                var screen = Screen.FromPoint(anchor).WorkingArea;
-                int x = Math.Max(screen.Left, Math.Min(anchor.X + offsetX, screen.Right - Width));
-                int y = Math.Max(screen.Top, Math.Min(anchor.Y + offsetY, screen.Bottom - Height));
-                Location = new Point(x, y);
-            };
         }
 
         private static NumericUpDown NewNumber(int minimum, int maximum)

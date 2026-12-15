@@ -8,6 +8,7 @@ using opentuner.Utilities;
 using Serilog;
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Text;
 using System.Threading;
 using System.Windows.Forms;
@@ -110,11 +111,14 @@ namespace opentuner.MediaSources.WbSdr
             ShowTunerSettingsDialog(null);
         }
 
+        // the main window of the application: the owner of the dialogs, they are centred on it
+        private static System.Windows.Forms.IWin32Window MainWindow() => Application.OpenForms.OfType<MainForm>().FirstOrDefault();
+
         private void ShowTunerSettingsDialog(System.Windows.Forms.IWin32Window owner)
         {
             using (var tunerForm = new WbSdrTunerSettingsForm(_settings))
             {
-                if (tunerForm.ShowDialog(owner) == DialogResult.OK)
+                if (tunerForm.ShowDialog(owner ?? MainWindow()) == DialogResult.OK)
                     _settingsManager.SaveSettings(_settings);
             }
         }
@@ -160,20 +164,10 @@ namespace opentuner.MediaSources.WbSdr
         {
             using (var settingsForm = new WbSdrSettingsForm(_settings, ShowTunerSettingsDialog))
             {
-                bool placed = _receiver != IntPtr.Zero && _parent != null;
-                System.Drawing.Point anchor = placed ? _parent.PointToScreen(new System.Drawing.Point(_parent.Width, 50)) : System.Drawing.Point.Empty;
-                if (placed)
-                    settingsForm.PlaceAt(anchor, _settings.SetupOffsetX, _settings.SetupOffsetY);
+                // the dialogs of the WB SDR open in the middle of the application, not of the screen
+                bool changed = settingsForm.ShowDialog(MainWindow()) == DialogResult.OK;
 
-                bool changed = settingsForm.ShowDialog() == DialogResult.OK;
-
-                if (placed)
-                {
-                    _settings.SetupOffsetX = settingsForm.Left - anchor.X;
-                    _settings.SetupOffsetY = settingsForm.Top - anchor.Y;
-                }
-
-                if (changed || placed)
+                if (changed)
                     _settingsManager.SaveSettings(_settings);
 
                 if (changed && _receiver != IntPtr.Zero && _opened_with != null && _opened_with != SettingsOfRadio())
