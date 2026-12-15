@@ -20,7 +20,9 @@ namespace opentuner.MediaSources.WbSdr
         const int PollMs = 33;                  // the spectrum of the receiver is fetched about 30 times a second and averaged over time
 
         private readonly Func<float[], int> get_spectrum;
-        private readonly double sample_rate_mhz, center_if_mhz, lnb_lo_mhz, average_seconds;
+        private readonly double sample_rate_mhz, lnb_lo_mhz, average_seconds;
+        private double center_if_mhz;                  // moves with the window of the capture (#365)
+        private volatile bool centre_changed;
         private readonly int smooth_bins;
 
         private readonly object run_lock = new object();
@@ -38,6 +40,13 @@ namespace opentuner.MediaSources.WbSdr
         }
 
         public override string Description => "WB SDR receiver" + (problem != null ? ": " + problem : "");
+
+        // the window of the capture was moved (#365): the picture is calculated for the new centre from now on
+        public void SetCenter(double new_center_if_mhz)
+        {
+            center_if_mhz = new_center_if_mhz;
+            centre_changed = true;
+        }
 
         public override void start()
         {
@@ -82,6 +91,7 @@ namespace opentuner.MediaSources.WbSdr
 
         private void RunLoop(CancellationToken ct)
         {
+            centre_changed = false;
             var processor = new IioSpectrumProcessor(OtSdrNative.SpectrumBins, sample_rate_mhz * 1e6, center_if_mhz, lnb_lo_mhz, 7, average_seconds, false) { SmoothBins = smooth_bins };
             var db = new float[OtSdrNative.SpectrumBins];
             var clock = Stopwatch.StartNew();
@@ -93,6 +103,15 @@ namespace opentuner.MediaSources.WbSdr
             {
                 try
                 {
+                    if (centre_changed)
+                    {
+                        // the window was moved: the old picture belongs to another part of the band
+                        centre_changed = false;
+                        processor = new IioSpectrumProcessor(OtSdrNative.SpectrumBins, sample_rate_mhz * 1e6, center_if_mhz, lnb_lo_mhz, 7, average_seconds, false) { SmoothBins = smooth_bins };
+                        have_data = false;
+                        fresh = false;
+                    }
+
                     int count = get_spectrum(db);
                     if (count == OtSdrNative.SpectrumBins)
                     {

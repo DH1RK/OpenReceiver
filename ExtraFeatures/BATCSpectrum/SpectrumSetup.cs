@@ -15,6 +15,21 @@ namespace opentuner
         internal static Func<SpectrumSetup, SpectrumFeed> ReceiverFeedFactory;
         public static bool ReceiverAvailable => ReceiverFeedFactory != null;
 
+        // The window of the receiver (#365): a SDR that captures less than the whole band. Set by the source (WB SDR) while it is open, null otherwise.
+        // The spectrum greys out the rest of the band and lets the user move the window.
+        internal class ReceiverWindowInfo
+        {
+            public double CenterMHz;    // satellite frequency
+            public double WidthMHz;     // the sample rate of the capture
+        }
+        internal static Func<ReceiverWindowInfo> ReceiverWindow;
+        // moves the window so that its centre is at this satellite frequency (MHz); true: it moved
+        internal static Func<double, bool> MoveReceiverWindow;
+        // true while the automatic tuning (AutoTune, Hold) sets a tuner: it must not move the window, only a choice by hand does
+        internal static volatile bool AutoTuning;
+        // the source took a tuner off (its signal is outside the window): the spectrum takes its mark away
+        internal static Action<int> ClearTunerMark;
+
         public int Mode = Default;
         public string Url = "";             // OtherBridge
         public double ViewMHz = 10496.0;    // IioDevice: QO-100 frequency (RF) in the middle of the view
@@ -48,8 +63,8 @@ namespace opentuner
             {
                 switch (Mode)
                 {
-                    case OtherBridge: return "Bridge (" + Url + ")";
-                    case IioDevice: return "ADI Pluto (" + (string.IsNullOrWhiteSpace(IioUri) ? "no address" : IioUri) + ")";
+                    case OtherBridge: return "RPi bridge (" + Url + ")";
+                    case IioDevice: return "Separate RX: ADI Pluto (" + (string.IsNullOrWhiteSpace(IioUri) ? "no address" : IioUri) + ")";
                     case Receiver: return "Receiver (WB SDR)";
                     default: return "BATC";
                 }

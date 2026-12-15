@@ -14,7 +14,7 @@ namespace opentuner.MediaSources.WbSdr
     // PlutoSDR compatible radio. The DLL and the libraries it needs are in the otsdr\ folder next to the program.
     internal static class OtSdrNative
     {
-        public const int ApiVersion = 7;
+        public const int ApiVersion = 9;
 
         public const int Ok = 0;
         public const int ErrorArgument = -1;
@@ -34,6 +34,8 @@ namespace opentuner.MediaSources.WbSdr
             public int use_gpu;
             [MarshalAs(UnmanagedType.ByValArray, SizeConst = 128)]
             public byte[] uri;
+            [MarshalAs(UnmanagedType.ByValArray, SizeConst = 16)]
+            public byte[] radio;            // the kind of radio: "pluto", "rtlsdr", "rtltcp", "sdrplay", "airspy"; empty: "pluto"
         }
 
         [StructLayout(LayoutKind.Sequential)]
@@ -51,6 +53,10 @@ namespace opentuner.MediaSources.WbSdr
             public float gain_min_db;       // the manual range of the radio, both 0: not known
             public float gain_max_db;
             public ulong clipped_samples;   // at or near full scale since the start: the converter is overloaded
+            [MarshalAs(UnmanagedType.ByValArray, SizeConst = 160)]
+            public byte[] device;           // what the radio is (name, USB strings), empty: not known
+            [MarshalAs(UnmanagedType.ByValArray, SizeConst = 64)]
+            public byte[] detail;           // more of it (the tuner chip)
         }
 
         [StructLayout(LayoutKind.Sequential)]
@@ -122,6 +128,27 @@ namespace opentuner.MediaSources.WbSdr
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
         public static extern int ots_get_radio_status(IntPtr receiver, ref RadioStatus status);
 
+        [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
+        public delegate void LogCallback(IntPtr line);
+
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern void ots_set_log(LogCallback callback, int detail);
+
+        // kept alive for as long as the library may call it
+        private static LogCallback _log_callback;
+
+        // the lines of the library (drivers, radio libraries) go into the log of the program: lines of the detail level from --debuglevel 2
+        private static void ForwardLog()
+        {
+            _log_callback = ptr =>
+            {
+                string line = (Marshal.PtrToStringUTF8(ptr) ?? "").TrimEnd('\r','\n');
+                if (line.StartsWith("[v] ")) Log.Information("WB SDR library: " + line.Substring(4));
+                else Log.Warning("WB SDR library: " + line);
+            };
+            ots_set_log(_log_callback, Log.IsEnabled(Serilog.Events.LogEventLevel.Information) ? 1 : 0);
+        }
+
         // the recent symbols of a channel after carrier recovery (unit mean power) as interleaved I, Q: the number of points (#336)
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
         public static extern int ots_get_constellation(IntPtr receiver, int channel, float[] iq, int max_points);
@@ -129,6 +156,11 @@ namespace opentuner.MediaSources.WbSdr
         // the standard a channel searches: 0 automatic, 1 DVB-S only, 2 DVB-S2 only; takes effect at once and stays for the channels set up later (#336)
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
         public static extern int ots_set_standard(IntPtr receiver, int channel, int standard);
+
+        // moves the window of the capture while the receiver runs (#365): the channels that still fit are restarted, the others are switched off.
+        // Returns the number of channels that were switched off, or a negative error code.
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern int ots_set_center(IntPtr receiver, double center_freq);
 
         // changes the gain while the receiver runs: gain_db >= 0 by hand, below 0 the AGC of the radio (#325)
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
@@ -153,6 +185,9 @@ namespace opentuner.MediaSources.WbSdr
 
         private static bool _loaded;
 
+        [System.Runtime.InteropServices.DllImport("kernel32.dll", CharSet = System.Runtime.InteropServices.CharSet.Unicode, SetLastError = true)]
+        private static extern bool SetDllDirectory(string path);
+
         // Loads the DLL from the otsdr\ folder, so that the DllImports above find it. false: why says what is wrong.
         public static bool TryLoad(out string why)
         {
@@ -170,6 +205,8 @@ namespace opentuner.MediaSources.WbSdr
                     return false;
                 }
 
+                // the library of a radio (librtlsdr, ...) is loaded by the receiver library later, by its name: its folder is searched too
+                SetDllDirectory(Path.GetDirectoryName(path));
                 NativeLibrary.Load(path);
 
                 int version = ots_api_version();
@@ -180,6 +217,7 @@ namespace opentuner.MediaSources.WbSdr
                 }
 
                 _loaded = true;
+                ForwardLog();
                 Log.Information("WB SDR: receiver library loaded from " + path);
                 return true;
             }

@@ -201,9 +201,12 @@ namespace opentuner.ExtraFeatures.BATCSpectrum
             _tuners = Tuners;
             lnb_lo_mhz_provider = lnb_lo_provider;
 
+            SpectrumSetup.ClearTunerMark = rx => ClearTuner(rx);
             _spectrum.Click += new System.EventHandler(this.spectrum_Click);
             _spectrum.MouseLeave += new System.EventHandler(this.spectrum_MouseLeave);
             _spectrum.MouseMove += new System.Windows.Forms.MouseEventHandler(this.spectrum_MouseMove);
+            _spectrum.MouseDown += new System.Windows.Forms.MouseEventHandler(this.spectrum_MouseDown);
+            _spectrum.MouseUp += new System.Windows.Forms.MouseEventHandler(this.spectrum_MouseUp);
             _spectrum.SizeChanged += new System.EventHandler(this.spectrum_SizeChanged);
 
             height = Math.Max(_spectrum.Height, MinHeight);
@@ -242,7 +245,7 @@ namespace opentuner.ExtraFeatures.BATCSpectrum
             web_socket = setup.CreateFeed();
 
             sigs = new signal(list_lock);
-            sigs.Ignored = Notched;
+            sigs.Ignored = s => Notched(s) || OutsideReceiverWindow(s);
             sigs.ExternalSource = setup.External;
             sigs.OverpowerExternal = setup.Overpower;
             sigs.AdiPluto = setup.Mode == SpectrumSetup.IioDevice;
@@ -500,6 +503,7 @@ namespace opentuner.ExtraFeatures.BATCSpectrum
         {
             try
             {
+                SpectrumSetup.AutoTuning = true;
                 HoldStep();
                 AutoMenuStep();
                 AutoTuneStep();
@@ -507,6 +511,10 @@ namespace opentuner.ExtraFeatures.BATCSpectrum
             catch (Exception ex)
             {
                 Log.Debug(ex, "BATC spectrum: AutoTune failed");
+            }
+            finally
+            {
+                SpectrumSetup.AutoTuning = false;
             }
         }
 
@@ -941,19 +949,19 @@ namespace opentuner.ExtraFeatures.BATCSpectrum
             menu.Items.Add(new ToolStripLabel("Spectrum source"));
             menu.Items.Add(new ToolStripSeparator());
 
-            string iio_text = "ADI Pluto (" + iio_uri_text() + ")" + (setup.Mode == SpectrumSetup.IioDevice && !web_socket.connected ? " - not running" : "");
+            string iio_text = "Separate RX: ADI Pluto (" + iio_uri_text() + ")" + (setup.Mode == SpectrumSetup.IioDevice && !web_socket.connected ? " - not running" : "");
             var items = new (int mode, string text)[]
             {
                 (SpectrumSetup.Default, "Default (BATC)"),
-                (SpectrumSetup.OtherBridge, "Other bridge (" + other_url_text() + ")"),
+                (SpectrumSetup.OtherBridge, "RPi bridge (" + other_url_text() + ")"),
                 (SpectrumSetup.IioDevice, iio_text),
                 (SpectrumSetup.Receiver, "Receiver (WB SDR)" + (setup.Mode == SpectrumSetup.Receiver && !web_socket.connected ? " - not running" : ""))
             };
             foreach (var item in items)
             {
                 int mode = item.mode;
-                if ((mode == SpectrumSetup.IioDevice || mode == SpectrumSetup.OtherBridge) && SpectrumSetup.ReceiverAvailable)
-                    continue;       // beside the WB SDR source its own spectrum is used: the ADI Pluto would read the same radio a second time, a bridge is not needed (#334)
+                if (mode == SpectrumSetup.IioDevice && SpectrumSetup.ReceiverAvailable)
+                    continue;       // beside the WB SDR source the ADI Pluto would read the same radio a second time (#334): its own spectrum is offered instead
                 if (setup.Mode != mode && !spectrumSettings.IsSetupEnabled(mode))
                     continue;       // a source that is not used (#242), unless it is the one that is shown
                 var entry = new ToolStripMenuItem(item.text) { Checked = setup.Mode == mode };
@@ -999,18 +1007,23 @@ namespace opentuner.ExtraFeatures.BATCSpectrum
             return made;
         }
 
-        // With the WB SDR source its own spectrum is the standard (#334): the ADI Pluto would fetch the samples from the same radio a
-        // second time and disturb the reception, and a bridge is not needed. BATC stays a choice of the menu for the running session.
+        // The "Spectrum at start" of the settings is used with the WB SDR source too (BATC is the default, the spectrum of the receiver is the
+        // fallback or a choice of the menu). Only the ADI Pluto (libiio) would fetch the samples from the same radio a second time and disturb
+        // the reception (#334): that one becomes the spectrum of the receiver.
         private static int EffectiveSetup(int mode)
         {
-            return SpectrumSetup.ReceiverAvailable ? SpectrumSetup.Receiver : mode;
+            if (mode == SpectrumSetup.Receiver && !SpectrumSetup.ReceiverAvailable)
+                return SpectrumSetup.Default;       // the spectrum of the receiver exists with the WB SDR source only
+            return SpectrumSetup.ReceiverAvailable && mode == SpectrumSetup.IioDevice ? SpectrumSetup.Receiver : mode;
         }
 
         private SpectrumSetup MakeFallback()
         {
             var made = spectrumSettings.BuildFallback();
-            if (made != null && SpectrumSetup.ReceiverAvailable && (made.Mode == SpectrumSetup.IioDevice || made.Mode == SpectrumSetup.OtherBridge))
-                made = spectrumSettings.BuildSetup(SpectrumSetup.Default);      // not the ADI Pluto or a bridge beside the WB SDR (#334)
+            if (made != null && made.Mode == SpectrumSetup.Receiver && !SpectrumSetup.ReceiverAvailable)
+                return null;        // the spectrum of the receiver exists with the WB SDR source only
+            if (made != null && SpectrumSetup.ReceiverAvailable && made.Mode == SpectrumSetup.IioDevice)
+                made = spectrumSettings.BuildSetup(SpectrumSetup.Receiver);      // not the ADI Pluto beside the WB SDR (#334): its own spectrum
             if (made != null)
                 made.LnbLoMHz = ResolveLnbLoMhz();
             return made;
@@ -1021,7 +1034,7 @@ namespace opentuner.ExtraFeatures.BATCSpectrum
         {
             if (mode == SpectrumSetup.OtherBridge && !BATCSpectrumSettings.UrlIsSet(spectrumSettings.spectrumUrl))
             {
-                MessageBox.Show("Enter the URL of the other bridge in the BATC spectrum settings first.");
+                MessageBox.Show("Enter the URL of the RPi bridge in the BATC spectrum settings first.");
                 return;
             }
             if (mode == SpectrumSetup.IioDevice && !BATCSpectrumSettings.IioUriIsSet(spectrumSettings.iioUri))
@@ -1058,7 +1071,17 @@ namespace opentuner.ExtraFeatures.BATCSpectrum
 
         private void drawspectrum(UInt16[] fft_data)
         {
-            tmp.Clear(Color.Black);     //clear canvas
+            try
+            {
+                tmp.Clear(Color.Black);     //clear canvas
+            }
+            catch (InvalidOperationException ex)
+            {
+                // "Object is currently in use elsewhere": the canvas stayed busy and every later picture failed (1400 times in one run, #365): a new canvas
+                Log.Warning(ex, "BATC spectrum: the canvas was busy, a new one is made");
+                tmp = Graphics.FromImage(bmp);
+                tmp.Clear(Color.Black);
+            }
 
 
             int spectrum_h = _spectrum.Height - bandplan_height;
@@ -1114,6 +1137,7 @@ namespace opentuner.ExtraFeatures.BATCSpectrum
             }
 
             DrawBandplan();
+            DrawReceiverWindow(spectrum_w);
 
             // the signal a receiver is tuned to: an area in the colour of the receiver (#218); its number follows after the text of the signals
             for (int tuner = 0; tuner < _tuners; tuner++)
@@ -1219,6 +1243,10 @@ namespace opentuner.ExtraFeatures.BATCSpectrum
 
             System.Windows.Forms.MouseEventArgs me = (System.Windows.Forms.MouseEventArgs)e;
             var pos = me.Location;
+
+            // the handle of the window of the receiver is no place to tune; a drag ends with a click too (Click comes before MouseUp, the drag is still on)
+            if (me.Button == MouseButtons.Left && (_window_drag || _window_bar.Contains(pos)))
+                return;
 
 
             int X = pos.X;
@@ -1397,6 +1425,19 @@ namespace opentuner.ExtraFeatures.BATCSpectrum
 
         public void spectrum_MouseMove(object sender, System.Windows.Forms.MouseEventArgs e)
         {
+            if (_window_drag)
+            {
+                UpdateWindowDrag(e.X);
+                return;
+            }
+
+            bool over_bar = !_window_bar.IsEmpty && _window_bar.Contains(e.Location);
+            if (over_bar != _window_bar_hover)
+            {
+                _window_bar_hover = over_bar;
+                _spectrum.Cursor = over_bar ? Cursors.SizeWE : Cursors.Default;
+            }
+
             get_bandplan_TX_freq(e.X, e.Y);  // dh3cs
 
             _bandplan_hover = e.Y > height - bandplan_height;
@@ -1404,6 +1445,166 @@ namespace opentuner.ExtraFeatures.BATCSpectrum
             _marker_hover = MarkerUnder(e.Location);
             _mouse = e.Location;
 
+        }
+
+        // ---- the window of the receiver (#365): a SDR that captures less than the whole band. The rest of the band is greyed out, the
+        // handle at the lower edge of the window moves it; the source retunes the radio when the mouse is released.
+        private Rectangle _window_bar = Rectangle.Empty;
+        private bool _window_bar_hover, _window_drag, _window_dragged;
+        private int _window_drag_start_x;
+        private double _window_drag_start_center, _window_drag_center;
+        private const double BandLow = 10490.5, BandHigh = 10499.5;
+
+        // the centre stays in the band, the window itself may reach over its edge (the beacon at the lower edge needs that with a narrow window)
+        private double ClampWindowCentre(double centre, double width)
+        {
+            return Math.Max(BandLow, Math.Min(BandHigh, centre));
+        }
+
+        // the window moves in steps of the 125 kS channels (row C of the bandplan): the centre is that of one of them
+        private static List<KeyValuePair<string, double>> _window_steps;
+
+        private static List<KeyValuePair<string, double>> WindowSteps()
+        {
+            if (_window_steps == null)
+            {
+                var steps = new List<KeyValuePair<string, double>>();
+                foreach (var channel in opentuner.ExtraFeatures.BATCSpectrum.BandplanChannels.All())
+                    if (channel.Key.StartsWith("C", StringComparison.Ordinal))
+                        steps.Add(channel);
+                _window_steps = steps;
+            }
+            return _window_steps;
+        }
+
+        // the channel (C row) whose centre is nearest to the centre of the window: that is the one the window is on
+        private static KeyValuePair<string, double>? NearestStep(double centre)
+        {
+            KeyValuePair<string, double>? best = null;
+            double best_distance = double.MaxValue;
+            foreach (var step in WindowSteps())
+            {
+                double distance = Math.Abs(step.Value - centre);
+                if (distance < best_distance)
+                {
+                    best = step;
+                    best_distance = distance;
+                }
+            }
+            return best;
+        }
+
+        private static double SnapWindowCentre(double centre)
+        {
+            return Math.Round(centre * 4.0) / 4.0;      // the 250 kHz grid
+        }
+
+        // a signal the radio does not receive in its window: the automatic does not take it
+        private bool OutsideReceiverWindow(signal.Sig s)
+        {
+            SpectrumSetup.ReceiverWindowInfo window = SpectrumSetup.ReceiverWindow?.Invoke();
+            if (window == null)
+                return false;
+
+            return Math.Abs(s.frequency - window.CenterMHz) + s.sr * 1.35 / 2 > window.WidthMHz / 2;
+        }
+
+        private void DrawReceiverWindow(float spectrum_w)
+        {
+            _window_bar = Rectangle.Empty;
+            SpectrumSetup.ReceiverWindowInfo window = SpectrumSetup.ReceiverWindow?.Invoke();
+            if (window == null)
+                return;
+
+            double centre = _window_drag ? _window_drag_center : window.CenterMHz;
+            float shift = RasterShiftPixels;
+            float x_low = (float)((centre - window.WidthMHz / 2 - start_freq) / 9.0 * spectrum_w) + shift;
+            float x_high = (float)((centre + window.WidthMHz / 2 - start_freq) / 9.0 * spectrum_w) + shift;
+            if (x_low <= shift + 0.5f && x_high >= shift + spectrum_w - 0.5f)
+                return;     // the radio takes the whole band
+
+            float bottom = height - bandplan_height;
+            float left = Math.Max(0, x_low), right = Math.Min(spectrum_w, x_high);
+
+            // what the radio cannot receive: darkened
+            using (var shade = new SolidBrush(Color.FromArgb(150, 0, 0, 0)))
+            using (var edge = new Pen(Color.FromArgb(220, 255, 165, 0), 1.5f))
+            {
+                if (left > 0)
+                    tmp.FillRectangle(shade, 0, 0, left, bottom);
+                if (right < spectrum_w)
+                    tmp.FillRectangle(shade, right, 0, spectrum_w - right, bottom);
+                if (x_low > 0)
+                    tmp.DrawLine(edge, x_low, 0, x_low, bottom);
+                if (x_high < spectrum_w)
+                    tmp.DrawLine(edge, x_high, 0, x_high, bottom);
+            }
+
+            // the handle
+            int bar_height = (int)Math.Round(S(16));
+            _window_bar = new Rectangle((int)left, (int)bottom - bar_height, Math.Max(1, (int)(right - left)), bar_height);
+            using (var fill = new SolidBrush(Color.FromArgb(_window_drag || _window_bar_hover ? 170 : 110, 255, 165, 0)))
+            using (Font font = ScaledFont("Segoe UI Semibold", 8))
+            using (var format = new StringFormat { Alignment = StringAlignment.Center, LineAlignment = StringAlignment.Center })
+            {
+                tmp.FillRectangle(fill, _window_bar);
+                KeyValuePair<string, double>? on = NearestStep(centre);
+                string channel_text = on.HasValue && Math.Abs(on.Value.Value - centre) < 0.07 ? "   on " + on.Value.Key : "";
+                tmp.DrawString("SDR window: " + window.WidthMHz.ToString("0.#", CultureInfo.InvariantCulture) + " MHz - drag to move" + channel_text, font, Brushes.Black, _window_bar, format);
+            }
+
+            // a small red triangle over the handle at the centre of the window, only while it is dragged
+            float centre_x = (x_low + x_high) / 2f;
+            float tip = _window_bar.Top;
+            float half_base = S(6);
+            if (_window_dragged)
+            using (var red = new SolidBrush(Color.FromArgb(235, 220, 30, 30)))
+            using (var outline = new Pen(Color.FromArgb(230, 255, 255, 255), 1f))
+            {
+                var triangle = new PointF[] { new PointF(centre_x - half_base, tip - S(10)), new PointF(centre_x + half_base, tip - S(10)), new PointF(centre_x, tip) };
+                tmp.FillPolygon(red, triangle);
+                tmp.DrawPolygon(outline, triangle);
+            }
+        }
+
+        private void spectrum_MouseDown(object sender, System.Windows.Forms.MouseEventArgs e)
+        {
+            _window_dragged = false;
+            if (e.Button != MouseButtons.Left || _window_bar.IsEmpty || !_window_bar.Contains(e.Location))
+                return;
+
+            SpectrumSetup.ReceiverWindowInfo window = SpectrumSetup.ReceiverWindow?.Invoke();
+            if (window == null)
+                return;
+
+            _window_drag = true;
+            _window_drag_start_x = e.X;
+            _window_drag_start_center = window.CenterMHz;
+            _window_drag_center = window.CenterMHz;
+        }
+
+        private void UpdateWindowDrag(int x)
+        {
+            SpectrumSetup.ReceiverWindowInfo window = SpectrumSetup.ReceiverWindow?.Invoke();
+            if (window == null || _spectrum.Width <= 0)
+                return;
+
+            if (Math.Abs(x - _window_drag_start_x) > 3)
+                _window_dragged = true;
+
+            double centre = _window_drag_start_center + (x - _window_drag_start_x) / (double)_spectrum.Width * 9.0;
+            _window_drag_center = SnapWindowCentre(ClampWindowCentre(centre, window.WidthMHz));
+        }
+
+        private void spectrum_MouseUp(object sender, System.Windows.Forms.MouseEventArgs e)
+        {
+            if (!_window_drag)
+                return;
+
+            _window_drag = false;
+            if (_window_dragged)
+                SpectrumSetup.MoveReceiverWindow?.Invoke(_window_drag_center);
+            _window_dragged = false;
         }
 
         // index of the bandplan channel under the mouse, -1 if there is none

@@ -46,7 +46,7 @@ namespace opentuner.MediaSources.WbSdr
         private bool _changing;     // the window changes its own controls: no gain is sent
         private bool _synced;       // the controls were set from the state of the receiver once
 
-        public WbSdrLiveForm(Func<int, bool> setGain, int tuners)
+        public WbSdrLiveForm(Func<int, bool> setGain, int tuners, bool allowAutomaticGain = true)
         {
             _setGain = setGain;
 
@@ -74,6 +74,7 @@ namespace opentuner.MediaSources.WbSdr
             _automatic.Text = "Automatic gain (AGC of the radio)";
             _automatic.AutoSize = true;
             _automatic.CheckedChanged += automatic_CheckedChanged;
+            _automatic.Enabled = allowAutomaticGain;     // not with an RTL-SDR
             AddRow(layout, "Gain", _automatic);
 
             _slider.Minimum = 0;

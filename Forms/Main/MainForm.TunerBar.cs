@@ -16,6 +16,9 @@ namespace opentuner
         private ToolStripControlHost _tuner_bar_item;
         private System.Windows.Forms.Timer _tuner_bar_timer;
         private int _tuner_bar_height;      // taken once from the other entries: the bar must not make the menu bar higher
+        private TunerBar _tuner_bar_row;    // the same bar in a second row under the menu bar: for when the menu bar has no room (properties hidden, small window)
+        private Panel _tuner_bar_panel;
+        private int _tuner_bar_trim;        // what the menu bar adds in front of the bar (the padding of its entries): taken off again, so that the first tuner starts where the video area starts
 
         private void BuildTunerBar()
         {
@@ -26,9 +29,26 @@ namespace opentuner
             _tuner_bar_item = new ToolStripControlHost(_tuner_bar) { AutoSize = false, Available = false, Padding = Padding.Empty, Margin = Padding.Empty };
             menuStrip1.Items.Add(_tuner_bar_item);
 
+            _tuner_bar_row = new TunerBar();
+            _tuner_bar_row.TunerClicked += TunerBarClicked;
+            _tuner_bar_row.AutoClicked += TunerBarAutoClicked;
+            _tuner_bar_row.GridClicked += fields => { SetGridFields(fields); UpdateTunerBar(); };
+            _tuner_bar_panel = new Panel { Dock = DockStyle.Top, Height = 0, Visible = false, BackColor = Color.FromArgb(48, 48, 48), Padding = Padding.Empty };
+            _tuner_bar_row.Location = Point.Empty;
+            _tuner_bar_panel.Controls.Add(_tuner_bar_row);
+            Controls.Add(_tuner_bar_panel);
+
             _tuner_bar_timer = new System.Windows.Forms.Timer { Interval = 500 };
             _tuner_bar_timer.Tick += (s, e) => UpdateTunerBar();
             _tuner_bar_timer.Start();
+        }
+
+        // where the video area starts, in the coordinates of this window (0 with the properties hidden)
+        private int VideoLeft()
+        {
+            if (_big_grid == null || !_big_grid.IsHandleCreated)
+                return 0;
+            return Math.Max(0, PointToClient(_big_grid.PointToScreen(Point.Empty)).X);
         }
 
         private void UpdateTunerBar()
@@ -39,27 +59,70 @@ namespace opentuner
             if (!wanted)
             {
                 _tuner_bar_item.Available = false;
+                _tuner_bar_panel.Visible = false;
                 return;
             }
 
-            // what the other entries leave of the menu bar
-            int others = menuStrip1.Items.Cast<ToolStripItem>().Where(i => i != _tuner_bar_item && i.Available).Sum(i => i.Width + i.Margin.Horizontal);
-            int width = menuStrip1.ClientSize.Width - others - menuStrip1.Padding.Horizontal - 16;
-            _tuner_bar_item.Available = width > 200;
-            if (!_tuner_bar_item.Available)
-                return;
+            var tiles = batc_spectrum.TunerTiles();
+            bool auto_on = batc_spectrum.AutoNew || batc_spectrum.ScanTuner >= 0;
 
             if (_tuner_bar_height == 0)
             {
-                int tallest = menuStrip1.Items.Cast<ToolStripItem>().Where(i => i != _tuner_bar_item && i.Available).Max(i => i.Height);
+                var visible = menuStrip1.Items.Cast<ToolStripItem>().Where(i => i != _tuner_bar_item && i.Available).ToList();
+                int tallest = visible.Count == 0 ? 22 : visible.Max(i => i.Height);
                 _tuner_bar_height = Math.Max(18, tallest - 2);
             }
 
-            var size = new Size(width, _tuner_bar_height);
-            _tuner_bar.Size = size;
-            _tuner_bar_item.Size = size;
-            _tuner_bar.ShowTuners(batc_spectrum.TunerTiles(), batc_spectrum.AutoNew || batc_spectrum.ScanTuner >= 0,
-                _settings.video_grid_fields, _grid_offer, _grid_tuners);
+            // the menu bar: the entries before the bar, the ones after it (Donate ...), and the room that is left
+            int index = menuStrip1.Items.IndexOf(_tuner_bar_item);
+            int before = 0, after = 0;
+            foreach (ToolStripItem item in menuStrip1.Items)
+            {
+                if (item == _tuner_bar_item || !item.Available)
+                    continue;
+                int w = item.Width + item.Margin.Horizontal;
+                if (menuStrip1.Items.IndexOf(item) < index) before += w; else after += w;
+            }
+
+            int video_left = VideoLeft();
+            int lead = Math.Max(0, video_left - menuStrip1.Padding.Left - before + _tuner_bar_trim);
+            int width = menuStrip1.ClientSize.Width - menuStrip1.Padding.Horizontal - before - after - lead - 16;
+            bool in_menu = width >= TunerBar.PreferredWidth(tiles.Count);
+
+            if (in_menu)
+            {
+                _tuner_bar_panel.Visible = false;
+                _tuner_bar_item.Margin = new Padding(lead, 0, 0, 0);
+                _tuner_bar_item.Available = true;
+                var size = new Size(width, _tuner_bar_height);
+                _tuner_bar.Size = size;
+                _tuner_bar_item.Size = size;
+
+                // the first tuner starts where the video area starts: what the menu bar still adds is measured and taken into the lead
+                menuStrip1.PerformLayout();
+                int error = video_left - _tuner_bar_item.Bounds.Left;
+                if (error != 0 && Math.Abs(error) < 200)
+                {
+                    _tuner_bar_trim += error;
+                    _tuner_bar_item.Margin = new Padding(Math.Max(0, lead + error), 0, 0, 0);
+                    _tuner_bar_item.Size = new Size(Math.Max(100, width - error), _tuner_bar_height);
+                    _tuner_bar.Size = _tuner_bar_item.Size;
+                }
+                _tuner_bar.ShowTuners(tiles, auto_on, _settings.video_grid_fields, _grid_offer, _grid_tuners);
+            }
+            else
+            {
+                // not enough room in the menu bar: a second row under it, from the video area to the right edge (the whole width without the properties)
+                _tuner_bar_item.Available = false;
+                _tuner_bar_row.Location = new Point(0, 2);       // flush left
+                _tuner_bar_row.Size = new Size(Math.Max(100, ClientSize.Width - 4), _tuner_bar_height);
+                _tuner_bar_panel.Height = _tuner_bar_height + 4;
+                // the menu bar docks first, the bar row right under it (a control that was added later docks above the earlier ones)
+                if (Controls.GetChildIndex(_tuner_bar_panel) > Controls.GetChildIndex(menuStrip1))
+                    Controls.SetChildIndex(_tuner_bar_panel, Controls.GetChildIndex(menuStrip1));
+                _tuner_bar_panel.Visible = true;
+                _tuner_bar_row.ShowTuners(tiles, auto_on, _settings.video_grid_fields, _grid_offer, _grid_tuners);
+            }
         }
 
         private void TunerBarClicked(int tuner, MouseButtons button, Point at)
@@ -101,6 +164,9 @@ namespace opentuner
 
         public event Action<int> GridClicked;
 
+        // the width that shows the tuners (about 100 px each), the sizes of the grid and "Auto"
+        public static int PreferredWidth(int tuners) => tuners * 100 + GridWidth + AutoWidth;
+
         private List<ExtraFeatures.BATCSpectrum.TunerPicker.Tile> _tiles = new List<ExtraFeatures.BATCSpectrum.TunerPicker.Tile>();
         private string _shown = "";
 
@@ -110,6 +176,7 @@ namespace opentuner
         public TunerBar()
         {
             DoubleBuffered = true;
+            ResizeRedraw = true;        // a new width draws the whole bar again (parts of the old one stayed otherwise)
             Font = new Font("Segoe UI Semibold", 9F);
         }
 

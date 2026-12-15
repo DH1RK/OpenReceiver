@@ -149,7 +149,7 @@ namespace opentuner.ExtraFeatures.BATCSpectrum
         // the stations the automatic looks at, from left to right
         private List<signal.Sig> Stations(List<signal.Sig> signals, bool with_beacon)
         {
-            return signals.Where(Labelled).Where(s => with_beacon || !signal.IsBeacon(s.frequency)).OrderBy(s => s.fft_centre).ToList();
+            return signals.Where(Labelled).Where(s => with_beacon || !signal.IsBeacon(s.frequency)).Where(s => !OutsideReceiverWindow(s)).OrderBy(s => s.fft_centre).ToList();
         }
 
         private const double SameStationMHz = 0.06;
