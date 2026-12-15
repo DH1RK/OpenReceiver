@@ -259,6 +259,6 @@ paket-files/
 # Python Tools for Visual Studio (PTVS)
 __pycache__/
 *.pyc
-# machine specific path of the native libiio (see opentuner.csproj, ADI Pluto spectrum source)
+# machine specific path of the native libiio (see OpenReceiver.csproj, ADI Pluto spectrum source)
 LibiioNative.local.props
 OtSdrNative.local.props

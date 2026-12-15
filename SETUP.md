@@ -154,7 +154,7 @@ translation does not work, **Translate** turns red and its tooltip gives the rea
      https://github.com/analogdevicesinc/libiio/releases/tag/v1.0.0 and unpack it.
   2. Point the build at the folder `Windows-VS-2022-x64\Release\` of it (x64, VS 2022 build): either
      `-p:LibiioNativePath=<that folder>\` on the command line, or once per machine in the file
-     `LibiioNative.local.props` next to `opentuner.csproj` (it is not versioned, see `.gitignore`):
+     `LibiioNative.local.props` next to `OpenReceiver.csproj` (it is not versioned, see `.gitignore`):
      ```xml
      <Project>
        <PropertyGroup>
@@ -170,7 +170,7 @@ translation does not work, **Translate** turns red and its tooltip gives the rea
 
 - The source "WB SDR-Receiver" needs `ot_sdr.dll`, which is not in this repository: build the folder `ot` of
   https://github.com/DH1RK/ot-sdr-core (MSYS2 ucrt64) and name its output folder in `OtSdrNative.local.props` next to
-  `opentuner.csproj` (property `OtSdrNativePath`, with a trailing backslash; not versioned). The build copies the DLLs to
+  `OpenReceiver.csproj` (property `OtSdrNativePath`, with a trailing backslash; not versioned). The build copies the DLLs to
   `otsdr\` of the output folder. Without it everything else works.
 - `scripts\Build-ReleaseZip.ps1` stops when the DLLs are missing or differ from that folder, and (without `-AllowUnclean`)
   when ot-sdr-core has changes or is not tagged with the release tag. So a release zip always belongs to published source.
