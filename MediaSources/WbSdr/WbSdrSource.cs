@@ -221,8 +221,10 @@ namespace opentuner.MediaSources.WbSdr
                 return _spectrum_feed;
             };
 
-            // the window of the capture for the spectrum display (#365): shown when the radio takes less than the whole band, the user can move it
-            SpectrumSetup.ReceiverWindow = () => new SpectrumSetup.ReceiverWindowInfo { CenterMHz = _settings.CenterFrequency / 1000.0, WidthMHz = Capture.SampleRate / 1e6 };
+            // the window of the capture for the spectrum display (#365): shown when the radio takes less than the whole band, the user can move it.
+            // A PlutoSky / LibreSDR over the network takes the whole band: nothing to show, nothing to move.
+            SpectrumSetup.ReceiverWindow = () => _settings.GetProfile().Id == "plutonet" && Capture.SampleRate >= 9e6 ? null :
+                new SpectrumSetup.ReceiverWindowInfo { CenterMHz = _settings.CenterFrequency / 1000.0, WidthMHz = Capture.SampleRate / 1e6 };
             SpectrumSetup.MoveReceiverWindow = centre_mhz => MoveWindow(centre_mhz);
 
             _ts_threads = new TSThread[Tuners];
