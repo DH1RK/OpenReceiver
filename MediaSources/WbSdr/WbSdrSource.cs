@@ -28,14 +28,6 @@ namespace opentuner.MediaSources.WbSdr
             public int Bits;
         }
 
-        // 16 bit at 16 MS/s is not offered: the radios lose samples with it. 8 bit needs the Tezuka firmware.
-        internal static readonly CaptureMode[] CaptureModes = new CaptureMode[]
-        {
-            new CaptureMode { Name = "12 MS/s, 16 bit", SampleRate = 12e6, Bits = 16 },
-            new CaptureMode { Name = "12 MS/s, 8 bit (Tezuka)", SampleRate = 12e6, Bits = 8 },
-            new CaptureMode { Name = "16 MS/s, 8 bit (Tezuka)", SampleRate = 16e6, Bits = 8 },
-        };
-
         private readonly WbSdrSettings _settings;
         private readonly SettingsManager<WbSdrSettings> _settingsManager;
 
@@ -80,8 +72,8 @@ namespace opentuner.MediaSources.WbSdr
 
         public override string GetDescription()
         {
-            return Tuners + " tuners from one SDR on the network (receive only):" + Environment.NewLine +
-                "PlutoSky, LibreSDR or another PlutoSDR compatible" + Environment.NewLine + Environment.NewLine +
+            return Tuners + " tuners from one SDR (receive only):" + Environment.NewLine +
+                "PlutoSky, LibreSDR, PlutoSDR, RTL-SDR, SDRplay, Airspy" + Environment.NewLine + Environment.NewLine +
                 "WB SDR-Receiver by DH1RK - https://github.com/DH1RK/open_tuner" + Environment.NewLine +
                 // the two lines below are required by OnAir (ADDITIONAL-TERMS.md of OnAir), keep them unchanged
                 "Based on OnAir by Kristijonas Adomaitis - https://on-air.dev" + Environment.NewLine +
@@ -95,7 +87,7 @@ namespace opentuner.MediaSources.WbSdr
 
         public override string GetDeviceName()
         {
-            return "SDR " + _settings.SdrAddress;
+            return _settings.GetProfile().Name.Split(',')[0] + " " + _settings.SdrAddress;
         }
 
         // connected: the live window of the SDR (it has a button for the settings), else the settings
@@ -177,9 +169,19 @@ namespace opentuner.MediaSources.WbSdr
             return true;
         }
 
+        // what the capture runs with: the sample rate and width of the settings (#365)
         private CaptureMode Capture
         {
-            get { return CaptureModes[Math.Max(0, Math.Min(CaptureModes.Length - 1, _settings.CaptureMode))]; }
+            get
+            {
+                WbSdrRadioProfile profile = _settings.GetProfile();
+                return new CaptureMode
+                {
+                    Name = _settings.SampleRateMsps.ToString("0.###", System.Globalization.CultureInfo.InvariantCulture) + " MS/s, " + profile.WidthFor(_settings.SampleBits).Name,
+                    SampleRate = _settings.SampleRateMsps * 1e6,
+                    Bits = _settings.SampleBits,
+                };
+            }
         }
 
         public override int Initialize(VideoChangeCallback VideoChangeCB, Control Parent)
@@ -197,9 +199,17 @@ namespace opentuner.MediaSources.WbSdr
 
             // the spectrum display can take the spectrum of the receiver (#334); rate and centre are those of the capture
             double sample_rate_mhz = Capture.SampleRate / 1e6;
-            double center_if_mhz = ((double)_settings.CenterFrequency - _settings.LnbOffset) / 1000.0;
-            SpectrumSetup.ReceiverFeedFactory = setup => new WbSdrSpectrumFeed(GetSpectrum, sample_rate_mhz, center_if_mhz, setup.LnbLoMHz,
-                setup.IioAverageSeconds, setup.IioSmoothBins);
+            SpectrumSetup.ReceiverFeedFactory = setup =>
+            {
+                // the centre is the one of the window now: it may have been moved since the receiver was opened
+                double center_if_mhz = ((double)_settings.CenterFrequency - _settings.LnbOffset) / 1000.0;
+                _spectrum_feed = new WbSdrSpectrumFeed(GetSpectrum, sample_rate_mhz, center_if_mhz, setup.LnbLoMHz, setup.IioAverageSeconds, setup.IioSmoothBins);
+                return _spectrum_feed;
+            };
+
+            // the window of the capture for the spectrum display (#365): shown when the radio takes less than the whole band, the user can move it
+            SpectrumSetup.ReceiverWindow = () => new SpectrumSetup.ReceiverWindowInfo { CenterMHz = _settings.CenterFrequency / 1000.0, WidthMHz = Capture.SampleRate / 1e6 };
+            SpectrumSetup.MoveReceiverWindow = centre_mhz => MoveWindow(centre_mhz);
 
             _ts_threads = new TSThread[Tuners];
             _received_ts = new CircularBuffer[Tuners];
@@ -251,9 +261,15 @@ namespace opentuner.MediaSources.WbSdr
             why = null;
             CaptureMode capture = Capture;
 
+            // where the radio is: a PlutoSDR by its IP address, the others as the driver of the library takes it (device number, host:port)
+            WbSdrRadioProfile profile = _settings.GetProfile();
+            string address = _settings.SdrAddress.Trim();
             var uri = new byte[128];
-            byte[] text = Encoding.ASCII.GetBytes("ip:" + _settings.SdrAddress.Trim());
+            byte[] text = Encoding.ASCII.GetBytes(profile.Library == "pluto" ? "ip:" + address : address);
             Array.Copy(text, uri, Math.Min(text.Length, uri.Length - 1));
+            var radio = new byte[16];
+            byte[] kind = Encoding.ASCII.GetBytes(profile.Library);
+            Array.Copy(kind, radio, Math.Min(kind.Length, radio.Length - 1));
 
             var config = new OtSdrNative.Config
             {
@@ -264,9 +280,10 @@ namespace opentuner.MediaSources.WbSdr
                 sample_bits = capture.Bits,
                 use_gpu = _settings.UseGpu ? 1 : 0,
                 uri = uri,
+                radio = radio,
             };
 
-            Log.Information("WB SDR: opening " + _settings.SdrAddress + ", " + capture.Name + ", centre " + _settings.CenterFrequency +
+            Log.Information("WB SDR: opening " + profile.Name + " " + _settings.SdrAddress + ", " + capture.Name + ", centre " + _settings.CenterFrequency +
                             " kHz, LNB oscillator " + _settings.LnbOffset + " kHz, gain " + _settings.Gain);
 
             var error = new byte[512];
@@ -343,10 +360,13 @@ namespace opentuner.MediaSources.WbSdr
             _symbol_rate[device] = symbol_rate;
             ShowRequested(device);
 
-            // the tuner is set off by the correction of the reference (ppm of the tuner frequency); the displayed frequency stays the nominal one
-            double correction_hz = _settings.FreqCorrectionPpm * ((double)frequency - _settings.LnbOffset) / 1000.0;
+            // a signal outside the window: the window moves to it (as little as needed), the tuners that then lose their signal are set off (#365)
+            // (the automatic tuning does not move it: it only takes signals that are inside)
+            if (symbol_rate > 0 && !SpectrumSetup.AutoTuning && !Fits(frequency, symbol_rate, _settings.CenterFrequency, Capture.SampleRate / 1000.0))
+                MoveWindowTo(frequency, symbol_rate);
+
             OtSdrNative.ots_set_standard(_receiver, device, StandardHint(device, frequency));
-            int result = OtSdrNative.ots_set_channel(_receiver, device, frequency * 1000.0 + correction_hz, symbol_rate * 1000.0);
+            int result = SetChannel(device);
             _refused[device] = null;
 
             if (result != OtSdrNative.Ok)
@@ -357,6 +377,93 @@ namespace opentuner.MediaSources.WbSdr
             }
 
             UpdateTuner(device);
+        }
+
+        // the tuner is set off by the correction of the reference (ppm of the tuner frequency); the displayed frequency stays the nominal one
+        private int SetChannel(int device)
+        {
+            double correction_hz = _settings.FreqCorrectionPpm * ((double)_frequency[device] - _settings.LnbOffset) / 1000.0;
+            return OtSdrNative.ots_set_channel(_receiver, device, _frequency[device] * 1000.0 + correction_hz, _symbol_rate[device] * 1000.0);
+        }
+
+        private WbSdrSpectrumFeed _spectrum_feed;
+
+        // the whole signal (with its roll-off) lies inside the window: the same rule as in the library
+        private static bool Fits(double frequency_khz, double symbol_rate_ks, double center_khz, double rate_khz)
+        {
+            return Math.Abs(frequency_khz - center_khz) + symbol_rate_ks * 1.35 / 2 <= rate_khz / 2;
+        }
+
+        // the window moves just so far that the signal fits in
+        private void MoveWindowTo(uint frequency, uint symbol_rate)
+        {
+            double half = Capture.SampleRate / 2000.0;
+            double signal_half = symbol_rate * 1.35 / 2 + 10;     // 10 kHz of room: the centre is a whole kHz and the signal must not be at the very edge
+            double centre = _settings.CenterFrequency;
+            double target = frequency + signal_half > centre + half ? frequency + signal_half - half : frequency - signal_half + half;
+            // the centre lies on a multiple of 250 kHz (the grid of the 125 kS channels): rounded in the direction of the move, so the signal still fits
+            target = target > centre ? Math.Ceiling(target / 250.0) * 250.0 : Math.Floor(target / 250.0) * 250.0;
+            MoveWindow(target / 1000.0);
+        }
+
+        // Moves the window of the capture so that its centre is at this satellite frequency (MHz), as far as the band allows. The tuners whose
+        // signal is still inside keep running (they lock again), the others are set off and come back when the window covers them again.
+        // false: the window did not move.
+        internal bool MoveWindow(double centre_mhz)
+        {
+            if (_parent != null && _parent.InvokeRequired)
+            {
+                bool moved = false;
+                _parent.Invoke(new Action(() => moved = MoveWindow(centre_mhz)));
+                return moved;
+            }
+
+            double rate_khz = Capture.SampleRate / 1000.0;
+            double centre_khz = Math.Round(centre_mhz * 4.0) * 250.0;      // always on the 250 kHz grid
+            centre_khz = Math.Max(10490500, Math.Min(10499500, centre_khz));      // the centre stays in the band, the window may reach over its edge
+            if ((uint)centre_khz == _settings.CenterFrequency)
+                return false;
+
+            lock (_receiver_lock)
+            {
+                if (_receiver == IntPtr.Zero)
+                    return false;
+
+                int off = OtSdrNative.ots_set_center(_receiver, centre_khz * 1000.0);
+                if (off < 0)
+                {
+                    Log.Warning("WB SDR: the window could not be moved to " + centre_khz + " kHz (" + off + ")");
+                    return false;
+                }
+                Log.Information("WB SDR: window moved to " + centre_khz + " kHz, " + off + " tuner(s) lost their signal");
+            }
+
+            _settings.CenterFrequency = (uint)centre_khz;
+            _settingsManager.SaveSettings(_settings);
+            _spectrum_feed?.SetCenter((centre_khz - _settings.LnbOffset) / 1000.0);
+
+            for (int c = 0; c < Tuners; c++)
+            {
+                if (_symbol_rate[c] == 0)
+                    continue;
+
+                if (Fits(_frequency[c], _symbol_rate[c], centre_khz, rate_khz))
+                {
+                    if (_refused[c] != null && SetChannel(c) == OtSdrNative.Ok)
+                        _refused[c] = null;     // it is covered again
+                }
+                else
+                {
+                    // the signal is not inside the window any more: the tuner stops, its picture goes and the mark in the spectrum too
+                    _refused[c] = "Outside the capture";
+                    SignalLost(c);
+                    SpectrumSetup.ClearTunerMark?.Invoke(c);
+                }
+
+                UpdateTuner(c);
+            }
+
+            return true;
         }
 
         // The standard the receiver searches: Auto looks for both, except in the wideband range of QO-100 (10491 to 10499.5 MHz) where only DVB-S2 is sent
@@ -422,6 +529,9 @@ namespace opentuner.MediaSources.WbSdr
             }
 
             SpectrumSetup.ReceiverFeedFactory = null;
+            SpectrumSetup.ReceiverWindow = null;
+            SpectrumSetup.MoveReceiverWindow = null;
+            _spectrum_feed = null;
 
             if (_live_form != null && !_live_form.IsDisposed)
                 _live_form.Close();

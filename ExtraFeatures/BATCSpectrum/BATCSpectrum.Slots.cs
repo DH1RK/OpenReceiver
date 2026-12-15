@@ -291,7 +291,7 @@ namespace opentuner.ExtraFeatures.BATCSpectrum
         // the signals from left to right to the tuners 1, 2, 3 ...; a further tuner that stands on one of them counts as free
         public void FillFromLeft(bool with_beacon)
         {
-            List<signal.Sig> signals = CurrentSignals().Where(Labelled).Where(s => with_beacon || !signal.IsBeacon(s.frequency))
+            List<signal.Sig> signals = CurrentSignals().Where(Labelled).Where(s => with_beacon || !signal.IsBeacon(s.frequency)).Where(s => !OutsideReceiverWindow(s))
                 .OrderBy(s => s.fft_centre).Take(Math.Min(Math.Min(_tuners, tuner_state.Length), TunerLimit?.Invoke() ?? _tuners)).ToList();
             if (signals.Count == 0)
                 return;

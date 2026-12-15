@@ -2,6 +2,8 @@
 // Copyright (C) 2026 DH1RK
 // Additional attribution term under section 7(b) of the GNU GPL v3: see ADDITIONAL-TERMS.md in this folder.
 
+using System;
+
 namespace opentuner.MediaSources.WbSdr
 {
     public class WbSdrSettings
@@ -11,7 +13,10 @@ namespace opentuner.MediaSources.WbSdr
         public uint LnbOffset = 9750000;            // kHz, LNB oscillator, the same for all tuners
         public uint CenterFrequency = 10494500;     // kHz, centre of the capture (satellite frequency)
 
-        public int CaptureMode = 0;                 // index into WbSdrSource.CaptureModes
+        public int CaptureMode = 0;                 // an older file: 0 = 12 MS/s 16 bit, 1 = 12 MS/s 8 bit, 2 = 16 MS/s 8 bit; taken over by Radio, SampleRateMsps and SampleBits
+        public string Radio = "";                   // the kind of radio (WbSdrRadioProfile.Id), empty in an older file (#365)
+        public double SampleRateMsps = 0;           // capture rate in MS/s, 0 in an older file
+        public int SampleBits = 0;                  // what goes to the library: 16, or 8 (Tezuka firmware), 0 in an older file
         public int LiveOffsetX, LiveOffsetY;        // the WB SDR Live window against its anchor (top right of the tuner properties), changed by moving it
         public int SetupOffsetX, SetupOffsetY;      // and the settings window, opened from the main menu while connected, against the same anchor (#337)
         public double FreqCorrectionPpm = 0;        // correction of the radio's reference for all tuners, ppm of the tuner frequency (Special tab, #336)
@@ -46,10 +51,37 @@ namespace opentuner.MediaSources.WbSdr
         public int[] DefaultBalance = new int[] { 0, 0, 0, 0 };   // -100 left .. 0 centre .. +100 right (#257)
         public bool[] DefaultMuted = new bool[] { true, true, true, true };
 
+        // a method and no property: the settings are saved with all their public properties
+        internal WbSdrRadioProfile GetProfile()
+        {
+            return WbSdrRadioProfile.Find(Radio);
+        }
+
         public void Normalize()
         {
+            // the centre of the capture lies on the 250 kHz grid
+            CenterFrequency = (uint)(Math.Round(CenterFrequency / 250.0) * 250);
+            // a file of an earlier version: the PlutoSDR over the network with the capture mode it had
+            if (string.IsNullOrEmpty(Radio))
+            {
+                Radio = WbSdrRadioProfile.DefaultId;
+                SampleRateMsps = CaptureMode == 2 ? 16 : 12;
+                SampleBits = CaptureMode == 0 ? 16 : 8;
+            }
+
+            WbSdrRadioProfile profile = GetProfile();
+            Radio = profile.Id;
+            if (SampleRateMsps <= 0 || SampleRateMsps > profile.MaxRate)
+                SampleRateMsps = profile.DefaultRate;
+            SampleBits = profile.WidthFor(SampleBits).Bits;
+            if (SdrAddress == null)
+                SdrAddress = profile.DefaultAddress;
+
             if (TunerCount < 1 || TunerCount > MaxTuners)
                 TunerCount = 4;
+            TunerCount = Math.Min(TunerCount, profile.MaxTuners);   // what fits into the window of the radio
+            SampleRateMsps = Math.Min(SampleRateMsps, profile.MaxRate);
+            SampleBits = profile.WidthFor(SampleBits).Bits;     // a width the radio does not offer becomes its own
 
             DefaultFrequency = Fill(DefaultFrequency, 10491500u);
             DefaultSR = Fill(DefaultSR, 0u);

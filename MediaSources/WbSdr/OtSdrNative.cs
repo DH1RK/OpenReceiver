@@ -14,7 +14,7 @@ namespace opentuner.MediaSources.WbSdr
     // PlutoSDR compatible radio. The DLL and the libraries it needs are in the otsdr\ folder next to the program.
     internal static class OtSdrNative
     {
-        public const int ApiVersion = 7;
+        public const int ApiVersion = 8;
 
         public const int Ok = 0;
         public const int ErrorArgument = -1;
@@ -34,6 +34,8 @@ namespace opentuner.MediaSources.WbSdr
             public int use_gpu;
             [MarshalAs(UnmanagedType.ByValArray, SizeConst = 128)]
             public byte[] uri;
+            [MarshalAs(UnmanagedType.ByValArray, SizeConst = 16)]
+            public byte[] radio;            // the kind of radio: "pluto", "rtlsdr", "rtltcp", "sdrplay", "airspy"; empty: "pluto"
         }
 
         [StructLayout(LayoutKind.Sequential)]
@@ -129,6 +131,11 @@ namespace opentuner.MediaSources.WbSdr
         // the standard a channel searches: 0 automatic, 1 DVB-S only, 2 DVB-S2 only; takes effect at once and stays for the channels set up later (#336)
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
         public static extern int ots_set_standard(IntPtr receiver, int channel, int standard);
+
+        // moves the window of the capture while the receiver runs (#365): the channels that still fit are restarted, the others are switched off.
+        // Returns the number of channels that were switched off, or a negative error code.
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern int ots_set_center(IntPtr receiver, double center_freq);
 
         // changes the gain while the receiver runs: gain_db >= 0 by hand, below 0 the AGC of the radio (#325)
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]

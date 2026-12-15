@@ -41,9 +41,10 @@ namespace opentuner.MediaSources.WbSdr
 
             comboTunerCount.DropDownStyle = ComboBoxStyle.DropDownList;
             comboTunerCount.Width = 80;
-            for (int count = 1; count <= WbSdrSource.MaxTuners; count++)
+            int most = Math.Min(WbSdrSource.MaxTuners, _settings.GetProfile().MaxTuners);      // what fits into the window of the SDR (#365)
+            for (int count = 1; count <= most; count++)
                 comboTunerCount.Items.Add(count.ToString());
-            comboTunerCount.SelectedIndex = Math.Max(0, Math.Min(WbSdrSource.MaxTuners, _settings.TunerCount) - 1);
+            comboTunerCount.SelectedIndex = Math.Max(0, Math.Min(most, _settings.TunerCount) - 1);
             AddWide(layout, NewLabel("Tuners (from the next connect)"), 3);
             AddWide(layout, comboTunerCount, 2);
 

@@ -74,6 +74,20 @@ namespace opentuner.ExtraFeatures.BATCSpectrum
             }
         }
 
+        // every channel of the bandplan with its centre frequency in MHz (downlink), "C4" and so on, by ascending frequency (#365)
+        public static List<KeyValuePair<string, double>> All()
+        {
+            Load();
+
+            lock (_lock)
+            {
+                var list = new List<KeyValuePair<string, double>>();
+                for (int i = 0; i < _channels.Count && i < _labels.Length; i++)
+                    list.Add(new KeyValuePair<string, double>(_labels[i], Convert.ToDouble(_channels[i].Element("x-freq").Value, CultureInfo.InvariantCulture)));
+                return list.OrderBy(c => c.Value).ThenBy(c => c.Key, StringComparer.Ordinal).ToList();
+            }
+        }
+
         private static void Load()
         {
             lock (_lock)

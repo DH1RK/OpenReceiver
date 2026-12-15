@@ -801,15 +801,34 @@ namespace opentuner.MediaSources.WbSdr
             string gain = radio.gain_db > -999 ? radio.gain_db.ToString("0") + " dB" : "-";
             string capture = (radio.sample_rate / 1e6).ToString("0.#") + " MS/s, " + radio.sample_bits + " bit";
 
+            // what the radio does not do of what was asked: fewer samples than the rate (the link is too slow: the spectrum and the decoding suffer) or
+            // another width than chosen (the firmware does not offer 8 bit)
+            string trouble = "";
+            if (receiving && !double.IsNaN(_rate_msps) && radio.sample_rate > 0 && _rate_msps < radio.sample_rate / 1e6 * 0.92)
+                trouble = "only " + _rate_msps.ToString("0.0") + " of " + (radio.sample_rate / 1e6).ToString("0.#") + " MS/s arrive - the link is too slow, samples are missing: lower the sample rate";
+            else if (_settings.SampleBits == 8 && radio.sample_bits == 16 && _settings.GetProfile().Library == "pluto")
+                trouble = "8 bit is not offered by the firmware, running with 16 bit";
+            bool missing = trouble.StartsWith("only", StringComparison.Ordinal);
+            if (trouble != _last_trouble)
+            {
+                _last_trouble = trouble;
+                if (trouble.Length > 0)
+                    Log.Warning("WB SDR: " + trouble);
+            }
+
             // the line of the Properties
             string line = (radio.sample_rate / 1e6).ToString("0.#") + " MS/s | " + gain + (automatic ? " AGC" : "") + " | " + (radio.peak_dbfs > -199 ? radio.peak_dbfs.ToString("0") + " dBFS" : "-");
             if (overload)
                 line += " | OVERLOAD";
             else if (!receiving)
                 line += " | no samples";
+            else if (missing)
+                line += " | SAMPLES MISSING";
+            else if (trouble.Length > 0)
+                line += " | 16 bit";
             _source_properties.UpdateValue("sdr_line", line);
             UpdateDetails(radio);
-            _source_properties.UpdateColor("sdr_line", !receiving || overload ? Color.PaleVioletRed : high ? Color.Orange : Color.PaleGreen);
+            _source_properties.UpdateColor("sdr_line", !receiving || overload || missing ? Color.PaleVioletRed : high || trouble.Length > 0 ? Color.Orange : Color.PaleGreen);
 
             if (_live_form != null && !_live_form.IsDisposed)
             {
@@ -818,8 +837,8 @@ namespace opentuner.MediaSources.WbSdr
                     Address = _settings.SdrAddress,
                     Capture = capture,
                     Range = ((_settings.CenterFrequency - half_width_khz) / 1000.0).ToString("N1") + " - " + ((_settings.CenterFrequency + half_width_khz) / 1000.0).ToString("N1") + " MHz",
-                    State = note.Length > 0 ? note : receiving ? "Receiving" : "No samples",
-                    StateColor = receiving ? Color.PaleGreen : Color.PaleVioletRed,
+                    State = note.Length > 0 ? note : !receiving ? "No samples" : trouble.Length > 0 ? trouble : "Receiving",
+                    StateColor = !receiving || missing ? Color.PaleVioletRed : trouble.Length > 0 ? Color.Orange : Color.PaleGreen,
                     Gain = gain + (automatic ? " (AGC)" : " (manual)"),
                     Level = level,
                     LevelColor = level_color,
@@ -845,6 +864,7 @@ namespace opentuner.MediaSources.WbSdr
         private ulong _rate_samples;                    // start of the measurement of the sample rate
         private long _rate_since;
         private double _rate_msps = double.NaN;
+        private string _last_trouble = "";
         private TimeSpan _cpu_time;
 
         private void ToggleDetails(bool open)
@@ -891,7 +911,7 @@ namespace opentuner.MediaSources.WbSdr
             _source_properties.UpdateValue("sdr_model", box == null || box.Model.Length == 0 ? "-" : box.Model.Split('(')[0].Trim());
             _source_properties.UpdateValue("sdr_firmware", box == null || box.Firmware.Length == 0 ? "-" : box.Firmware);
 
-            if (_details_open && now >= _box_next && System.Threading.Interlocked.CompareExchange(ref _box_reading, 1, 0) == 0)
+            if (_details_open && _settings.GetProfile().HasBoxInfo && now >= _box_next && System.Threading.Interlocked.CompareExchange(ref _box_reading, 1, 0) == 0)
             {
                 _box_next = now + BoxIntervalMs;
                 SdrBoxInfo reader = _box ?? (_box = new SdrBoxInfo(_settings.SdrAddress));
