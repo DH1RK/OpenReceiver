@@ -348,10 +348,10 @@ namespace opentuner.ExtraFeatures.BATCSpectrum
             return float.IsNaN(s.dbb) ? "" : s.dbb.ToString("0.0", System.Globalization.CultureInfo.InvariantCulture) + "dBb";
         }
 
-        // a signal that gets a label (weaker ones are only drawn, unless a tuner is on them)
+        // a signal that gets a label (weaker ones are only drawn, unless a tuner is on them; notched and blacklisted ones are left out, also by the automatics)
         private bool Labelled(signal.Sig s)
         {
-            return TunerOnSignal(s) >= 0 || (!Notched(s) && (float.IsNaN(s.dbb) || s.dbb >= spectrumSettings.threshold));
+            return TunerOnSignal(s) >= 0 || (!Notched(s) && !Blacklisted(s) && (float.IsNaN(s.dbb) || s.dbb >= spectrumSettings.threshold));
         }
 
         // ---- the texts of the signals: at the bottom, in the last rows of the grid ----

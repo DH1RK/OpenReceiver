@@ -31,6 +31,16 @@ namespace opentuner.ExtraFeatures.BATCSpectrum
         // station names that are not shown and not tuned by the automatics (the "BL" button of the tuner bar): "*" stands for any text, case is ignored
         public List<string> blacklist = new List<string>();
 
+        // where a blacklisted station was read (its name is only known when a tuner decodes it): the channel with its width is left out like a notch
+        // as long as the name is on the list, also after a restart
+        public class BlackZone
+        {
+            public string Name;
+            public double MHz;
+            public double WidthMHz;
+        }
+        public List<BlackZone> blacklistZones = new List<BlackZone>();
+
         // 0 classic, 1 classic + line, 2 box from top to line, 3 box from line to bottom, 4 line
         public int overPowerIndicatorLayout = 0;
 
