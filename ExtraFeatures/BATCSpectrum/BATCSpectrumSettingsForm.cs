@@ -11,31 +11,6 @@ namespace opentuner.ExtraFeatures.BATCSpectrum
     {
         private const int TuneModeTimed = BATCSpectrumSettings.ModeAutoTimed;
 
-        // how the tuning modes work, shown at the right of the settings
-        private static readonly string ModeHelp = string.Join(Environment.NewLine, new[]
-        {
-            "A free signal is one that no other tuner is on (the signal of a manual tuner counts as taken). Only signals of at least the threshold are used. Once a second at most one tuner is switched, RX 1 first.",
-            "",
-            "Manual",
-            "Nothing happens by itself.",
-            "",
-            "Auto (Hold): stay with the station",
-            "- No signal yet (e.g. after the start): the free signal with the highest level.",
-            "- The signal is there: the tuner stays on it.",
-            "- The signal is gone: it waits for the Hold Time for the signal to come back, then takes the free signal nearest to its last frequency (up or down).",
-            "- Never the beacon.",
-            "",
-            "Auto (Next new): stay, but look for new stations",
-            "- Like Hold.",
-            "- Also: after the Timed interval on the same signal it goes to the nearest free signal without callsign (not decoded yet), if there is one; otherwise it stays.",
-            "- Never the beacon.",
-            "",
-            "Auto (Timed): step through the signals",
-            "- No signal yet: the free signal with the lowest frequency.",
-            "- Every Timed interval, or at once when the signal is gone: the next free signal above the current frequency; after the highest one it starts again at the lowest.",
-            "- The beacon only with Avoid Beacon off."
-        });
-
         private readonly BATCSpectrumSettings spectrumSettings;
         private readonly ComboBox[] tuneModes;
         private readonly CheckBox[] avoidBeacons;
@@ -47,11 +22,11 @@ namespace opentuner.ExtraFeatures.BATCSpectrum
             spectrumSettings = _spectrumSettings;
             sourceLnbLo = _sourceLnbLo;
             InitializeComponent();
+            ShrinkTuningGroup();
             BuildSourceGroup();
             DarkTheme.ApplyDialog(this);
             LayoutSourceGroup();
 
-            textModeHelp.Text = ModeHelp;
 
             tuneModes = new[] { tuneMode1, tuneMode2, tuneMode3, tuneMode4 };
             avoidBeacons = new[] { avoidBeacon1, avoidBeacon2, avoidBeacon3, avoidBeacon4 };
@@ -113,7 +88,7 @@ namespace opentuner.ExtraFeatures.BATCSpectrum
         {
             startSetups.Clear();
             comboSource.Items.Clear();
-            foreach (int setup in new[] { SpectrumSetup.Default, SpectrumSetup.OtherBridge, SpectrumSetup.IioDevice })
+            foreach (int setup in new[] { SpectrumSetup.Default, SpectrumSetup.Receiver, SpectrumSetup.OtherBridge, SpectrumSetup.IioDevice })
             {
                 if (!IsSetupUsed(setup))
                     continue;
@@ -138,7 +113,8 @@ namespace opentuner.ExtraFeatures.BATCSpectrum
 
         private static string SetupName(int setup)
         {
-            return setup == SpectrumSetup.OtherBridge ? "Other bridge (URL)" : setup == SpectrumSetup.IioDevice ? "ADI Pluto (libiio)" : "Default (BATC server)";
+            return setup == SpectrumSetup.OtherBridge ? "RPi bridge (URL)" : setup == SpectrumSetup.IioDevice ? "Separate RX: ADI Pluto (libiio)"
+                : setup == SpectrumSetup.Receiver ? "Receiver (WB SDR source: RX and spectrum)" : "Default (BATC server)";
         }
 
         // The fallback list offers None and every setup except the one chosen as start (#235); `keep` is the fallback to select again if it is still offered.
@@ -149,7 +125,7 @@ namespace opentuner.ExtraFeatures.BATCSpectrum
             comboFallback.Items.Clear();
             fallbackSetups.Add(NoFallback);
             comboFallback.Items.Add("None");
-            foreach (int setup in new[] { SpectrumSetup.Default, SpectrumSetup.OtherBridge, SpectrumSetup.IioDevice })
+            foreach (int setup in new[] { SpectrumSetup.Default, SpectrumSetup.Receiver, SpectrumSetup.OtherBridge, SpectrumSetup.IioDevice })
             {
                 if (setup == start || !IsSetupUsed(setup))
                     continue;
@@ -182,8 +158,8 @@ namespace opentuner.ExtraFeatures.BATCSpectrum
 
             // what a part of the settings is for: every source, or one of them
             headingGeneral = new Label { Text = "General (every source)", AutoSize = true };
-            headingIio = new Label { Text = "ADI Pluto (libiio)", AutoSize = true };
-            headingBridge = new Label { Text = "Other bridge (URL)", AutoSize = true };
+            headingIio = new Label { Text = "Separate RX: ADI Pluto (libiio)", AutoSize = true };
+            headingBridge = new Label { Text = "RPi bridge (URL)", AutoSize = true };
 
             // general
             labelSource = new Label { Text = "Spectrum at start:", AutoSize = true };
@@ -206,7 +182,7 @@ namespace opentuner.ExtraFeatures.BATCSpectrum
             txtRange = new TextBox { Width = 50, MaxLength = 5 };
             labelRangeIio = new Label { Text = "ADI Pluto:", AutoSize = true };
             txtRangeIio = new TextBox { Width = 50, MaxLength = 5 };
-            labelRangeBridge = new Label { Text = "Other bridge:", AutoSize = true };
+            labelRangeBridge = new Label { Text = "RPi bridge:", AutoSize = true };
             txtRangeBridge = new TextBox { Width = 50, MaxLength = 5 };
 
             // ADI Pluto (libiio)
@@ -232,16 +208,16 @@ namespace opentuner.ExtraFeatures.BATCSpectrum
             txtSpectrumUrl = new TextBox { Width = 440 };
 
             var tips = new ToolTip { AutoPopDelay = 30000 };
-            tips.SetToolTip(comboSource, "Where the QO-100 spectrum comes from when OpenReceiver starts: the BATC server, a bridge on another machine (URL), " +
-                                         "or an ADI Pluto read over libiio. The ADI Pluto shows the dBb (switch in its section) and the overpower, " +
-                                         "the other bridge neither.");
-            tips.SetToolTip(comboFallback, "The setup OpenReceiver switches to when the first one gives no spectrum for 15 seconds, e.g. the ADI Pluto if the BATC server is down. " +
+            tips.SetToolTip(comboSource, "Where the QO-100 spectrum comes from when OpenReceiver starts: the BATC server, a bridge on a Raspberry Pi (URL, e.g. an RTL-SDR scan), the spectrum of the WB SDR receiver (the radio that receives, only with the WB SDR source) " +
+                                         "or a separate RX: an ADI Pluto read over libiio (for the sources with hardware tuners, MiniTiouner, PicoTuner, Longmynd, WinterHill). The ADI Pluto shows the dBb (switch in its section) and the overpower, " +
+                                         "the RPi bridge neither.");
+            tips.SetToolTip(comboFallback, "The setup OpenReceiver switches to when the first one gives no spectrum for 15 seconds, e.g. the spectrum of the WB SDR receiver or a separate RX if the BATC server is down. " +
                                            "It does not switch back by itself (right click on the source name in the spectrum).");
             tips.SetToolTip(txtRange, "Vertical range of the spectrum in dB above the noise floor (5 to 60, default 15). A smaller value gives the signals more room, " +
-                                      "the floor stays where it is. This is the value of the BATC server; the ADI Pluto and the other bridge have their own.");
+                                      "the floor stays where it is. This is the value of the BATC server; the other sources have their own.");
             var other_range_tip = "Range (dB) of this source, like the one of the BATC server. The signals of a source stand at another height (noise floor, " +
                                   "antenna, LNB), so every source has its own value; the one of the source that is shown is used (also after a switch to the fallback). " +
-                                  "Defaults: BATC server 15, ADI Pluto 16.4, other bridge 17.";
+                                  "Defaults: BATC server 15, ADI Pluto 16.4, RPi bridge 17.";
             tips.SetToolTip(txtRangeIio, other_range_tip);
             tips.SetToolTip(txtRangeBridge, other_range_tip);
             tips.SetToolTip(txtView, "QO-100 frequency (RF, MHz, decimals allowed) in the middle of the view of the ADI Pluto: its receiver LO is this value minus the LNB LO. " +
@@ -379,14 +355,14 @@ namespace opentuner.ExtraFeatures.BATCSpectrum
             bool spectrum_url_set = BATCSpectrumSettings.UrlIsSet(spectrum_url);      // false for empty and for the placeholder <rpi-ip> (also the old <raspberry-pi>)
             if (spectrum_url_set && (!Uri.TryCreate(spectrum_url, UriKind.Absolute, out Uri spectrum_uri) || (spectrum_uri.Scheme != "ws" && spectrum_uri.Scheme != "wss")))
             {
-                MessageBox.Show("The URL of the other bridge is invalid. It must start with ws:// or wss://");
+                MessageBox.Show("The URL of the RPi bridge is invalid. It must start with ws:// or wss://");
                 return;
             }
             int spectrum_start = SelectedStart;
             int spectrum_fallback = SelectedFallback;      // -1 = none
             if ((spectrum_start == SpectrumSetup.OtherBridge || spectrum_fallback == SpectrumSetup.OtherBridge) && !spectrum_url_set)
             {
-                MessageBox.Show("The setup 'Other bridge' needs the address of the bridge: replace <rpi-ip> in the URL by its name or IP address");
+                MessageBox.Show("The setup 'RPi bridge' needs the address of the bridge: replace <rpi-ip> in the URL by its name or IP address");
                 return;
             }
             if (!ParseNumber(txtView.Text, out double view_mhz) || (view_mhz != 0 && (view_mhz < 10400 || view_mhz > 10600)))
@@ -443,7 +419,7 @@ namespace opentuner.ExtraFeatures.BATCSpectrum
             }
             if (!ParseNumber(txtRangeBridge.Text, out double range_bridge_db) || range_bridge_db < 5 || range_bridge_db > 60)
             {
-                MessageBox.Show("The range of the other bridge must be between 5 and 60 dB");
+                MessageBox.Show("The range of the RPi bridge must be between 5 and 60 dB");
                 return;
             }
 
@@ -464,12 +440,7 @@ namespace opentuner.ExtraFeatures.BATCSpectrum
             spectrumSettings.rangeIioDb = range_iio_db;
             spectrumSettings.rangeBridgeDb = range_bridge_db;
 
-            for (int i = 0; i < tuneModes.Length; i++)
-            {
-                spectrumSettings.tuneMode[i] = tuneModes[i].SelectedIndex;
-                spectrumSettings.avoidBeacon[i] = avoidBeacons[i].Checked;
-            }
-
+            // (the tuning mode of every tuner is not set here any more: the tuners are chosen with Dyn and Auto of the menu bar and the menu of the spectrum)
             spectrumSettings.threshold = Convert.ToSingle(thresholdValue.Value);
             spectrumSettings.autoHoldTimeValue = Convert.ToInt32(autoHoldTimeValue.Value);
             spectrumSettings.autoTuneTimeValue = Convert.ToInt32(autoTuneTimeValue.Value);
@@ -508,6 +479,30 @@ namespace opentuner.ExtraFeatures.BATCSpectrum
         private static bool ParseNumber(string text, out double value)
         {
             return double.TryParse(text.Trim().Replace(',', '.'), NumberStyles.Float, CultureInfo.InvariantCulture, out value);
+        }
+
+        // The tuning mode per tuner (RX 1 to 4) is not offered any more: Dyn and Auto of the menu bar and the menu of the spectrum choose the tuners (#337).
+        // What stays of the group is the threshold; the groups below move up.
+        private void ShrinkTuningGroup()
+        {
+            foreach (Control c in new Control[] { labelRx1, labelRx2, labelRx3, labelRx4, tuneMode1, tuneMode2, tuneMode3, tuneMode4,
+                                                  avoidBeacon1, avoidBeacon2, avoidBeacon3, avoidBeacon4 })
+                c.Visible = false;
+
+            groupTuningMode.Text = "Auto tuning";
+            foreach (Control c in new Control[] { labelThreshold, thresholdValue, labelThresholdUnit })
+                c.Top = 26;
+            groupTuningMode.Height = 62;
+
+            int moved = groupTimer.Top - (groupTuningMode.Bottom + 6);
+            groupTimer.Top -= moved;
+            groupOverpowerLayout.Top -= moved;
+            ClientSize = new Size(ClientSize.Width, ClientSize.Height - moved);
+
+            textModeHelp.Text = "Auto tuning: Dyn and Auto in the menu bar choose which signals the tuners take; the right click in the spectrum sets a tuner or a notch.\r\n\r\n" +
+                                "Threshold: only signals of at least this level (dBb, relative to the beacon) are used by the automatic.\r\n\r\n" +
+                                "Hold time: how long a tuner waits for its signal to come back before it takes another one.\r\n\r\n" +
+                                "Timed interval: after this time on the same signal the automatic may go on to the next one.";
         }
 
         // "Avoid Beacon" can only be chosen for Auto (Timed): Manual does not tune, the other Auto modes never go to the beacon

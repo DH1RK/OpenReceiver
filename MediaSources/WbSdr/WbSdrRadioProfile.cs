@@ -28,6 +28,8 @@ namespace opentuner.MediaSources.WbSdr
         public Width[] Widths;
         public int MaxTuners;       // that fit into the window at the usual rates
         public int DefaultTuners;
+        public int DefaultGain = 28;       // dB, what the gain is set to for this radio
+        public bool AllowAutomaticGain = true;       // the AGC of the radio may be switched on (not with an RTL-SDR: its gain steps are rough and its AGC is poor)
         public bool HasBoxInfo;     // the model, firmware and temperatures can be read (PlutoSDR over libiio)
 
         public const string DefaultId = "plutonet";
@@ -51,17 +53,17 @@ namespace opentuner.MediaSources.WbSdr
             },
             new WbSdrRadioProfile
             {
-                Id = "rtlsdr", Library = "rtlsdr", Name = "RTL-SDR (USB), experimental", AddressLabel = "Device number", DefaultAddress = "0",
-                DefaultRate = 2.4, MaxRate = 3.2, OrangeAbove = 2.6, RedAbove = 3.0,
+                Id = "rtlsdr", Library = "rtlsdr", Name = "RTL-SDR (USB)", AddressLabel = "Device number", DefaultAddress = "0",
+                DefaultRate = 2.4, MaxRate = 2.5, OrangeAbove = 2.4, RedAbove = 2.5,
                 Widths = new[] { new Width { Name = "8 bit (the stick's own width)", Bits = 16 } },
-                MaxTuners = 2, DefaultTuners = 1
+                MaxTuners = 4, DefaultTuners = 2, DefaultGain = 10, AllowAutomaticGain = false
             },
             new WbSdrRadioProfile
             {
                 Id = "rtltcp", Library = "rtltcp", Name = "RTL-SDR via rtl_tcp, experimental", AddressLabel = "rtl_tcp (host:port)", DefaultAddress = "127.0.0.1:1234",
-                DefaultRate = 2.4, MaxRate = 3.2, OrangeAbove = 2.6, RedAbove = 3.0,
+                DefaultRate = 2.4, MaxRate = 2.5, OrangeAbove = 2.4, RedAbove = 2.5,
                 Widths = new[] { new Width { Name = "8 bit (the stick's own width)", Bits = 16 } },
-                MaxTuners = 2, DefaultTuners = 1
+                MaxTuners = 4, DefaultTuners = 2, DefaultGain = 10, AllowAutomaticGain = false
             },
             new WbSdrRadioProfile
             {

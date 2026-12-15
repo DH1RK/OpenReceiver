@@ -681,8 +681,6 @@ namespace opentuner.ExtraFeatures.BATCSpectrum
         {
             try
             {
-              lock (_draw_lock)
-              {
                 height = Math.Max(_spectrum.Height, MinHeight);
                 UpdateScale();
                 bmp2 = new Bitmap(_spectrum.Width, bandplan_height);     //bandplan
@@ -694,7 +692,6 @@ namespace opentuner.ExtraFeatures.BATCSpectrum
                 {
                     drawspectrum_bandplan();
                 }
-              }
             }
             catch (Exception ex)
             {
@@ -952,19 +949,19 @@ namespace opentuner.ExtraFeatures.BATCSpectrum
             menu.Items.Add(new ToolStripLabel("Spectrum source"));
             menu.Items.Add(new ToolStripSeparator());
 
-            string iio_text = "ADI Pluto (" + iio_uri_text() + ")" + (setup.Mode == SpectrumSetup.IioDevice && !web_socket.connected ? " - not running" : "");
+            string iio_text = "Separate RX: ADI Pluto (" + iio_uri_text() + ")" + (setup.Mode == SpectrumSetup.IioDevice && !web_socket.connected ? " - not running" : "");
             var items = new (int mode, string text)[]
             {
                 (SpectrumSetup.Default, "Default (BATC)"),
-                (SpectrumSetup.OtherBridge, "Other bridge (" + other_url_text() + ")"),
+                (SpectrumSetup.OtherBridge, "RPi bridge (" + other_url_text() + ")"),
                 (SpectrumSetup.IioDevice, iio_text),
                 (SpectrumSetup.Receiver, "Receiver (WB SDR)" + (setup.Mode == SpectrumSetup.Receiver && !web_socket.connected ? " - not running" : ""))
             };
             foreach (var item in items)
             {
                 int mode = item.mode;
-                if ((mode == SpectrumSetup.IioDevice || mode == SpectrumSetup.OtherBridge) && SpectrumSetup.ReceiverAvailable)
-                    continue;       // beside the WB SDR source its own spectrum is used: the ADI Pluto would read the same radio a second time, a bridge is not needed (#334)
+                if (mode == SpectrumSetup.IioDevice && SpectrumSetup.ReceiverAvailable)
+                    continue;       // beside the WB SDR source the ADI Pluto would read the same radio a second time (#334): its own spectrum is offered instead
                 if (setup.Mode != mode && !spectrumSettings.IsSetupEnabled(mode))
                     continue;       // a source that is not used (#242), unless it is the one that is shown
                 var entry = new ToolStripMenuItem(item.text) { Checked = setup.Mode == mode };
@@ -1010,18 +1007,23 @@ namespace opentuner.ExtraFeatures.BATCSpectrum
             return made;
         }
 
-        // With the WB SDR source its own spectrum is the standard (#334): the ADI Pluto would fetch the samples from the same radio a
-        // second time and disturb the reception, and a bridge is not needed. BATC stays a choice of the menu for the running session.
+        // The "Spectrum at start" of the settings is used with the WB SDR source too (BATC is the default, the spectrum of the receiver is the
+        // fallback or a choice of the menu). Only the ADI Pluto (libiio) would fetch the samples from the same radio a second time and disturb
+        // the reception (#334): that one becomes the spectrum of the receiver.
         private static int EffectiveSetup(int mode)
         {
-            return SpectrumSetup.ReceiverAvailable ? SpectrumSetup.Receiver : mode;
+            if (mode == SpectrumSetup.Receiver && !SpectrumSetup.ReceiverAvailable)
+                return SpectrumSetup.Default;       // the spectrum of the receiver exists with the WB SDR source only
+            return SpectrumSetup.ReceiverAvailable && mode == SpectrumSetup.IioDevice ? SpectrumSetup.Receiver : mode;
         }
 
         private SpectrumSetup MakeFallback()
         {
             var made = spectrumSettings.BuildFallback();
-            if (made != null && SpectrumSetup.ReceiverAvailable && (made.Mode == SpectrumSetup.IioDevice || made.Mode == SpectrumSetup.OtherBridge))
-                made = spectrumSettings.BuildSetup(SpectrumSetup.Default);      // not the ADI Pluto or a bridge beside the WB SDR (#334)
+            if (made != null && made.Mode == SpectrumSetup.Receiver && !SpectrumSetup.ReceiverAvailable)
+                return null;        // the spectrum of the receiver exists with the WB SDR source only
+            if (made != null && SpectrumSetup.ReceiverAvailable && made.Mode == SpectrumSetup.IioDevice)
+                made = spectrumSettings.BuildSetup(SpectrumSetup.Receiver);      // not the ADI Pluto beside the WB SDR (#334): its own spectrum
             if (made != null)
                 made.LnbLoMHz = ResolveLnbLoMhz();
             return made;
@@ -1032,7 +1034,7 @@ namespace opentuner.ExtraFeatures.BATCSpectrum
         {
             if (mode == SpectrumSetup.OtherBridge && !BATCSpectrumSettings.UrlIsSet(spectrumSettings.spectrumUrl))
             {
-                MessageBox.Show("Enter the URL of the other bridge in the BATC spectrum settings first.");
+                MessageBox.Show("Enter the URL of the RPi bridge in the BATC spectrum settings first.");
                 return;
             }
             if (mode == SpectrumSetup.IioDevice && !BATCSpectrumSettings.IioUriIsSet(spectrumSettings.iioUri))
@@ -1067,16 +1069,7 @@ namespace opentuner.ExtraFeatures.BATCSpectrum
 
         }
 
-        // the spectrum is drawn on the thread of the data (WebSocket or the radio) while the window size changes on the UI thread
-        private readonly object _draw_lock = new object();
-
         private void drawspectrum(UInt16[] fft_data)
-        {
-            lock (_draw_lock)
-                DrawSpectrumLocked(fft_data);
-        }
-
-        private void DrawSpectrumLocked(UInt16[] fft_data)
         {
             try
             {

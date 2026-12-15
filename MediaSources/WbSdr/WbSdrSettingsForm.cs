@@ -306,6 +306,8 @@ namespace opentuner.MediaSources.WbSdr
                 return;
             }
 
+            if (_settings.Radio != _profile.Id)
+                _settings.Gain = _profile.DefaultGain;     // another radio: its own gain to start from
             _settings.Radio = _profile.Id;
             _settings.SampleRateMsps = rate;
             _settings.SampleBits = _profile.Widths[Math.Max(0, comboSampleWidth.SelectedIndex)].Bits;

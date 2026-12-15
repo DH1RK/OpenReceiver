@@ -960,7 +960,7 @@ namespace opentuner.MediaSources.WbSdr
                 return;
             }
 
-            _live_form = new WbSdrLiveForm(SetGain, Tuners);
+            _live_form = new WbSdrLiveForm(SetGain, Tuners, _settings.GetProfile().AllowAutomaticGain);
             _live_form.FormClosed += (sender, e) => _live_form = null;
             _live_form.FormClosing += (sender, e) =>
             {

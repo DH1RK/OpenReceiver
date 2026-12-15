@@ -84,6 +84,8 @@ namespace opentuner.MediaSources.WbSdr
                 TunerCount = 4;
             TunerCount = Math.Min(TunerCount, profile.MaxTuners);   // what fits into the window of the radio
             SampleRateMsps = Math.Min(SampleRateMsps, profile.MaxRate);
+            if (Gain < 0 && !profile.AllowAutomaticGain)
+                Gain = profile.DefaultGain;
             SampleBits = profile.WidthFor(SampleBits).Bits;     // a width the radio does not offer becomes its own
 
             DefaultFrequency = Fill(DefaultFrequency, 10491500u);

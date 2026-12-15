@@ -125,6 +125,16 @@ namespace opentuner.MediaSources.WbSdr
 
         // While connected the window stands where WB SDR Live stands (top right of the tuner properties) and remembers
         // where it was moved to; before that it is centred on the screen.
+        // the radio, address, rate and width the receiver was opened with: a change of them applies at the next connect only
+        private string _opened_with;
+
+        private string SettingsOfRadio()
+        {
+            WbSdrRadioProfile profile = _settings.GetProfile();
+            return profile.Id + "|" + _settings.SdrAddress.Trim() + "|" + _settings.SampleRateMsps.ToString("0.###", System.Globalization.CultureInfo.InvariantCulture) + "|"
+                + profile.WidthFor(_settings.SampleBits).Bits + "|" + _settings.LnbOffset;
+        }
+
         private void ShowSettingsDialog()
         {
             using (var settingsForm = new WbSdrSettingsForm(_settings, ShowTunerSettingsDialog))
@@ -144,6 +154,10 @@ namespace opentuner.MediaSources.WbSdr
 
                 if (changed || placed)
                     _settingsManager.SaveSettings(_settings);
+
+                if (changed && _receiver != IntPtr.Zero && _opened_with != null && _opened_with != SettingsOfRadio())
+                    MessageBox.Show("The new radio settings (SDR, address, sample rate, width) apply the next time you connect. The receiver keeps running with the old ones until then.",
+                        "WB SDR-Receiver", MessageBoxButtons.OK, MessageBoxIcon.Information);
             }
         }
 
@@ -283,6 +297,7 @@ namespace opentuner.MediaSources.WbSdr
                 radio = radio,
             };
 
+            _opened_with = profile.Id + "|" + _settings.SdrAddress.Trim() + "|" + _settings.SampleRateMsps.ToString("0.###", System.Globalization.CultureInfo.InvariantCulture) + "|" + capture.Bits + "|" + _settings.LnbOffset;
             Log.Information("WB SDR: opening " + profile.Name + " " + _settings.SdrAddress + ", " + capture.Name + ", centre " + _settings.CenterFrequency +
                             " kHz, LNB oscillator " + _settings.LnbOffset + " kHz, gain " + _settings.Gain);
 

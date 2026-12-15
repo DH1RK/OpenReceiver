@@ -63,8 +63,8 @@ namespace opentuner
             {
                 switch (Mode)
                 {
-                    case OtherBridge: return "Bridge (" + Url + ")";
-                    case IioDevice: return "ADI Pluto (" + (string.IsNullOrWhiteSpace(IioUri) ? "no address" : IioUri) + ")";
+                    case OtherBridge: return "RPi bridge (" + Url + ")";
+                    case IioDevice: return "Separate RX: ADI Pluto (" + (string.IsNullOrWhiteSpace(IioUri) ? "no address" : IioUri) + ")";
                     case Receiver: return "Receiver (WB SDR)";
                     default: return "BATC";
                 }
