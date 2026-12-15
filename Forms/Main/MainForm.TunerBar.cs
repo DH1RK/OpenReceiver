@@ -91,6 +91,12 @@ namespace opentuner
             int width = menuStrip1.ClientSize.Width - menuStrip1.Padding.Horizontal - before - after - lead - 16;
             bool layout_choice = videoSource?.VideoLayoutChoice == true;
             int layout = layout_choice ? _settings.video_layout : 0;
+            int scan = batc_spectrum.ScanTuner;
+            string auto_text = batc_spectrum.AutoNew && scan >= 0 ? "Auto: New+S" + (scan + 1) : batc_spectrum.AutoNew ? "Auto: New" : scan >= 0 ? "Auto: Scan " + (scan + 1) : "Auto";
+            _tuner_bar.AutoText = auto_text;
+            _tuner_bar_row.AutoText = auto_text;
+            _tuner_bar.GridExtra = SpectrumExtra;
+            _tuner_bar_row.GridExtra = SpectrumExtra;
             _tuner_bar.SetLayout(layout_choice, layout);
             _tuner_bar_row.SetLayout(layout_choice, layout);
             bool in_menu = width >= TunerBar.PreferredWidth(tiles.Count, layout_choice);
@@ -167,7 +173,7 @@ namespace opentuner
     internal sealed class TunerBar : Control
     {
         private const int NameLength = 10;
-        private const int AutoWidth = 52;
+        private const int AutoWidth = 100;        // "Auto: New+S4" fits
         private const int GridButtonWidth = 28, GridDynWidth = 36, Gap = 8;
         private const int MaxTileWidth = 170;
 
@@ -179,6 +185,10 @@ namespace opentuner
         private int Extra => _layout_wanted ? LayoutWidth : 0;
 
         public event Action LayoutClicked;
+
+        public string AutoText = "Auto";    // "Auto" and the automatic that runs: "Auto: New", "Auto: Scan 3", "Auto: New+S3"
+
+        public int GridExtra;           // 1: the spectrum has a field of the grid
 
         public void SetLayout(bool wanted, int layout)
         {
@@ -221,7 +231,7 @@ namespace opentuner
             _grid_choice = grid_choice;
             _grid_offer = grid_offer;
             _grid_shown = new HashSet<int>(grid_shown);
-            string shown = auto_on + "|" + grid_choice + "|" + grid_offer + "|" + string.Join(",", _grid_shown) + "|" + string.Join("|", tiles.Select(t => t.Line1 + t.Free + t.Selected + t.Locked + t.Mark));
+            string shown = AutoText + "|" + GridExtra + "|" + auto_on + "|" + grid_choice + "|" + grid_offer + "|" + string.Join(",", _grid_shown) + "|" + string.Join("|", tiles.Select(t => t.Line1 + t.Free + t.Selected + t.Locked + t.Mark));
             if (shown != _shown)
             {
                 _shown = shown;
@@ -287,11 +297,11 @@ namespace opentuner
             {
                 Rectangle button = GridButton(b);
                 int fields = b == 0 ? 0 : MainForm.GridSizes[b - 1];
-                bool possible = fields <= _tiles.Count;
+                bool possible = fields <= _tiles.Count + GridExtra;
                 bool chosen = fields == _grid_choice;
                 using (var back = new SolidBrush(fields > 0 && fields == _grid_offer ? Color.Red : chosen ? Color.Orange : Color.FromArgb(63, 70, 76)))
                     g.FillRectangle(back, button);
-                if (_grid_choice == 0 && fields == _grid_shown.Count)
+                if (_grid_choice == 0 && fields == _grid_shown.Count + GridExtra)
                     g.DrawRectangle(Pens.Orange, button.X, button.Y, button.Width - 1, button.Height - 1);
                 TextRenderer.DrawText(g, b == 0 ? "Dyn" : fields.ToString(), Font, button,
                     chosen ? Color.Black : possible ? Color.White : Color.Gray, TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter);
@@ -331,7 +341,7 @@ namespace opentuner
             using (var back = new SolidBrush(_auto_on ? Color.Orange : Color.FromArgb(63, 70, 76)))
                 g.FillRectangle(back, auto);
             g.DrawRectangle(Pens.Gray, auto);
-            TextRenderer.DrawText(g, "Auto", Font, auto, _auto_on ? Color.Black : Color.Orange, TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter);
+            TextRenderer.DrawText(g, AutoText, Font, auto, _auto_on ? Color.Black : Color.Orange, TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter);
         }
 
         protected override void OnMouseUp(MouseEventArgs e)
@@ -354,7 +364,7 @@ namespace opentuner
                 int fields = b == 0 ? 0 : MainForm.GridSizes[b - 1];
                 if (GridButton(b).Contains(e.Location))
                 {
-                    if (fields <= _tiles.Count)
+                    if (fields <= _tiles.Count + GridExtra)
                         GridClicked?.Invoke(fields);
                     return;
                 }

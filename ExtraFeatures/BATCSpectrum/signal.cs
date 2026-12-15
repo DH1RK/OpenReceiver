@@ -499,6 +499,23 @@ namespace opentuner
         // 1 dB, the valley between two 333 kS signals 0.5 MHz apart several dB.
         private const double ValleyDb = 3.0;
         private const int MinPartValues = 4;            // 39 kHz, about the top of the narrowest signals
+        // On a weak signal the noise on its top is larger than the valley between two real signals: a valley counts only when it is this many
+        // times deeper than the noise of the range (measured from the difference of neighbouring values), else the weak signal was cut into pieces
+        private const double ValleyNoiseFactor = 4.5;
+
+        // the noise of the values of the three value mean in [start, stop]: the median difference of neighbours does not follow the flanks
+        private static double MeanNoiseUnits(UInt16[] fft, int start, int stop)
+        {
+            int count = stop - start;
+            if (count < 4)
+                return 0;
+            var differences = new double[count];
+            for (int i = 0; i < count; i++)
+                differences[i] = Math.Abs((double)fft[start + i + 1] - fft[start + i]);
+            Array.Sort(differences);
+            double sigma = differences[count / 2] / 0.954;      // median of |difference| of two values with noise sigma is 0.954 sigma
+            return sigma / 1.5;                                 // the mean of three neighbours
+        }
 
         // the places in [start, stop] where the range is split, added to cuts (not sorted)
         private static void FindValleys(UInt16[] fft, int start, int stop, List<int> cuts)
@@ -536,7 +553,7 @@ namespace opentuner
                 }
             }
 
-            if (best < 0 || best_depth < ValleyDb * DbbUnitsPerDb)
+            if (best < 0 || best_depth < Math.Max(ValleyDb * DbbUnitsPerDb, ValleyNoiseFactor * MeanNoiseUnits(fft, start, stop)))
                 return;
 
             int cut = start + best;

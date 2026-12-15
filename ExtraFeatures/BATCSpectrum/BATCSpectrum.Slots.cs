@@ -298,10 +298,18 @@ namespace opentuner.ExtraFeatures.BATCSpectrum
                     TuneToSignal(rx, signals[rx]);
             }
 
+            // the other tuners that stand on one of these signals are stopped: the mark in the spectrum is cleared and the decoder of the source ends,
+            // else its video goes on with the picture of the tuner that has the signal now (the frequency still tells after the mark is gone)
             for (int rx = signals.Count; rx < _tuners && rx < tuner_state.Length; rx++)
             {
-                if (rx_blocks[rx, 0] > 0 && signals.Any(s => Covers(s, rx_blocks[rx, 0])))
+                TunerState state = tuner_state[rx];
+                bool on_signal = rx_blocks[rx, 0] > 0 && signals.Any(s => Covers(s, rx_blocks[rx, 0]));
+                bool same_station = state.frequency > 0 && signals.Any(s => Math.Abs(state.frequency - s.frequency) < Math.Max(SameStationMHz, s.sr / 2));
+                if (on_signal || same_station)
+                {
                     ClearTuner(rx);
+                    StopTunerRequested?.Invoke(rx);
+                }
             }
         }
 

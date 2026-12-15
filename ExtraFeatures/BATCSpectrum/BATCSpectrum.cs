@@ -494,6 +494,7 @@ namespace opentuner.ExtraFeatures.BATCSpectrum
             _mouse = null;
             _bandplan_hover = false;
             _label_hover = false;
+            _pop_hover = false;
             _marker_hover = -1;
         }
 
@@ -686,6 +687,56 @@ namespace opentuner.ExtraFeatures.BATCSpectrum
         private bool _bandplan_hover;
         private bool _label_hover;
         private Rectangle _label_rect = Rectangle.Empty;
+
+        // the arrow at the top right: the spectrum leaves the main window into a window of its own and back
+        public Action PopOutRequested;
+        public Action<Point> PlaceMenuRequested;        // right click on the icon: a list of the places (the position in the spectrum)
+        public int Place;                       // 0 below the videos, 1 left under the properties, 2 own window, 3 a field of the video grid (the icon shows it)
+        private Rectangle _pop_rect = Rectangle.Empty;
+        private bool _pop_hover;
+        private const int PopSize = 18;
+
+        private void DrawPopOutArrow()
+        {
+            if (PopOutRequested == null)
+                return;
+
+            int size = (int)Math.Round(S(PopSize)), gap = (int)Math.Round(S(3));
+            _pop_rect = new Rectangle(_spectrum.Width - size - gap, gap, size, size);
+            using (var back = new SolidBrush(Color.FromArgb(_pop_hover ? 200 : 90, 63, 70, 76)))
+                tmp.FillRectangle(back, _pop_rect);
+            // a small picture of the window: the filled part is where the spectrum is now (below, left below, a window with a title bar)
+            float x = _pop_rect.X + size * 0.17f, y = _pop_rect.Y + size * 0.22f, w = size * 0.66f, h = size * 0.56f;
+            Color ink = Color.FromArgb(_pop_hover ? 255 : 190, Color.White);
+            using (var pen = new Pen(ink, 1f))
+            using (var fill = new SolidBrush(ink))
+            {
+                tmp.DrawRectangle(pen, x, y, w, h);
+                if (Place == 0)
+                    tmp.FillRectangle(fill, x, y + h * 0.6f, w, h * 0.4f);
+                else if (Place == 1)
+                    tmp.FillRectangle(fill, x, y + h * 0.5f, w * 0.4f, h * 0.5f);
+                else if (Place == 2)
+                    tmp.FillRectangle(fill, x, y, w, h * 0.3f);
+                else
+                {
+                    // in the grid: two by two fields, the last one is the spectrum
+                    tmp.DrawLine(pen, x + w / 2, y, x + w / 2, y + h);
+                    tmp.DrawLine(pen, x, y + h / 2, x + w, y + h / 2);
+                    tmp.FillRectangle(fill, x + w / 2, y + h / 2, w / 2, h / 2);
+                }
+            }
+
+            if (_pop_hover)
+            {
+                string text = "Spectrum: " + (Place == 0 ? "below the videos" : Place == 1 ? "left, under the properties" : Place == 2 ? "own window" : "in the video grid (replaces the last field)") + " - left click: the next place, right click: a list";
+                using (Font font = new Font("Segoe UI", 8.5f))
+                {
+                    SizeF text_size = tmp.MeasureString(text, font);
+                    tmp.DrawString(text, font, Brushes.Silver, new PointF(_pop_rect.X - text_size.Width - S(4f), _pop_rect.Y + (size - text_size.Height) / 2f));
+                }
+            }
+        }
 
         private void DrawBandplan()
         {
@@ -974,6 +1025,7 @@ namespace opentuner.ExtraFeatures.BATCSpectrum
 
             DrawBandplan();
             DrawReceiverWindow(spectrum_w);
+            DrawPopOutArrow();
 
             // the signal a receiver is tuned to: an area in the colour of the receiver (#218); its number follows after the text of the signals
             for (int tuner = 0; tuner < _tuners; tuner++)
@@ -1080,6 +1132,12 @@ namespace opentuner.ExtraFeatures.BATCSpectrum
             System.Windows.Forms.MouseEventArgs me = (System.Windows.Forms.MouseEventArgs)e;
             var pos = me.Location;
 
+            if (me.Button == MouseButtons.Left && !_pop_rect.IsEmpty && _pop_rect.Contains(pos))
+            {
+                PopOutRequested?.Invoke();
+                return;
+            }
+
             // the handle of the window of the receiver is no place to tune; a drag ends with a click too (Click comes before MouseUp, the drag is still on)
             if (me.Button == MouseButtons.Left && (_window_drag || _window_bar.Contains(pos)))
                 return;
@@ -1087,6 +1145,12 @@ namespace opentuner.ExtraFeatures.BATCSpectrum
 
             int X = pos.X;
             int Y = pos.Y;
+
+            if (me.Button == MouseButtons.Right && !_pop_rect.IsEmpty && _pop_rect.Contains(pos) && PlaceMenuRequested != null)
+            {
+                PlaceMenuRequested(new Point(_pop_rect.X, _pop_rect.Bottom));
+                return;
+            }
 
             if (me.Button == MouseButtons.Right)
             {
@@ -1276,6 +1340,7 @@ namespace opentuner.ExtraFeatures.BATCSpectrum
 
             _bandplan_hover = e.Y > height - bandplan_height;
             _label_hover = _label_rect.Contains(e.Location);
+            _pop_hover = !_pop_rect.IsEmpty && _pop_rect.Contains(e.Location);
             _marker_hover = MarkerUnder(e.Location);
             _mouse = e.Location;
 

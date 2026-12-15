@@ -28,10 +28,15 @@ namespace opentuner
         private DateTime? _grow_since;
         private int _grid_offer;        // the size that is shown in red, 0 = none
 
+        // The spectrum in a field of the grid (place 3, the arrow of the spectrum): it takes the place of the last field, so one tuner less has a video
+        private const int SpectrumField = -2;
+        private Panel _spectrum_cell;
+        private int SpectrumExtra => _spectrum_cell != null ? 1 : 0;
+
         // how many tuners the spectrum's automatics may use
         private int GridTunerLimit()
         {
-            return videoSource?.VideoGridLocked == true && _settings.video_grid_fields > 0 ? _settings.video_grid_fields : int.MaxValue;
+            return videoSource?.VideoGridLocked == true && _settings.video_grid_fields > 0 ? Math.Max(1, _settings.video_grid_fields - SpectrumExtra) : int.MaxValue;
         }
 
         private void GrowVideoGrid(int receiving, int count)
@@ -40,8 +45,9 @@ namespace opentuner
             _grid_accepted = Math.Min(_grid_accepted, receiving);
 
             int offer = 0;
-            if (choice > 0 && videoSource?.VideoGridLocked != true && receiving > Math.Max(choice, _grid_accepted))
-                offer = Math.Min(GridSizes.FirstOrDefault(size => size >= receiving), count);
+            int extra = SpectrumExtra;
+            if (choice > 0 && videoSource?.VideoGridLocked != true && receiving > Math.Max(choice - extra, _grid_accepted))
+                offer = Math.Min(GridSizes.FirstOrDefault(size => size >= receiving + extra), count + extra);
             _grid_offer = offer > choice ? offer : 0;
 
             if (_grid_offer == 0)
@@ -79,8 +85,10 @@ namespace opentuner
             GrowVideoGrid(receiving.Count, count);
             int choice = _settings.video_grid_fields;
 
-            int wanted = choice > 0 ? choice : GridSizes.FirstOrDefault(size => size >= receiving.Count);
-            wanted = Math.Min(wanted <= 0 ? count : wanted, count);
+            // the spectrum field counts in the size of the grid: one video less
+            int extra = SpectrumExtra;
+            int wanted = choice > 0 ? choice - extra : GridSizes.FirstOrDefault(size => size >= receiving.Count + extra) - extra;
+            wanted = Math.Min(wanted <= 0 && choice > 0 ? 1 : wanted <= 0 ? count : wanted, count);
 
             // smaller only when it has been enough for a while (a choice by hand counts at once)
             if (wanted < _grid_tuners.Count && choice == 0 && !now)
@@ -159,6 +167,18 @@ namespace opentuner
             if (_big_grid == null)
                 return;
 
+            if (_spectrum_cell != null)
+            {
+                // the spectrum must not go with the grid: back below the videos
+                splitContainer2.Panel2.Controls.Add(spectrum);
+                spectrum.Dock = DockStyle.Fill;
+                _spectrum_cell = null;
+                _spectrum_place = 0;
+                _settings.spectrum_place = 0;
+                if (batc_spectrum != null)
+                    batc_spectrum.Place = 0;
+            }
+
             _big_grid.Dispose();
             _big_grid = null;
             _big_cells.Clear();
@@ -171,6 +191,9 @@ namespace opentuner
             var shown = _grid_tuners.ToList();
             if (_large_video >= 0 && !shown.Contains(_large_video))
                 shown.Add(_large_video);
+
+            if (_spectrum_cell != null && !_large_only)
+                shown.Add(SpectrumField);
 
             int count = shown.Count;
             bool large = _large_video >= 0 && !_large_only;
@@ -210,6 +233,11 @@ namespace opentuner
                     _big_grid.SetColumnSpan(_big_cells[i], 1);
                     _big_cells[i].Visible = _large_only ? i == _large_video : shown.Contains(i);
                 }
+                if (_spectrum_cell != null)
+                {
+                    _big_grid.SetColumnSpan(_spectrum_cell, 1);
+                    _spectrum_cell.Visible = shown.Contains(SpectrumField);
+                }
 
                 _big_grid.ColumnStyles.Clear();
                 _big_grid.RowStyles.Clear();
@@ -223,7 +251,7 @@ namespace opentuner
                 int place = 0;
                 foreach (int tuner in shown)
                 {
-                    Panel cell = _big_cells[tuner];
+                    Panel cell = tuner == SpectrumField ? _spectrum_cell : _big_cells[tuner];
                     if (_large_video < 0)
                     {
                         // a source can number its videos down the columns (1 and 2 on the left)

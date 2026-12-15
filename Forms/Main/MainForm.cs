@@ -712,6 +712,8 @@ namespace opentuner
                 (_settings.gui_window_state, _settings.gui_window_width, _settings.gui_window_height, _settings.gui_window_x, _settings.gui_window_y) = _stored_window;
             }
             _settings.gui_main_splitter_position = splitContainer1.SplitterDistance;
+            if (_spectrum_place == 1 && _left_spectrum_panel != null)
+                _settings.spectrum_left_height = _left_spectrum_panel.Height;
             if (_spectrum_height_applied && !splitContainer2.Panel2Collapsed)
                 _settings.gui_spectrum_height = splitContainer2.Panel2.Height;
 
@@ -2470,12 +2472,17 @@ namespace opentuner
                     batc_spectrum.OnTunerSelected += SelectTuner;
                     batc_spectrum.StopTunerRequested = StopDecoder;
                     batc_spectrum.TunerLimit = GridTunerLimit;
+                    batc_spectrum.PopOutRequested = ToggleSpectrumWindow;
+                    batc_spectrum.PlaceMenuRequested = ShowSpectrumPlaceMenu;
                     batc_spectrum.TunerPinned = rx => videoSource?.IsRecording(rx) == true || videoSource?.IsUdpStreaming(rx) == true;
                     OTSource.TunedByUser -= Source_TunedByUser;   // once, however often the source is connected
                     OTSource.TunedByUser += Source_TunedByUser;
                     OTSource.TunerStopped -= Source_TunerStopped;
                     OTSource.TunerStopped += Source_TunerStopped;
                 });
+
+                if (_settings.spectrum_place != 0)
+                    PlaceSpectrum(_settings.spectrum_place);
             }
 
             if (checkBatcChat.Checked)
@@ -2780,6 +2787,8 @@ namespace opentuner
         {
             if (hide)
             {
+                if (_spectrum_place == 1)
+                    PlaceSpectrum(0);           // under the properties it would be hidden with them
                 splitContainer1.Panel1.Hide();
                 splitContainer1.Panel1Collapsed = true;
                 properties_hidden = true;
@@ -2864,8 +2873,150 @@ namespace opentuner
             }
         }
 
+        // ---- the spectrum in a window of its own (the arrow at its top right) ----
+
+        private SpectrumWindow _spectrum_window;
+        private Panel _left_spectrum_panel;
+        private Splitter _left_spectrum_splitter;
+        private int _spectrum_place;        // 0 below the videos, 1 left under the properties, 2 own window
+
+        // the arrow of the spectrum: the next place (the left one is left out while the properties are hidden)
+        private void ToggleSpectrumWindow()
+        {
+            int next = (_spectrum_place + 1) % 4;
+            if (next == 1 && properties_hidden)
+                next = 2;
+            PlaceSpectrum(next);
+        }
+
+        // right click on the icon of the spectrum: the places to choose from
+        private void ShowSpectrumPlaceMenu(System.Drawing.Point at)
+        {
+            var menu = new ContextMenuStrip();
+            var places = new (int place, string text, bool possible)[]
+            {
+                (0, "Below the videos", true),
+                (1, "Left, under the properties", !properties_hidden),
+                (2, "Own window", true),
+                (3, "In the video grid (replaces the last field)", _big_grid != null && !_large_only)
+            };
+            foreach (var entry in places)
+            {
+                int place = entry.place;
+                var item = new ToolStripMenuItem(entry.text) { Checked = _spectrum_place == place, Enabled = entry.possible };
+                item.Click += (s, e) => PlaceSpectrum(place);
+                menu.Items.Add(item);
+            }
+            menu.Show(spectrum, at);
+        }
+
+        private void PlaceSpectrum(int place)
+        {
+            if (batc_spectrum == null || place == _spectrum_place)
+                return;
+            if (place == 1 && properties_hidden)
+                place = 0;
+            if (place == 3 && (_big_grid == null || _large_only))
+                place = 0;          // no grid of videos to take a field of
+
+            // away from the old place
+            if (_spectrum_place == 2 && _spectrum_window != null)
+            {
+                var window = _spectrum_window;
+                _spectrum_window = null;
+                window.Remember();
+                window.Controls.Remove(spectrum);
+                window.Dispose();
+            }
+            else if (_spectrum_place == 3 && _spectrum_cell != null)
+            {
+                var cell = _spectrum_cell;
+                _spectrum_cell = null;
+                cell.Controls.Remove(spectrum);
+                _big_grid?.Controls.Remove(cell);
+                cell.Dispose();
+                UpdateVideoGrid(true);
+                if (_big_grid != null)
+                    ArrangeBigGrid();
+            }
+            else if (_spectrum_place == 1 && _left_spectrum_panel != null)
+            {
+                _settings.spectrum_left_height = _left_spectrum_panel.Height;
+                _left_spectrum_panel.Controls.Remove(spectrum);
+                _left_spectrum_panel.Visible = false;
+                _left_spectrum_splitter.Visible = false;
+            }
+
+            _spectrum_place = place;
+            _settings.spectrum_place = place;
+            batc_spectrum.Place = place;
+
+            if (place == 0)
+            {
+                splitContainer2.Panel2.Controls.Add(spectrum);
+                spectrum.Dock = DockStyle.Fill;
+                hideExtraToolStripMenuItem.Enabled = true;
+                if (!ExtraTool_hidden)
+                {
+                    splitContainer2.Panel2.Show();
+                    splitContainer2.Panel2Collapsed = false;
+                }
+            }
+            else
+            {
+                splitContainer2.Panel2.Hide();
+                splitContainer2.Panel2Collapsed = true;
+                hideExtraToolStripMenuItem.Enabled = false;
+
+                if (place == 3)
+                {
+                    _spectrum_cell = new Panel { Dock = DockStyle.Fill, Margin = new Padding(1), BackColor = System.Drawing.Color.Black };
+                    _big_grid.Controls.Add(_spectrum_cell);
+                    _spectrum_cell.Controls.Add(spectrum);
+                    spectrum.Dock = DockStyle.Fill;
+                    UpdateVideoGrid(true);
+                    ArrangeBigGrid();
+                }
+                else if (place == 1)
+                {
+                    if (_left_spectrum_panel == null)
+                    {
+                        _left_spectrum_splitter = new Splitter { Dock = DockStyle.Bottom, Height = 5, BackColor = splitContainer1.BackColor, MinSize = 120 };
+                        _left_spectrum_panel = new Panel { Dock = DockStyle.Bottom, BackColor = System.Drawing.Color.Black };
+                        // Dock order: the later a control is added the earlier it docks (the last one is the lowest), the tab control fills what is left
+                        splitContainer1.Panel1.Controls.Add(_left_spectrum_splitter);
+                        splitContainer1.Panel1.Controls.Add(_left_spectrum_panel);
+                    }
+                    _left_spectrum_panel.Height = Math.Max(150, Math.Min(_settings.spectrum_left_height, Math.Max(150, splitContainer1.Panel1.Height - 200)));
+                    _left_spectrum_panel.Controls.Add(spectrum);
+                    spectrum.Dock = DockStyle.Fill;
+                    _left_spectrum_panel.Visible = true;
+                    _left_spectrum_splitter.Visible = true;
+                }
+                else
+                {
+                    _spectrum_window = new SpectrumWindow(spectrum, _settings, Icon);
+                    _spectrum_window.FormClosing += (s, e) =>
+                    {
+                        // the X of the window moves the spectrum on; the window closing with the main window keeps the place for the next start
+                        if (e.CloseReason == CloseReason.UserClosing)
+                        {
+                            e.Cancel = true;
+                            BeginInvoke((Action)ToggleSpectrumWindow);
+                        }
+                    };
+                    _spectrum_window.Show(this);
+                }
+            }
+
+            Log.Information("Spectrum: place " + place);
+        }
+
         private void ToggleExtraToolPanel(bool hide)
         {
+            if (_spectrum_place != 0)
+                return;         // the spectrum is not below the videos
+
             if (hide)
             {
                 splitContainer2.Panel2.Hide();
