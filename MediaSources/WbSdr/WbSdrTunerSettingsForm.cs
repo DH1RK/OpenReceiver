@@ -28,7 +28,7 @@ namespace opentuner.MediaSources.WbSdr
             Text = "WB SDR-Receiver Tuner Settings";
             Font = new Font("Segoe UI Semibold", 10F);
             FormBorderStyle = FormBorderStyle.FixedDialog;
-            StartPosition = FormStartPosition.CenterScreen;
+            StartPosition = FormStartPosition.CenterParent;
             MaximizeBox = false;
             MinimizeBox = false;
             ShowInTaskbar = false;

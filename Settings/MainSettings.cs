@@ -125,6 +125,12 @@ namespace opentuner
         // how the video fields lie, a preference (tuner bar button of a source that offers it): 0 automatic, 1 side by side, 2 one below the other
         public int video_layout = 0;
 
+        // the volume scale of the players (AUD button of the tuner bar, #357): off = linear in the amplitude as before, on = the slider runs in dB
+        public bool audio_db_scale = false;
+        public int audio_range_db = 50;             // the dB between 0 % and 100 % of the slider
+        public int audio_max_level_db = 0;          // the level at 100 %
+        public int audio_all_volume = 100;          // the slider "All tuners" of the AUD window
+
         private static T[] Fill<T>(T[] values, System.Func<int, T> missing)
         {
             var filled = new T[System.Math.Max(MaxVideos, values?.Length ?? 0)];

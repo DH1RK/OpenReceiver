@@ -74,6 +74,11 @@ namespace opentuner.MediaPlayers.FFMPEG
 
             //config.Player.KeyBindings.Remove(KeyBindingAction.FullScreen);
 
+            // the dB scale of the volume (#357) is an audio filter ("volume"): the slider position is not a whole percent of the amplitude then
+            _filter_volume = AudioCurve.DbScale;
+            if (AudioCurve.DbScale)
+                config.Audio.Filters = new List<FlyleafLib.MediaFramework.MediaDecoder.Filter> { new FlyleafLib.MediaFramework.MediaDecoder.Filter { Id = VolumeFilterId, Name = "volume", Args = "volume=" + GainText(player_volume) } };
+
             player = new Player(config);
             
             media_player.Player = player;
@@ -115,7 +120,7 @@ namespace opentuner.MediaPlayers.FFMPEG
 
             Log.Information("FFMPEG : Open Completed");
 
-            player.Audio.Volume = player_volume;
+            SetVolume(player_volume);
             if (_balance != AudioBalance.Centre)
                 ApplyBalance(true);
 
@@ -264,11 +269,58 @@ namespace opentuner.MediaPlayers.FFMPEG
             player.TakeSnapshotToFile(FileName);
         }
 
+        private const string VolumeFilterId = "otvol";
+
+        private static string GainText(int volume) => AudioCurve.Gain(volume).ToString("0.######", System.Globalization.CultureInfo.InvariantCulture);
+
         public override void SetVolume(int Volume)
         {
             player_volume = Volume;
-            player.Audio.Volume = Volume;
+            if (!AudioCurve.DbScale && !_filter_volume)
+            {
+                player.Audio.Volume = Volume;
+                return;
+            }
+
+            try
+            {
+                // the scale changed: the filter is made (or the player is back to the plain volume)
+                if (AudioCurve.DbScale != (config.Audio.Filters != null && config.Audio.Filters.Count > 0))
+                {
+                    config.Audio.Filters = AudioCurve.DbScale
+                        ? new List<FlyleafLib.MediaFramework.MediaDecoder.Filter> { new FlyleafLib.MediaFramework.MediaDecoder.Filter { Id = VolumeFilterId, Name = "volume", Args = "volume=" + GainText(Volume) } }
+                        : new List<FlyleafLib.MediaFramework.MediaDecoder.Filter>();
+                    config.Audio.ReloadFilters();
+                    Log.Information("FFMPEG: volume scale " + (AudioCurve.DbScale ? "dB (audio filter)" : "linear"));
+                }
+                _filter_volume = AudioCurve.DbScale;
+
+                if (AudioCurve.DbScale)
+                {
+                    player.Audio.Volume = 100;      // unity: the level comes from the filter
+                    int result = config.Audio.UpdateFilter(VolumeFilterId, "volume", GainText(Volume));
+                    if (result != 0 && !_filter_failed_logged)
+                    {
+                        _filter_failed_logged = true;
+                        Log.Warning("FFMPEG: the volume filter could not be changed (" + result + ")");
+                    }
+                }
+                else
+                    player.Audio.Volume = Volume;
+            }
+            catch (Exception ex)
+            {
+                if (!_filter_failed_logged)
+                {
+                    _filter_failed_logged = true;
+                    Log.Warning(ex, "FFMPEG: the volume filter failed");
+                }
+                player.Audio.Volume = (int)Math.Round(Math.Min(100, AudioCurve.Gain(Volume) * 100));
+            }
         }
+
+        private bool _filter_volume;        // the volume is an audio filter
+        private bool _filter_failed_logged;
 
         // Audio balance (#257). FlyleafLib has only a volume, so the output matrix of its XAudio2 source voice is set (the field
         // "sourceVoice" of player.Audio, found by reflection). Flyleaf makes a new voice when it opens a stream or changes the

@@ -414,6 +414,8 @@ namespace opentuner
             // parse command line options
             ParseCommandLineOptions(args);
 
+            MediaPlayers.AudioCurve.Configure(_settings.audio_db_scale, _settings.audio_range_db, _settings.audio_max_level_db);
+
             //setup
             _spectrum_natural_height = splitContainer2.Panel2.Height;
             // the spectrum is shown without the header of its tab ("BATC Spectrum"), the panel is the spectrum
