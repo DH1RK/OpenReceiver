@@ -21,6 +21,10 @@ namespace opentuner.MediaSources.WbSdr
         public int SetupOffsetX, SetupOffsetY;      // and the settings window, opened from the main menu while connected, against the same anchor (#337)
         public double FreqCorrectionPpm = 0;        // correction of the radio's reference for all tuners, ppm of the tuner frequency (Special tab, #336)
         public int Gain = 28;                       // dB, -1 = automatic (the radio's slow AGC); changed live in the WB SDR Live window (#325)
+        public int LnbSupply = 0;                   // the LNB supply of a MiniTiouner: 0 off, 1 13 V (vertical), 2 18 V (horizontal)
+        public int LnbSupplyOutput = 0;             // 0 LNB-A, 1 LNB-B of the board
+        public bool LnbSupplyDisplay = false;       // the state also on the Digole display of the board
+        public string LnbSupplyBoard = "";          // chip serial of the board, empty: the first one
         public bool UseGpu = true;                  // error correction on the graphics card
 
         public int TunerCount = 4;                  // 1 .. 12 tuners (#337), from the next connect on

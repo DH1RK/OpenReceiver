@@ -65,6 +65,8 @@ namespace opentuner.MediaSources.Minitiouner
 
         string _mediapath = "";
 
+        public override bool VideoLayoutChoice => true;
+
         public override bool DeviceConnected
         {
             get { return hardware_connected; }

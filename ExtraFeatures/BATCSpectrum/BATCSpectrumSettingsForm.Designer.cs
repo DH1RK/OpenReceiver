@@ -31,19 +31,7 @@
             this.groupTuningMode = new opentuner.Utilities.CustomGroupBox();
             this.labelThresholdUnit = new System.Windows.Forms.Label();
             this.thresholdValue = new System.Windows.Forms.NumericUpDown();
-            this.avoidBeacon4 = new opentuner.FlexCheckBox();
-            this.avoidBeacon3 = new opentuner.FlexCheckBox();
             this.labelThreshold = new System.Windows.Forms.Label();
-            this.avoidBeacon2 = new opentuner.FlexCheckBox();
-            this.avoidBeacon1 = new opentuner.FlexCheckBox();
-            this.tuneMode4 = new opentuner.FlexComboBox();
-            this.tuneMode3 = new opentuner.FlexComboBox();
-            this.tuneMode2 = new opentuner.FlexComboBox();
-            this.tuneMode1 = new opentuner.FlexComboBox();
-            this.labelRx4 = new System.Windows.Forms.Label();
-            this.labelRx3 = new System.Windows.Forms.Label();
-            this.labelRx2 = new System.Windows.Forms.Label();
-            this.labelRx1 = new System.Windows.Forms.Label();
             this.btnCancel = new opentuner.FlexButton();
             this.btnSave = new opentuner.FlexButton();
             this.textModeHelp = new System.Windows.Forms.TextBox();
@@ -68,19 +56,7 @@
             // 
             this.groupTuningMode.Controls.Add(this.labelThresholdUnit);
             this.groupTuningMode.Controls.Add(this.thresholdValue);
-            this.groupTuningMode.Controls.Add(this.avoidBeacon4);
-            this.groupTuningMode.Controls.Add(this.avoidBeacon3);
             this.groupTuningMode.Controls.Add(this.labelThreshold);
-            this.groupTuningMode.Controls.Add(this.avoidBeacon2);
-            this.groupTuningMode.Controls.Add(this.avoidBeacon1);
-            this.groupTuningMode.Controls.Add(this.tuneMode4);
-            this.groupTuningMode.Controls.Add(this.tuneMode3);
-            this.groupTuningMode.Controls.Add(this.tuneMode2);
-            this.groupTuningMode.Controls.Add(this.tuneMode1);
-            this.groupTuningMode.Controls.Add(this.labelRx4);
-            this.groupTuningMode.Controls.Add(this.labelRx3);
-            this.groupTuningMode.Controls.Add(this.labelRx2);
-            this.groupTuningMode.Controls.Add(this.labelRx1);
             this.groupTuningMode.Location = new System.Drawing.Point(15, 15);
             this.groupTuningMode.Name = "groupTuningMode";
             this.groupTuningMode.Size = new System.Drawing.Size(304, 181);
@@ -126,32 +102,6 @@
             0,
             -2147418112});
             // 
-            // avoidBeacon4
-            // 
-            this.avoidBeacon4.AutoSize = true;
-            this.avoidBeacon4.Checked = true;
-            this.avoidBeacon4.CheckState = System.Windows.Forms.CheckState.Checked;
-            this.avoidBeacon4.Font = new System.Drawing.Font("Segoe UI Semibold", 10F);
-            this.avoidBeacon4.Location = new System.Drawing.Point(177, 116);
-            this.avoidBeacon4.Name = "avoidBeacon4";
-            this.avoidBeacon4.Size = new System.Drawing.Size(111, 20);
-            this.avoidBeacon4.TabIndex = 11;
-            this.avoidBeacon4.Text = "Avoid Beacon";
-            this.avoidBeacon4.UseVisualStyleBackColor = true;
-            // 
-            // avoidBeacon3
-            // 
-            this.avoidBeacon3.AutoSize = true;
-            this.avoidBeacon3.Checked = true;
-            this.avoidBeacon3.CheckState = System.Windows.Forms.CheckState.Checked;
-            this.avoidBeacon3.Font = new System.Drawing.Font("Segoe UI Semibold", 10F);
-            this.avoidBeacon3.Location = new System.Drawing.Point(177, 86);
-            this.avoidBeacon3.Name = "avoidBeacon3";
-            this.avoidBeacon3.Size = new System.Drawing.Size(111, 20);
-            this.avoidBeacon3.TabIndex = 10;
-            this.avoidBeacon3.Text = "Avoid Beacon";
-            this.avoidBeacon3.UseVisualStyleBackColor = true;
-            // 
             // labelThreshold
             // 
             this.labelThreshold.AutoSize = true;
@@ -161,132 +111,6 @@
             this.labelThreshold.Size = new System.Drawing.Size(68, 16);
             this.labelThreshold.TabIndex = 10;
             this.labelThreshold.Text = "Threshold";
-            // 
-            // avoidBeacon2
-            // 
-            this.avoidBeacon2.AutoSize = true;
-            this.avoidBeacon2.Checked = true;
-            this.avoidBeacon2.CheckState = System.Windows.Forms.CheckState.Checked;
-            this.avoidBeacon2.Font = new System.Drawing.Font("Segoe UI Semibold", 10F);
-            this.avoidBeacon2.Location = new System.Drawing.Point(177, 56);
-            this.avoidBeacon2.Name = "avoidBeacon2";
-            this.avoidBeacon2.Size = new System.Drawing.Size(111, 20);
-            this.avoidBeacon2.TabIndex = 9;
-            this.avoidBeacon2.Text = "Avoid Beacon";
-            this.avoidBeacon2.UseVisualStyleBackColor = true;
-            // 
-            // avoidBeacon1
-            // 
-            this.avoidBeacon1.AutoSize = true;
-            this.avoidBeacon1.Checked = true;
-            this.avoidBeacon1.CheckState = System.Windows.Forms.CheckState.Checked;
-            this.avoidBeacon1.Font = new System.Drawing.Font("Segoe UI Semibold", 10F);
-            this.avoidBeacon1.Location = new System.Drawing.Point(177, 26);
-            this.avoidBeacon1.Name = "avoidBeacon1";
-            this.avoidBeacon1.Size = new System.Drawing.Size(111, 20);
-            this.avoidBeacon1.TabIndex = 8;
-            this.avoidBeacon1.Text = "Avoid Beacon";
-            this.avoidBeacon1.UseVisualStyleBackColor = true;
-            // 
-            // tuneMode4
-            // 
-            this.tuneMode4.Font = new System.Drawing.Font("Segoe UI Semibold", 10F);
-            this.tuneMode4.FormattingEnabled = true;
-            this.tuneMode4.Items.AddRange(new object[] {
-            "Manual",
-            "Auto (Hold)",
-            "Auto (Next new)",
-            "Auto (Timed)"});
-            this.tuneMode4.Location = new System.Drawing.Point(50, 115);
-            this.tuneMode4.Name = "tuneMode4";
-            this.tuneMode4.Size = new System.Drawing.Size(121, 21);
-            this.tuneMode4.TabIndex = 7;
-            this.tuneMode4.SelectedIndexChanged += new System.EventHandler(this.tuneMode_SelectedIndexChanged);
-            // 
-            // tuneMode3
-            // 
-            this.tuneMode3.Font = new System.Drawing.Font("Segoe UI Semibold", 10F);
-            this.tuneMode3.FormattingEnabled = true;
-            this.tuneMode3.Items.AddRange(new object[] {
-            "Manual",
-            "Auto (Hold)",
-            "Auto (Next new)",
-            "Auto (Timed)"});
-            this.tuneMode3.Location = new System.Drawing.Point(50, 85);
-            this.tuneMode3.Name = "tuneMode3";
-            this.tuneMode3.Size = new System.Drawing.Size(121, 21);
-            this.tuneMode3.TabIndex = 6;
-            this.tuneMode3.SelectedIndexChanged += new System.EventHandler(this.tuneMode_SelectedIndexChanged);
-            // 
-            // tuneMode2
-            // 
-            this.tuneMode2.Font = new System.Drawing.Font("Segoe UI Semibold", 10F);
-            this.tuneMode2.FormattingEnabled = true;
-            this.tuneMode2.Items.AddRange(new object[] {
-            "Manual",
-            "Auto (Hold)",
-            "Auto (Next new)",
-            "Auto (Timed)"});
-            this.tuneMode2.Location = new System.Drawing.Point(50, 55);
-            this.tuneMode2.Name = "tuneMode2";
-            this.tuneMode2.Size = new System.Drawing.Size(121, 21);
-            this.tuneMode2.TabIndex = 5;
-            this.tuneMode2.SelectedIndexChanged += new System.EventHandler(this.tuneMode_SelectedIndexChanged);
-            // 
-            // tuneMode1
-            // 
-            this.tuneMode1.Font = new System.Drawing.Font("Segoe UI Semibold", 10F);
-            this.tuneMode1.FormattingEnabled = true;
-            this.tuneMode1.Items.AddRange(new object[] {
-            "Manual",
-            "Auto (Hold)",
-            "Auto (Next new)",
-            "Auto (Timed)"});
-            this.tuneMode1.Location = new System.Drawing.Point(50, 25);
-            this.tuneMode1.Name = "tuneMode1";
-            this.tuneMode1.Size = new System.Drawing.Size(121, 21);
-            this.tuneMode1.TabIndex = 4;
-            this.tuneMode1.SelectedIndexChanged += new System.EventHandler(this.tuneMode_SelectedIndexChanged);
-            // 
-            // labelRx4
-            // 
-            this.labelRx4.AutoSize = true;
-            this.labelRx4.Font = new System.Drawing.Font("Segoe UI Semibold", 10F);
-            this.labelRx4.Location = new System.Drawing.Point(6, 118);
-            this.labelRx4.Name = "labelRx4";
-            this.labelRx4.Size = new System.Drawing.Size(38, 16);
-            this.labelRx4.TabIndex = 3;
-            this.labelRx4.Text = "RX 4:";
-            // 
-            // labelRx3
-            // 
-            this.labelRx3.AutoSize = true;
-            this.labelRx3.Font = new System.Drawing.Font("Segoe UI Semibold", 10F);
-            this.labelRx3.Location = new System.Drawing.Point(6, 88);
-            this.labelRx3.Name = "labelRx3";
-            this.labelRx3.Size = new System.Drawing.Size(38, 16);
-            this.labelRx3.TabIndex = 2;
-            this.labelRx3.Text = "RX 3:";
-            // 
-            // labelRx2
-            // 
-            this.labelRx2.AutoSize = true;
-            this.labelRx2.Font = new System.Drawing.Font("Segoe UI Semibold", 10F);
-            this.labelRx2.Location = new System.Drawing.Point(6, 58);
-            this.labelRx2.Name = "labelRx2";
-            this.labelRx2.Size = new System.Drawing.Size(38, 16);
-            this.labelRx2.TabIndex = 1;
-            this.labelRx2.Text = "RX 2:";
-            // 
-            // labelRx1
-            // 
-            this.labelRx1.AutoSize = true;
-            this.labelRx1.Font = new System.Drawing.Font("Segoe UI Semibold", 10F);
-            this.labelRx1.Location = new System.Drawing.Point(6, 28);
-            this.labelRx1.Name = "labelRx1";
-            this.labelRx1.Size = new System.Drawing.Size(38, 16);
-            this.labelRx1.TabIndex = 0;
-            this.labelRx1.Text = "RX 1:";
             // 
             // btnCancel
             // 
@@ -475,18 +299,6 @@
         #endregion
 
         private opentuner.Utilities.CustomGroupBox groupTuningMode;
-        private System.Windows.Forms.Label labelRx1;
-        private System.Windows.Forms.Label labelRx2;
-        private System.Windows.Forms.Label labelRx3;
-        private System.Windows.Forms.Label labelRx4;
-        private opentuner.FlexComboBox tuneMode1;
-        private opentuner.FlexComboBox tuneMode2;
-        private opentuner.FlexComboBox tuneMode3;
-        private opentuner.FlexComboBox tuneMode4;
-        private opentuner.FlexCheckBox avoidBeacon1;
-        private opentuner.FlexCheckBox avoidBeacon2;
-        private opentuner.FlexCheckBox avoidBeacon3;
-        private opentuner.FlexCheckBox avoidBeacon4;
         private opentuner.FlexButton btnCancel;
         private opentuner.FlexButton btnSave;
         private System.Windows.Forms.TextBox textModeHelp;

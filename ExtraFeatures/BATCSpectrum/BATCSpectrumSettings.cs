@@ -5,15 +5,6 @@ namespace opentuner.ExtraFeatures.BATCSpectrum
     // after DL1RF's version (upstream tomvdb/open_tuner#105).
     public class BATCSpectrumSettings
     {
-        public const int ModeManual = 0;
-        public const int ModeAutoHold = 1;      // stay on the signal, go to the nearest one after it was lost for the hold time
-        public const int ModeAutoNextNew = 2;   // like hold, and after the timed interval to the nearest signal without callsign
-        public const int ModeAutoTimed = 3;     // to the next signal (ascending frequency) after the timed interval
-
-        // per tuner (RX 1 to 4)
-        public int[] tuneMode = { ModeManual, ModeManual, ModeManual, ModeManual };
-        public bool[] avoidBeacon = { true, true, true, true };
-
         // only signals at least this strong relative to the beacon (dBb) are tuned by AutoTune
         public float threshold = -6.0f;
 
@@ -25,6 +16,10 @@ namespace opentuner.ExtraFeatures.BATCSpectrum
         public bool autoNewBeacon = false;
         public bool autoScanBeacon = false;
 
+        // the automatic that ran last (taken again at the next start): "New stations get a tuner" and the tuner of the timed scan, -1 = none
+        public bool autoNewOn = false;
+        public int autoScanTuner = -1;
+
         // channels of the bandplan that the letters and the automatics leave out (right click on the bar, #337)
         public class Notch
         {
@@ -32,6 +27,9 @@ namespace opentuner.ExtraFeatures.BATCSpectrum
             public double WidthMHz;
         }
         public List<Notch> notches = new List<Notch>();
+
+        // station names that are not shown and not tuned by the automatics (the "BL" button of the tuner bar): "*" stands for any text, case is ignored
+        public List<string> blacklist = new List<string>();
 
         // 0 classic, 1 classic + line, 2 box from top to line, 3 box from line to bottom, 4 line
         public int overPowerIndicatorLayout = 0;

@@ -9,11 +9,8 @@ namespace opentuner.ExtraFeatures.BATCSpectrum
 {
     public partial class BATCSpectrumSettingsForm : Form
     {
-        private const int TuneModeTimed = BATCSpectrumSettings.ModeAutoTimed;
 
         private readonly BATCSpectrumSettings spectrumSettings;
-        private readonly ComboBox[] tuneModes;
-        private readonly CheckBox[] avoidBeacons;
 
         private readonly Func<double> sourceLnbLo;
 
@@ -27,15 +24,6 @@ namespace opentuner.ExtraFeatures.BATCSpectrum
             DarkTheme.ApplyDialog(this);
             LayoutSourceGroup();
 
-
-            tuneModes = new[] { tuneMode1, tuneMode2, tuneMode3, tuneMode4 };
-            avoidBeacons = new[] { avoidBeacon1, avoidBeacon2, avoidBeacon3, avoidBeacon4 };
-
-            for (int i = 0; i < tuneModes.Length; i++)
-            {
-                tuneModes[i].SelectedIndex = Math.Max(0, Math.Min(spectrumSettings.tuneMode[i], tuneModes[i].Items.Count - 1));
-                avoidBeacons[i].Checked = spectrumSettings.avoidBeacon[i];
-            }
 
             thresholdValue.Value = Math.Max(thresholdValue.Minimum, Math.Min(thresholdValue.Maximum, Convert.ToDecimal(spectrumSettings.threshold)));
             autoHoldTimeValue.Value = Math.Max(autoHoldTimeValue.Minimum, Math.Min(autoHoldTimeValue.Maximum, spectrumSettings.autoHoldTimeValue));
@@ -481,14 +469,10 @@ namespace opentuner.ExtraFeatures.BATCSpectrum
             return double.TryParse(text.Trim().Replace(',', '.'), NumberStyles.Float, CultureInfo.InvariantCulture, out value);
         }
 
-        // The tuning mode per tuner (RX 1 to 4) is not offered any more: Dyn and Auto of the menu bar and the menu of the spectrum choose the tuners (#337).
+        // Dyn and Auto of the menu bar and the menu of the spectrum choose the tuners (#337); there is no tuning mode per tuner any more.
         // What stays of the group is the threshold; the groups below move up.
         private void ShrinkTuningGroup()
         {
-            foreach (Control c in new Control[] { labelRx1, labelRx2, labelRx3, labelRx4, tuneMode1, tuneMode2, tuneMode3, tuneMode4,
-                                                  avoidBeacon1, avoidBeacon2, avoidBeacon3, avoidBeacon4 })
-                c.Visible = false;
-
             groupTuningMode.Text = "Auto tuning";
             foreach (Control c in new Control[] { labelThreshold, thresholdValue, labelThresholdUnit })
                 c.Top = 26;
@@ -503,20 +487,6 @@ namespace opentuner.ExtraFeatures.BATCSpectrum
                                 "Threshold: only signals of at least this level (dBb, relative to the beacon) are used by the automatic.\r\n\r\n" +
                                 "Hold time: how long a tuner waits for its signal to come back before it takes another one.\r\n\r\n" +
                                 "Timed interval: after this time on the same signal the automatic may go on to the next one.";
-        }
-
-        // "Avoid Beacon" can only be chosen for Auto (Timed): Manual does not tune, the other Auto modes never go to the beacon
-        private void tuneMode_SelectedIndexChanged(object sender, EventArgs e)
-        {
-            int index = Array.IndexOf(tuneModes ?? new FlexComboBox[0], sender);
-            if (index < 0)
-                return;
-
-            int mode = tuneModes[index].SelectedIndex;
-            avoidBeacons[index].Visible = mode == TuneModeTimed;
-
-            if (mode != TuneModeTimed)
-                avoidBeacons[index].Checked = mode != BATCSpectrumSettings.ModeManual;
         }
     }
 }

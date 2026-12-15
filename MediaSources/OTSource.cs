@@ -101,6 +101,9 @@ namespace opentuner.MediaSources
         // otherwise by rows (1 top left, 2 top right, 3 bottom left, 4 bottom right)
         public virtual bool VideoGridByColumns { get { return false; } }
 
+        // true: the user can choose how the video fields lie (tuner bar button, MainSettings.video_layout): automatic, side by side, one below the other
+        public virtual bool VideoLayoutChoice { get { return false; } }
+
 
         // Title of the "Properties" tab of that tuner, null if the source has only the one page
         public virtual string GetPropertiesTabTitle(int device) { return null; }

@@ -91,6 +91,15 @@ namespace opentuner
         public int gui_window_y = -1;
         public int gui_window_state = 0;
         public int gui_main_splitter_position = 520;
+        // where the spectrum is: 0 below the videos, 1 left under the properties, 2 in a window of its own (arrow at its top right)
+        public int spectrum_place = 0;
+        public int spectrum_left_height = 280;
+        // the window of its own: where it was and how large (-1 = not placed yet), 0 normal / 2 maximised
+        public int spectrum_window_x = -1;
+        public int spectrum_window_y = -1;
+        public int spectrum_window_width = -1;
+        public int spectrum_window_height = -1;
+        public int spectrum_window_state = 0;
         // Stream Deck plugin (#88): WebSocket server on 127.0.0.1 for the plugin, off by default. Read once at startup.
         public bool streamdeck_enabled = false;
         public int streamdeck_port = 8765;
@@ -112,6 +121,9 @@ namespace opentuner
 
         // video fields above four videos (#337): 2, 4, 6, 8, 9 or 12, 0 = as many as tuners receive
         public int video_grid_fields = 0;
+
+        // how the video fields lie, a preference (tuner bar button of a source that offers it): 0 automatic, 1 side by side, 2 one below the other
+        public int video_layout = 0;
 
         private static T[] Fill<T>(T[] values, System.Func<int, T> missing)
         {

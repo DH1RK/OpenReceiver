@@ -192,6 +192,7 @@ namespace opentuner.ExtraFeatures.BATCSpectrum
         public void updateSignalCallsign(string callsign, double freq, float sr)
         {
             sigs.updateCurrentSignal(callsign, freq, sr);
+            CheckBlacklistedName(callsign, freq, sr);
         }
 
         public BATCSpectrum(PictureBox Spectrum, int Tuners, Func<double> lnb_lo_provider = null) 
@@ -238,6 +239,7 @@ namespace opentuner.ExtraFeatures.BATCSpectrum
 
             // the source of the spectrum comes from the settings of the spectrum
             LoadSpectrumSettings();
+            RestoreAutoMode();
             start_setup_setting = spectrumSettings.spectrumSetup;
             setup = MakeSetup(EffectiveSetup(start_setup_setting));
             FallbackSetup = MakeFallback();
@@ -245,7 +247,7 @@ namespace opentuner.ExtraFeatures.BATCSpectrum
             web_socket = setup.CreateFeed();
 
             sigs = new signal(list_lock);
-            sigs.Ignored = s => Notched(s) || OutsideReceiverWindow(s);
+            sigs.Ignored = s => Notched(s) || Blacklisted(s) || OutsideReceiverWindow(s);
             sigs.ExternalSource = setup.External;
             sigs.OverpowerExternal = setup.Overpower;
             sigs.AdiPluto = setup.Mode == SpectrumSetup.IioDevice;
@@ -393,38 +395,18 @@ namespace opentuner.ExtraFeatures.BATCSpectrum
             if (spectrumSettings == null)
                 spectrumSettings = new BATCSpectrumSettings();
 
-            // a hand edited or older file has fewer tuners
-            if (spectrumSettings.tuneMode == null)
-                spectrumSettings.tuneMode = new int[MaxTuners];
-            if (spectrumSettings.avoidBeacon == null)
-                spectrumSettings.avoidBeacon = new bool[MaxTuners];
-            Array.Resize(ref spectrumSettings.tuneMode, MaxTuners);
-            Array.Resize(ref spectrumSettings.avoidBeacon, MaxTuners);
         }
 
-        // after the settings window: a tuner that went from Manual to an Auto mode is looked at at once
+        // after the settings window
         public void ReloadSettings()
         {
-            int[] old_modes = (int[])spectrumSettings.tuneMode.Clone();
             LoadSpectrumSettings();
-
-            for (int i = 0; i < tuner_state.Length; i++)
-                NoteModeChange(i, old_modes[i]);
 
             // the source: the values of the setups, another start setup is switched to (the range follows in ApplySetup)
             FallbackSetup = MakeFallback();
             int mode = spectrumSettings.spectrumSetup != start_setup_setting ? EffectiveSetup(spectrumSettings.spectrumSetup) : setup.Mode;
             start_setup_setting = spectrumSettings.spectrumSetup;
             ApplySetup(MakeSetup(mode), on_fallback && mode == setup.Mode);
-        }
-
-        private void NoteModeChange(int rx, int old_mode)
-        {
-            if (old_mode == BATCSpectrumSettings.ModeManual && spectrumSettings.tuneMode[rx] != BATCSpectrumSettings.ModeManual)
-            {
-                tuner_state[rx].changed = DateTime.MinValue;
-                tuner_state[rx].lost_since = DateTime.MinValue;
-            }
         }
 
         private void SetTunerState(int rx, double frequency_mhz, float sr_mhz)
@@ -480,23 +462,10 @@ namespace opentuner.ExtraFeatures.BATCSpectrum
             OnSignalSelected?.Invoke(rx, freq, sr);
         }
 
-        // "Auto (Hold)" under "RX n" in the spectrum, nothing for Manual
+        // "QuickTune" under "RX n" in the spectrum while the QuickTune control drives the tuners
         private string TuneModeText(int rx)
         {
-            if (QuickTuneActive)
-                return "QuickTune";
-
-            switch (spectrumSettings.tuneMode[rx])
-            {
-                case BATCSpectrumSettings.ModeAutoHold:
-                    return "Auto (Hold)";
-                case BATCSpectrumSettings.ModeAutoNextNew:
-                    return "Auto (Next)";
-                case BATCSpectrumSettings.ModeAutoTimed:
-                    return spectrumSettings.avoidBeacon[rx] ? "Auto (Timed), no beacon" : "Auto (Timed)";
-                default:
-                    return "";
-            }
+            return QuickTuneActive ? "QuickTune" : "";
         }
 
         private void SpectrumTuneTimer_Tick(object sender, EventArgs e)
@@ -506,7 +475,6 @@ namespace opentuner.ExtraFeatures.BATCSpectrum
                 SpectrumSetup.AutoTuning = true;
                 HoldStep();
                 AutoMenuStep();
-                AutoTuneStep();
             }
             catch (Exception ex)
             {
@@ -515,136 +483,6 @@ namespace opentuner.ExtraFeatures.BATCSpectrum
             finally
             {
                 SpectrumSetup.AutoTuning = false;
-            }
-        }
-
-        private void AutoTuneStep()
-        {
-            DateTime now = DateTime.Now;
-
-            if (QuickTuneActive || now < autotune_start)
-                return;
-
-            int tuners = Math.Min(_tuners, tuner_state.Length);
-
-            bool any_auto = false;
-            for (int i = 0; i < tuners; i++)
-            {
-                if (spectrumSettings.tuneMode[i] != BATCSpectrumSettings.ModeManual)
-                    any_auto = true;
-            }
-
-            if (!any_auto)
-                return;
-
-            // the signals the tuners are on, also those of manual tuners: nobody else goes there
-            var tuned = new List<signal.TunedSignal>();
-            for (int i = 0; i < tuners; i++)
-            {
-                if (tuner_state[i].frequency > 0)
-                    tuned.Add(new signal.TunedSignal(i, tuner_state[i].frequency, tuner_state[i].sr));
-            }
-
-            for (int i = 0; i < tuners; i++)
-            {
-                int mode = spectrumSettings.tuneMode[i];
-                if (mode == BATCSpectrumSettings.ModeManual || i == _scan_tuner)
-                    continue;
-
-                TunerState state = tuner_state[i];
-                bool avoid_beacon = spectrumSettings.avoidBeacon[i] || mode != BATCSpectrumSettings.ModeAutoTimed;
-                float threshold = spectrumSettings.threshold;
-                double timed_seconds = spectrumSettings.autoTuneTimeValue;
-                double hold_seconds = spectrumSettings.autoHoldTimeValue;
-
-                List<signal.TunedSignal> others = tuned.Where(t => t.tuner != i).ToList();
-                bool is_tuned = state.frequency > 0;
-
-                bool lost = is_tuned && sigs.SignalLost(state.frequency, state.sr, avoid_beacon);
-                if (lost && !state.lost)
-                    state.lost_since = now;
-                state.lost = lost;
-
-                double since_tuned = (now - state.changed).TotalSeconds;
-                double since_lost = (now - state.lost_since).TotalSeconds;
-
-                signal.Sig next = new signal.Sig();
-
-                if (mode == BATCSpectrumSettings.ModeAutoTimed)
-                {
-                    if (!is_tuned || lost || since_tuned > timed_seconds)
-                        next = sigs.FindNextTimedSignal(state.frequency, state.sr, others, avoid_beacon, threshold);
-                }
-                else if (!is_tuned)
-                {
-                    // start: the strongest signal nobody is on
-                    next = sigs.FindStrongestSignal(others, avoid_beacon, threshold);
-                }
-                else if (lost)
-                {
-                    signal.Sig same = sigs.FindSameSignal(state.frequency, state.sr, others, avoid_beacon, threshold);
-
-                    if (same.frequency > 0)
-                    {
-                        // the signal is back (the beacon is never "back"); tune again only if its symbol rate is measured differently
-                        if (Math.Abs(same.sr - state.sr) > 0.0005f)
-                            next = same;
-                        else
-                            state.lost = false;
-                    }
-                    else if (since_lost > hold_seconds || signal.IsBeacon(state.frequency))
-                    {
-                        next = sigs.FindNearestSignal(state.frequency, state.sr, others, avoid_beacon, threshold, false);
-                    }
-                }
-                else if (mode == BATCSpectrumSettings.ModeAutoNextNew && since_tuned > timed_seconds)
-                {
-                    next = sigs.FindNearestSignal(state.frequency, state.sr, others, avoid_beacon, threshold, true);
-                }
-
-                if (next.frequency > 0)
-                {
-                    debug("AutoTune: RX " + (i + 1) + " -> " + next.frequency.ToString("0.000", CultureInfo.InvariantCulture) + " MHz, " + (next.sr * 1000).ToString("0") + " kS");
-                    TuneToSignal(i, next);
-                    return;     // one tuner per round
-                }
-            }
-        }
-
-        // middle click: small dialog for the tuning mode of the tuner whose number or area is clicked
-        private void ShowTuneModeDialog(int X, int Y)
-        {
-            int rx = MarkerUnder(new Point(X, Y));
-            ShowTuneModeDialogFor(rx, X, Y);
-        }
-
-        private void ShowTuneModeDialogFor(int rx, int X, int Y)
-        {
-            if (rx < 0 || QuickTuneActive)
-                return;
-
-            int old_mode = spectrumSettings.tuneMode[rx];
-
-            using (var dialog = new oneTunerTuneModeForm(rx + 1, old_mode, spectrumSettings.avoidBeacon[rx]))
-            {
-                // at the mouse, kept on the screen
-                Point at = _spectrum.PointToScreen(new Point(X - dialog.Width / 2, Y));
-                Rectangle area = Screen.FromPoint(Cursor.Position).WorkingArea;
-                at.X = Math.Max(area.Left, Math.Min(at.X, area.Right - dialog.Width));
-                at.Y = Math.Max(area.Top, Math.Min(at.Y, area.Bottom - dialog.Height));
-
-                dialog.StartPosition = FormStartPosition.Manual;
-                dialog.Location = at;
-
-                if (dialog.ShowDialog() == DialogResult.OK)
-                {
-                    spectrumSettings.tuneMode[rx] = dialog.getTuneMode();
-                    spectrumSettings.avoidBeacon[rx] = dialog.getAvoidBeacon();
-                    NoteModeChange(rx, old_mode);
-
-                    if (!spectrumSettingsManager.SaveSettings(spectrumSettings))
-                        Log.Warning("BATC spectrum: the settings could not be saved");
-                }
             }
         }
 
@@ -658,6 +496,7 @@ namespace opentuner.ExtraFeatures.BATCSpectrum
             _mouse = null;
             _bandplan_hover = false;
             _label_hover = false;
+            _pop_hover = false;
             _marker_hover = -1;
         }
 
@@ -850,6 +689,56 @@ namespace opentuner.ExtraFeatures.BATCSpectrum
         private bool _bandplan_hover;
         private bool _label_hover;
         private Rectangle _label_rect = Rectangle.Empty;
+
+        // the arrow at the top right: the spectrum leaves the main window into a window of its own and back
+        public Action PopOutRequested;
+        public Action<Point> PlaceMenuRequested;        // right click on the icon: a list of the places (the position in the spectrum)
+        public int Place;                       // 0 below the videos, 1 left under the properties, 2 own window, 3 a field of the video grid (the icon shows it)
+        private Rectangle _pop_rect = Rectangle.Empty;
+        private bool _pop_hover;
+        private const int PopSize = 18;
+
+        private void DrawPopOutArrow()
+        {
+            if (PopOutRequested == null)
+                return;
+
+            int size = (int)Math.Round(S(PopSize)), gap = (int)Math.Round(S(3));
+            _pop_rect = new Rectangle(_spectrum.Width - size - gap, gap, size, size);
+            using (var back = new SolidBrush(Color.FromArgb(_pop_hover ? 200 : 90, 63, 70, 76)))
+                tmp.FillRectangle(back, _pop_rect);
+            // a small picture of the window: the filled part is where the spectrum is now (below, left below, a window with a title bar)
+            float x = _pop_rect.X + size * 0.17f, y = _pop_rect.Y + size * 0.22f, w = size * 0.66f, h = size * 0.56f;
+            Color ink = Color.FromArgb(_pop_hover ? 255 : 190, Color.White);
+            using (var pen = new Pen(ink, 1f))
+            using (var fill = new SolidBrush(ink))
+            {
+                tmp.DrawRectangle(pen, x, y, w, h);
+                if (Place == 0)
+                    tmp.FillRectangle(fill, x, y + h * 0.6f, w, h * 0.4f);
+                else if (Place == 1)
+                    tmp.FillRectangle(fill, x, y + h * 0.5f, w * 0.4f, h * 0.5f);
+                else if (Place == 2)
+                    tmp.FillRectangle(fill, x, y, w, h * 0.3f);
+                else
+                {
+                    // in the grid: two by two fields, the last one is the spectrum
+                    tmp.DrawLine(pen, x + w / 2, y, x + w / 2, y + h);
+                    tmp.DrawLine(pen, x, y + h / 2, x + w, y + h / 2);
+                    tmp.FillRectangle(fill, x + w / 2, y + h / 2, w / 2, h / 2);
+                }
+            }
+
+            if (_pop_hover)
+            {
+                string text = "Spectrum: " + (Place == 0 ? "below the videos" : Place == 1 ? "left, under the properties" : Place == 2 ? "own window" : "in the video grid (replaces the last field)") + " - left click: the next place, right click: a list";
+                using (Font font = new Font("Segoe UI", 8.5f))
+                {
+                    SizeF text_size = tmp.MeasureString(text, font);
+                    tmp.DrawString(text, font, Brushes.Silver, new PointF(_pop_rect.X - text_size.Width - S(4f), _pop_rect.Y + (size - text_size.Height) / 2f));
+                }
+            }
+        }
 
         private void DrawBandplan()
         {
@@ -1138,6 +1027,7 @@ namespace opentuner.ExtraFeatures.BATCSpectrum
 
             DrawBandplan();
             DrawReceiverWindow(spectrum_w);
+            DrawPopOutArrow();
 
             // the signal a receiver is tuned to: an area in the colour of the receiver (#218); its number follows after the text of the signals
             for (int tuner = 0; tuner < _tuners; tuner++)
@@ -1244,6 +1134,12 @@ namespace opentuner.ExtraFeatures.BATCSpectrum
             System.Windows.Forms.MouseEventArgs me = (System.Windows.Forms.MouseEventArgs)e;
             var pos = me.Location;
 
+            if (me.Button == MouseButtons.Left && !_pop_rect.IsEmpty && _pop_rect.Contains(pos))
+            {
+                PopOutRequested?.Invoke();
+                return;
+            }
+
             // the handle of the window of the receiver is no place to tune; a drag ends with a click too (Click comes before MouseUp, the drag is still on)
             if (me.Button == MouseButtons.Left && (_window_drag || _window_bar.Contains(pos)))
                 return;
@@ -1251,6 +1147,12 @@ namespace opentuner.ExtraFeatures.BATCSpectrum
 
             int X = pos.X;
             int Y = pos.Y;
+
+            if (me.Button == MouseButtons.Right && !_pop_rect.IsEmpty && _pop_rect.Contains(pos) && PlaceMenuRequested != null)
+            {
+                PlaceMenuRequested(new Point(_pop_rect.X, _pop_rect.Bottom));
+                return;
+            }
 
             if (me.Button == MouseButtons.Right)
             {
@@ -1271,9 +1173,7 @@ namespace opentuner.ExtraFeatures.BATCSpectrum
             }
             else if (me.Button == MouseButtons.Middle)
             {
-                // tuning mode (Manual, AutoTune) of the clicked tuner
-                if (Y <= height - bandplan_height)
-                    ShowTuneModeDialog(X, Y);
+                // nothing: the tuning mode per tuner is gone (#365)
             }
             else
                 SlotLeftClick(X, Y);
@@ -1442,6 +1342,7 @@ namespace opentuner.ExtraFeatures.BATCSpectrum
 
             _bandplan_hover = e.Y > height - bandplan_height;
             _label_hover = _label_rect.Contains(e.Location);
+            _pop_hover = !_pop_rect.IsEmpty && _pop_rect.Contains(e.Location);
             _marker_hover = MarkerUnder(e.Location);
             _mouse = e.Location;
 

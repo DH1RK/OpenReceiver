@@ -26,6 +26,8 @@ namespace opentuner
             _tuner_bar.TunerClicked += TunerBarClicked;
             _tuner_bar.AutoClicked += TunerBarAutoClicked;
             _tuner_bar.GridClicked += fields => { SetGridFields(fields); UpdateTunerBar(); };
+            _tuner_bar.LayoutClicked += TunerBarLayoutClicked;
+            _tuner_bar.BlacklistClicked += TunerBarBlacklistClicked;
             _tuner_bar_item = new ToolStripControlHost(_tuner_bar) { AutoSize = false, Available = false, Padding = Padding.Empty, Margin = Padding.Empty };
             menuStrip1.Items.Add(_tuner_bar_item);
 
@@ -33,6 +35,8 @@ namespace opentuner
             _tuner_bar_row.TunerClicked += TunerBarClicked;
             _tuner_bar_row.AutoClicked += TunerBarAutoClicked;
             _tuner_bar_row.GridClicked += fields => { SetGridFields(fields); UpdateTunerBar(); };
+            _tuner_bar_row.LayoutClicked += TunerBarLayoutClicked;
+            _tuner_bar_row.BlacklistClicked += TunerBarBlacklistClicked;
             _tuner_bar_panel = new Panel { Dock = DockStyle.Top, Height = 0, Visible = false, BackColor = Color.FromArgb(48, 48, 48), Padding = Padding.Empty };
             _tuner_bar_row.Location = Point.Empty;
             _tuner_bar_panel.Controls.Add(_tuner_bar_row);
@@ -87,7 +91,19 @@ namespace opentuner
             int video_left = VideoLeft();
             int lead = Math.Max(0, video_left - menuStrip1.Padding.Left - before + _tuner_bar_trim);
             int width = menuStrip1.ClientSize.Width - menuStrip1.Padding.Horizontal - before - after - lead - 16;
-            bool in_menu = width >= TunerBar.PreferredWidth(tiles.Count);
+            bool layout_choice = videoSource?.VideoLayoutChoice == true;
+            int layout = layout_choice ? _settings.video_layout : 0;
+            int scan = batc_spectrum.ScanTuner;
+            string auto_text = batc_spectrum.AutoNew && scan >= 0 ? "Auto: New+S" + (scan + 1) : batc_spectrum.AutoNew ? "Auto: New" : scan >= 0 ? "Auto: Scan " + (scan + 1) : "Auto";
+            _tuner_bar.AutoText = auto_text;
+            _tuner_bar_row.AutoText = auto_text;
+            _tuner_bar.BlacklistCount = batc_spectrum.BlacklistCount;
+            _tuner_bar_row.BlacklistCount = batc_spectrum.BlacklistCount;
+            _tuner_bar.GridExtra = SpectrumExtra;
+            _tuner_bar_row.GridExtra = SpectrumExtra;
+            _tuner_bar.SetLayout(layout_choice, layout);
+            _tuner_bar_row.SetLayout(layout_choice, layout);
+            bool in_menu = width >= TunerBar.PreferredWidth(tiles.Count, layout_choice);
 
             if (in_menu)
             {
@@ -131,14 +147,34 @@ namespace opentuner
                 return;
 
             if (button == MouseButtons.Middle)
-            {
-                batc_spectrum.ShowTuneMode(tuner, _tuner_bar.PointToScreen(at));
                 return;
-            }
 
             SelectTuner(tuner);
             if (button == MouseButtons.Right || batc_spectrum.TunerFree(tuner))
                 batc_spectrum.ShowSignalMenu(tuner, _tuner_bar, at);
+            UpdateTunerBar();
+        }
+
+        // the layout button: automatic, side by side, one below the other, in turn (only a source that offers it)
+        private void TunerBarLayoutClicked()
+        {
+            if (videoSource == null || !videoSource.VideoLayoutChoice)
+                return;
+
+            _settings.video_layout = (_settings.video_layout + 1) % 3;
+            if (_big_grid != null && _large_video < 0)
+                ArrangeBigGrid();
+            UpdateTunerBar();
+        }
+
+        // "BL": the names of stations that are not shown and not tuned by the automatics
+        private void TunerBarBlacklistClicked()
+        {
+            if (batc_spectrum == null)
+                return;
+
+            using (var form = new ExtraFeatures.BATCSpectrum.BlacklistForm(() => batc_spectrum.Blacklist, batc_spectrum.AddToBlacklist, batc_spectrum.RemoveFromBlacklist))
+                form.ShowDialog(this);
             UpdateTunerBar();
         }
 
@@ -152,11 +188,36 @@ namespace opentuner
     internal sealed class TunerBar : Control
     {
         private const int NameLength = 10;
-        private const int AutoWidth = 52;
+        private const int BlWidth = 48;           // "BL 12": the blacklist, behind "Auto"
+        private const int AutoWidth = 100;        // "Auto: New+S4" fits
         private const int GridButtonWidth = 28, GridDynWidth = 36, Gap = 8;
         private const int MaxTileWidth = 170;
 
         private static readonly int GridWidth = GridDynWidth + MainForm.GridSizes.Length * GridButtonWidth + 2 * Gap;
+        private const int LayoutWidth = 36;
+
+        private bool _layout_wanted;        // the source lets the user choose how the video fields lie
+        private int _layout;                // 0 automatic, 1 side by side, 2 one below the other
+        private int Extra => _layout_wanted ? LayoutWidth : 0;
+
+        public event Action LayoutClicked;
+
+        public string AutoText = "Auto";    // "Auto" and the automatic that runs: "Auto: New", "Auto: Scan 3", "Auto: New+S3"
+
+        public int BlacklistCount;       // names on the blacklist
+        public event Action BlacklistClicked;
+
+        public int GridExtra;           // 1: the spectrum has a field of the grid
+
+        public void SetLayout(bool wanted, int layout)
+        {
+            if (_layout_wanted == wanted && _layout == layout)
+                return;
+            _layout_wanted = wanted;
+            _layout = layout;
+            _shown = "";
+            Invalidate();
+        }
 
         private int _grid_choice;                                   // 0 = dynamic
         private int _grid_offer;                                    // shown in red: the grid grows to it, 0 = none
@@ -165,7 +226,7 @@ namespace opentuner
         public event Action<int> GridClicked;
 
         // the width that shows the tuners (about 100 px each), the sizes of the grid and "Auto"
-        public static int PreferredWidth(int tuners) => tuners * 100 + GridWidth + AutoWidth;
+        public static int PreferredWidth(int tuners, bool layout_button = false) => tuners * 100 + GridWidth + AutoWidth + BlWidth + (layout_button ? LayoutWidth : 0);
 
         private List<ExtraFeatures.BATCSpectrum.TunerPicker.Tile> _tiles = new List<ExtraFeatures.BATCSpectrum.TunerPicker.Tile>();
         private string _shown = "";
@@ -189,7 +250,7 @@ namespace opentuner
             _grid_choice = grid_choice;
             _grid_offer = grid_offer;
             _grid_shown = new HashSet<int>(grid_shown);
-            string shown = auto_on + "|" + grid_choice + "|" + grid_offer + "|" + string.Join(",", _grid_shown) + "|" + string.Join("|", tiles.Select(t => t.Line1 + t.Free + t.Selected + t.Locked + t.Mark));
+            string shown = BlacklistCount + "|" + AutoText + "|" + GridExtra + "|" + auto_on + "|" + grid_choice + "|" + grid_offer + "|" + string.Join(",", _grid_shown) + "|" + string.Join("|", tiles.Select(t => t.Line1 + t.Free + t.Selected + t.Locked + t.Mark));
             if (shown != _shown)
             {
                 _shown = shown;
@@ -199,16 +260,21 @@ namespace opentuner
 
         private Rectangle Area(int tuner)
         {
-            float width = Math.Min(MaxTileWidth * DeviceDpi / 96f, (Width - AutoWidth - GridWidth) / (float)Math.Max(1, _tiles.Count));
+            float width = Math.Min(MaxTileWidth * DeviceDpi / 96f, (Width - BlWidth - AutoWidth - GridWidth - Extra) / (float)Math.Max(1, _tiles.Count));
             return new Rectangle((int)(tuner * width), 0, (int)width - 2, Height);
         }
 
         // button 0 is "Dyn", then the sizes
         private Rectangle GridButton(int button)
         {
-            int left = Width - AutoWidth - GridWidth + Gap;
+            int left = Width - BlWidth - AutoWidth - Extra - GridWidth + Gap;
             return button == 0 ? new Rectangle(left, 0, GridDynWidth - 2, Height)
                 : new Rectangle(left + GridDynWidth + (button - 1) * GridButtonWidth, 0, GridButtonWidth - 2, Height);
+        }
+
+        private Rectangle LayoutButton()
+        {
+            return new Rectangle(Width - BlWidth - AutoWidth - LayoutWidth + 2, 0, LayoutWidth - 4, Height);
         }
 
         protected override void OnPaint(PaintEventArgs e)
@@ -250,29 +316,78 @@ namespace opentuner
             {
                 Rectangle button = GridButton(b);
                 int fields = b == 0 ? 0 : MainForm.GridSizes[b - 1];
-                bool possible = fields <= _tiles.Count;
+                bool possible = fields <= _tiles.Count + GridExtra;
                 bool chosen = fields == _grid_choice;
                 using (var back = new SolidBrush(fields > 0 && fields == _grid_offer ? Color.Red : chosen ? Color.Orange : Color.FromArgb(63, 70, 76)))
                     g.FillRectangle(back, button);
-                if (_grid_choice == 0 && fields == _grid_shown.Count)
+                if (_grid_choice == 0 && fields == _grid_shown.Count + GridExtra)
                     g.DrawRectangle(Pens.Orange, button.X, button.Y, button.Width - 1, button.Height - 1);
                 TextRenderer.DrawText(g, b == 0 ? "Dyn" : fields.ToString(), Font, button,
                     chosen ? Color.Black : possible ? Color.White : Color.Gray, TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter);
             }
 
-            var auto = new Rectangle(Width - AutoWidth, 0, AutoWidth - 1, Height - 1);
+            if (_layout_wanted)
+            {
+                // the layout of the video fields: automatic (a grid), side by side, one below the other
+                Rectangle button = LayoutButton();
+                using (var back = new SolidBrush(_layout != 0 ? Color.Orange : Color.FromArgb(63, 70, 76)))
+                    g.FillRectangle(back, button);
+                Color ink = _layout != 0 ? Color.Black : Color.White;
+                int w = 18, h = 12, x = button.X + (button.Width - w) / 2, y = button.Y + (button.Height - h) / 2;
+                using (var pen = new Pen(ink, 1f))
+                {
+                    if (_layout == 1)           // three fields side by side
+                    {
+                        for (int i = 0; i < 3; i++)
+                            g.DrawRectangle(pen, x + i * 6, y, 5, h);
+                    }
+                    else if (_layout == 2)      // three fields one below the other
+                    {
+                        for (int i = 0; i < 3; i++)
+                            g.DrawRectangle(pen, x + 1, y + i * 5 - 1 + 1, w - 3, 3);
+                    }
+                    else                        // a grid of four
+                    {
+                        g.DrawRectangle(pen, x, y, 8, 5);
+                        g.DrawRectangle(pen, x + 10, y, 8, 5);
+                        g.DrawRectangle(pen, x, y + 7, 8, 5);
+                        g.DrawRectangle(pen, x + 10, y + 7, 8, 5);
+                    }
+                }
+            }
+
+            var black = new Rectangle(Width - BlWidth + 2, 0, BlWidth - 3, Height - 1);
+            using (var back = new SolidBrush(BlacklistCount > 0 ? Color.Orange : Color.FromArgb(63, 70, 76)))
+                g.FillRectangle(back, black);
+            g.DrawRectangle(Pens.Gray, black);
+            TextRenderer.DrawText(g, BlacklistCount > 0 ? "BL " + BlacklistCount : "BL", Font, black, BlacklistCount > 0 ? Color.Black : Color.Orange,
+                TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter);
+
+            var auto = new Rectangle(Width - BlWidth - AutoWidth, 0, AutoWidth - 1, Height - 1);
             using (var back = new SolidBrush(_auto_on ? Color.Orange : Color.FromArgb(63, 70, 76)))
                 g.FillRectangle(back, auto);
             g.DrawRectangle(Pens.Gray, auto);
-            TextRenderer.DrawText(g, "Auto", Font, auto, _auto_on ? Color.Black : Color.Orange, TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter);
+            TextRenderer.DrawText(g, AutoText, Font, auto, _auto_on ? Color.Black : Color.Orange, TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter);
         }
 
         protected override void OnMouseUp(MouseEventArgs e)
         {
             base.OnMouseUp(e);
-            if (e.X >= Width - AutoWidth)
+            if (e.X >= Width - BlWidth + 2)
             {
-                AutoClicked?.Invoke(new Point(Width - AutoWidth, Height));
+                BlacklistClicked?.Invoke();
+                return;
+            }
+
+            if (e.X >= Width - BlWidth - AutoWidth)
+            {
+                AutoClicked?.Invoke(new Point(Width - BlWidth - AutoWidth, Height));
+                return;
+            }
+
+            if (_layout_wanted && LayoutButton().Contains(e.Location))
+            {
+                LayoutClicked?.Invoke();
                 return;
             }
 
@@ -281,7 +396,7 @@ namespace opentuner
                 int fields = b == 0 ? 0 : MainForm.GridSizes[b - 1];
                 if (GridButton(b).Contains(e.Location))
                 {
-                    if (fields <= _tiles.Count)
+                    if (fields <= _tiles.Count + GridExtra)
                         GridClicked?.Invoke(fields);
                     return;
                 }

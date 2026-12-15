@@ -377,98 +377,6 @@ namespace opentuner
             return true;
         }
 
-        // the signal at this frequency again (the symbol rate may have been measured differently), not on another tuner
-        public Sig FindSameSignal(double frequency, float sr, List<TunedSignal> in_use, bool avoid_beacon, float threshold)
-        {
-            lock (list_lock)
-            {
-                foreach (Sig s in signalsData)
-                {
-                    // the tolerance is that of the wider of the two rates: a signal that was tuned as 33 kS and is
-                    // measured as 125 kS now is still the same
-                    double tolerance = Math.Max(s.sr, sr) < 0.070f ? 0.01 : 0.075;
-
-                    if (Math.Abs(s.frequency - frequency) < tolerance && IsCandidate(s, in_use, avoid_beacon, threshold))
-                        return s;
-                }
-            }
-
-            return new Sig();
-        }
-
-        // the strongest free signal (start of AutoTune)
-        public Sig FindStrongestSignal(List<TunedSignal> in_use, bool avoid_beacon, float threshold)
-        {
-            Sig best = new Sig();
-
-            lock (list_lock)
-            {
-                foreach (Sig s in signalsData)
-                {
-                    if (!IsCandidate(s, in_use, avoid_beacon, threshold))
-                        continue;
-
-                    if (best.frequency == 0 || s.fft_strength > best.fft_strength)
-                        best = s;
-                }
-            }
-
-            return best;
-        }
-
-        // the free signal nearest to the frequency, only one without callsign if only_new; never the signal at that frequency
-        public Sig FindNearestSignal(double frequency, float sr, List<TunedSignal> in_use, bool avoid_beacon, float threshold, bool only_new)
-        {
-            Sig best = new Sig();
-
-            lock (list_lock)
-            {
-                foreach (Sig s in signalsData)
-                {
-                    if (!IsCandidate(s, in_use, avoid_beacon, threshold))
-                        continue;
-
-                    if (frequency > 0 && !diff_signals(s, frequency, sr))
-                        continue;
-
-                    if (only_new && !string.IsNullOrEmpty(s.callsign))
-                        continue;
-
-                    if (best.frequency == 0 || Math.Abs(s.frequency - frequency) < Math.Abs(best.frequency - frequency))
-                        best = s;
-                }
-            }
-
-            return best;
-        }
-
-        // the next free signal above the frequency, from the bottom again after the last one (Auto Timed)
-        public Sig FindNextTimedSignal(double frequency, float sr, List<TunedSignal> in_use, bool avoid_beacon, float threshold)
-        {
-            Sig next = new Sig();
-            Sig lowest = new Sig();
-
-            lock (list_lock)
-            {
-                foreach (Sig s in signalsData)
-                {
-                    if (!IsCandidate(s, in_use, avoid_beacon, threshold))
-                        continue;
-
-                    if (frequency > 0 && !diff_signals(s, frequency, sr))
-                        continue;   // the signal it is on
-
-                    if (lowest.frequency == 0 || s.frequency < lowest.frequency)
-                        lowest = s;
-
-                    if (s.frequency > frequency && (next.frequency == 0 || s.frequency < next.frequency))
-                        next = s;
-                }
-            }
-
-            return next.frequency > 0 ? next : lowest;
-        }
-
         // A signal is overpowering when it is stronger than the beacon minus this many FFT units (0.75 * 3276.8 of 65536,
         // about -0.71 dBb, the original value, matches the QO-100 wideband web spectrum). Fixed by agreement. The
         // exception for signals up to 333 kS (8PSK and higher) is covered by the 0.4 MHz minimum width in isOverPower;
@@ -591,6 +499,23 @@ namespace opentuner
         // 1 dB, the valley between two 333 kS signals 0.5 MHz apart several dB.
         private const double ValleyDb = 3.0;
         private const int MinPartValues = 4;            // 39 kHz, about the top of the narrowest signals
+        // On a weak signal the noise on its top is larger than the valley between two real signals: a valley counts only when it is this many
+        // times deeper than the noise of the range (measured from the difference of neighbouring values), else the weak signal was cut into pieces
+        private const double ValleyNoiseFactor = 4.5;
+
+        // the noise of the values of the three value mean in [start, stop]: the median difference of neighbours does not follow the flanks
+        private static double MeanNoiseUnits(UInt16[] fft, int start, int stop)
+        {
+            int count = stop - start;
+            if (count < 4)
+                return 0;
+            var differences = new double[count];
+            for (int i = 0; i < count; i++)
+                differences[i] = Math.Abs((double)fft[start + i + 1] - fft[start + i]);
+            Array.Sort(differences);
+            double sigma = differences[count / 2] / 0.954;      // median of |difference| of two values with noise sigma is 0.954 sigma
+            return sigma / 1.5;                                 // the mean of three neighbours
+        }
 
         // the places in [start, stop] where the range is split, added to cuts (not sorted)
         private static void FindValleys(UInt16[] fft, int start, int stop, List<int> cuts)
@@ -628,7 +553,7 @@ namespace opentuner
                 }
             }
 
-            if (best < 0 || best_depth < ValleyDb * DbbUnitsPerDb)
+            if (best < 0 || best_depth < Math.Max(ValleyDb * DbbUnitsPerDb, ValleyNoiseFactor * MeanNoiseUnits(fft, start, stop)))
                 return;
 
             int cut = start + best;

@@ -102,8 +102,6 @@ namespace opentuner.ExtraFeatures.BATCSpectrum
         {
             AutoNew = false;
             _scan_tuner = -1;
-            for (int rx = 0; rx < MaxTuners; rx++)
-                spectrumSettings.tuneMode[rx] = BATCSpectrumSettings.ModeManual;
             SaveAutoSettings();
 
             for (int rx = 0; rx < _tuners; rx++)
@@ -167,9 +165,31 @@ namespace opentuner.ExtraFeatures.BATCSpectrum
             return false;
         }
 
+        // the automatic of the last run is switched on again at the start (not "Fill from left", that is only once)
+        private void RestoreAutoMode()
+        {
+            _auto_new = spectrumSettings.autoNewOn;
+            _scan_tuner = spectrumSettings.autoScanTuner >= 0 && spectrumSettings.autoScanTuner < _tuners ? spectrumSettings.autoScanTuner : -1;
+            if (_auto_new || _scan_tuner >= 0)
+                debug("Spectrum: automatic of the last run: " + (_auto_new ? "new stations" : "") + (_scan_tuner >= 0 ? " scan on tuner " + (_scan_tuner + 1) : ""));
+        }
+
+        // a change of the automatic is stored (checked once a second)
+        private void RememberAutoMode()
+        {
+            if (spectrumSettings.autoNewOn != _auto_new || spectrumSettings.autoScanTuner != _scan_tuner)
+            {
+                spectrumSettings.autoNewOn = _auto_new;
+                spectrumSettings.autoScanTuner = _scan_tuner;
+                SaveAutoSettings();
+            }
+        }
+
         // once a second, after HoldStep
         private void AutoMenuStep()
         {
+            RememberAutoMode();
+
             if (QuickTuneActive || DateTime.Now < autotune_start)
                 return;
 
@@ -194,7 +214,7 @@ namespace opentuner.ExtraFeatures.BATCSpectrum
                 TunerState state = tuner_state[rx];
                 // no signal at all: the spectrum is missing, not the station
                 bool gone = _auto_new && signals.Count > 0 && !state.stopped && state.frequency > 0 && !_held[rx] && rx != _scan_tuner
-                    && spectrumSettings.tuneMode[rx] == BATCSpectrumSettings.ModeManual && TunerPinned?.Invoke(rx) != true && !TunerLocked(rx)
+                    && TunerPinned?.Invoke(rx) != true && !TunerLocked(rx)
                     && !signals.Any(s => Covers(s, rx_blocks[rx, 0]) || Math.Abs(state.frequency - s.frequency) < Math.Max(SameStationMHz, s.sr / 2));
 
                 if (!gone)
@@ -229,7 +249,7 @@ namespace opentuner.ExtraFeatures.BATCSpectrum
                     continue;
 
                 int rx = Enumerable.Range(0, _tuners).Cast<int?>().FirstOrDefault(i => i != _scan_tuner && !_held[i.Value]
-                    && spectrumSettings.tuneMode[i.Value] == BATCSpectrumSettings.ModeManual && TunerFree(i.Value)) ?? -1;
+                    && TunerFree(i.Value)) ?? -1;
                 if (rx < 0)
                     return;     // all taken: nothing is taken away
 

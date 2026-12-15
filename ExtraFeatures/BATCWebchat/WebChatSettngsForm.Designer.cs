@@ -53,12 +53,22 @@
             this.txtAlertKeyword3 = new System.Windows.Forms.TextBox();
             this.txtAlertKeyword4 = new System.Windows.Forms.TextBox();
             this.txtAlertKeyword5 = new System.Windows.Forms.TextBox();
+            this.txtAlertKeyword6 = new System.Windows.Forms.TextBox();
+            this.txtAlertKeyword7 = new System.Windows.Forms.TextBox();
+            this.txtAlertKeyword8 = new System.Windows.Forms.TextBox();
+            this.txtAlertKeyword9 = new System.Windows.Forms.TextBox();
+            this.txtAlertKeyword10 = new System.Windows.Forms.TextBox();
             this.groupBox4.SuspendLayout();
             ((System.ComponentModel.ISupportInitialize)(this.numChatFontSize)).BeginInit();
             this.SuspendLayout();
             // 
             // groupBox4
             // 
+            this.groupBox4.Controls.Add(this.txtAlertKeyword10);
+            this.groupBox4.Controls.Add(this.txtAlertKeyword9);
+            this.groupBox4.Controls.Add(this.txtAlertKeyword8);
+            this.groupBox4.Controls.Add(this.txtAlertKeyword7);
+            this.groupBox4.Controls.Add(this.txtAlertKeyword6);
             this.groupBox4.Controls.Add(this.txtAlertKeyword5);
             this.groupBox4.Controls.Add(this.txtAlertKeyword4);
             this.groupBox4.Controls.Add(this.txtAlertKeyword3);
@@ -85,7 +95,7 @@
             this.groupBox4.Margin = new System.Windows.Forms.Padding(4);
             this.groupBox4.Name = "groupBox4";
             this.groupBox4.Padding = new System.Windows.Forms.Padding(4);
-            this.groupBox4.Size = new System.Drawing.Size(924, 392);
+            this.groupBox4.Size = new System.Drawing.Size(924, 420);
             this.groupBox4.TabIndex = 4;
             this.groupBox4.TabStop = false;
             this.groupBox4.Text = "QO-100 Specific";
@@ -174,7 +184,7 @@
             // 
             // btnSave
             // 
-            this.btnSave.Location = new System.Drawing.Point(840, 415);
+            this.btnSave.Location = new System.Drawing.Point(840, 443);
             this.btnSave.Margin = new System.Windows.Forms.Padding(4);
             this.btnSave.Name = "btnSave";
             this.btnSave.Size = new System.Drawing.Size(100, 28);
@@ -186,7 +196,7 @@
             // btnCancel
             // 
             this.btnCancel.DialogResult = System.Windows.Forms.DialogResult.Cancel;
-            this.btnCancel.Location = new System.Drawing.Point(732, 415);
+            this.btnCancel.Location = new System.Drawing.Point(732, 443);
             this.btnCancel.Margin = new System.Windows.Forms.Padding(4);
             this.btnCancel.Name = "btnCancel";
             this.btnCancel.Size = new System.Drawing.Size(100, 28);
@@ -320,13 +330,48 @@
             this.txtAlertKeyword5.Size = new System.Drawing.Size(166, 22);
             this.txtAlertKeyword5.TabIndex = 24;
             //
+            // txtAlertKeyword6
+            //
+            this.txtAlertKeyword6.Location = new System.Drawing.Point(22, 370);
+            this.txtAlertKeyword6.Name = "txtAlertKeyword6";
+            this.txtAlertKeyword6.Size = new System.Drawing.Size(166, 22);
+            this.txtAlertKeyword6.TabIndex = 25;
+            //
+            // txtAlertKeyword7
+            //
+            this.txtAlertKeyword7.Location = new System.Drawing.Point(200, 370);
+            this.txtAlertKeyword7.Name = "txtAlertKeyword7";
+            this.txtAlertKeyword7.Size = new System.Drawing.Size(166, 22);
+            this.txtAlertKeyword7.TabIndex = 26;
+            //
+            // txtAlertKeyword8
+            //
+            this.txtAlertKeyword8.Location = new System.Drawing.Point(378, 370);
+            this.txtAlertKeyword8.Name = "txtAlertKeyword8";
+            this.txtAlertKeyword8.Size = new System.Drawing.Size(166, 22);
+            this.txtAlertKeyword8.TabIndex = 27;
+            //
+            // txtAlertKeyword9
+            //
+            this.txtAlertKeyword9.Location = new System.Drawing.Point(556, 370);
+            this.txtAlertKeyword9.Name = "txtAlertKeyword9";
+            this.txtAlertKeyword9.Size = new System.Drawing.Size(166, 22);
+            this.txtAlertKeyword9.TabIndex = 28;
+            //
+            // txtAlertKeyword10
+            //
+            this.txtAlertKeyword10.Location = new System.Drawing.Point(734, 370);
+            this.txtAlertKeyword10.Name = "txtAlertKeyword10";
+            this.txtAlertKeyword10.Size = new System.Drawing.Size(166, 22);
+            this.txtAlertKeyword10.TabIndex = 29;
+            //
             // WebChatSettngsForm
             //
             this.AutoScaleDimensions = new System.Drawing.SizeF(8F, 16F);
             this.AutoScaleMode = System.Windows.Forms.AutoScaleMode.Font;
             this.AutoSize = true;
             this.CancelButton = this.btnCancel;
-            this.ClientSize = new System.Drawing.Size(960, 465);
+            this.ClientSize = new System.Drawing.Size(960, 493);
             this.ControlBox = false;
             this.Controls.Add(this.btnCancel);
             this.Controls.Add(this.btnSave);
@@ -371,5 +416,10 @@
         private System.Windows.Forms.TextBox txtAlertKeyword3;
         private System.Windows.Forms.TextBox txtAlertKeyword4;
         private System.Windows.Forms.TextBox txtAlertKeyword5;
+        private System.Windows.Forms.TextBox txtAlertKeyword6;
+        private System.Windows.Forms.TextBox txtAlertKeyword7;
+        private System.Windows.Forms.TextBox txtAlertKeyword8;
+        private System.Windows.Forms.TextBox txtAlertKeyword9;
+        private System.Windows.Forms.TextBox txtAlertKeyword10;
     }
 }
