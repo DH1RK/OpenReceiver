@@ -126,10 +126,34 @@ namespace opentuner.ExtraFeatures.BATCSpectrum
 
         // ---- the blacklist: stations by name (testing, traffic that nobody wants on a tuner) ----
 
-        private const int BlacklistForgetMinutes = 30;
-        private readonly Dictionary<double, DateTime> _black = new Dictionary<double, DateTime>();    // MHz -> when the name was last read there
+        private readonly object _black_lock = new object();     // the zones (spectrumSettings.blacklistZones) are used by several threads
+
+        // the same test as for a notch: the frequency lies in the zone and the rate is not much above that of the zone
+        private static bool InZone(BATCSpectrumSettings.BlackZone z, double mhz, double sr_msps) =>
+            Math.Abs(mhz - z.MHz) <= Math.Max(z.WidthMHz / 2, 0.04) && sr_msps * 1.35 <= Math.Max(z.WidthMHz * 2.5, 0.18);
+
+        // zones of names that are not on the list any more are dropped (the stations may show again)
+        private void DropOldZones()
+        {
+            lock (_black_lock)
+                spectrumSettings.blacklistZones.RemoveAll(z => !spectrumSettings.blacklist.Any(pattern => NameMatches(pattern, z.Name)));
+        }
 
         public int BlacklistCount => spectrumSettings.blacklist.Count;
+
+        // the list is used or not (the "BL" button of the tuner bar); the names and the remembered channels stay
+        public bool BlacklistOn
+        {
+            get => spectrumSettings.blacklistOn;
+            set
+            {
+                if (spectrumSettings.blacklistOn == value)
+                    return;
+                spectrumSettings.blacklistOn = value;
+                debug("Spectrum: blacklist " + (value ? "on" : "off"));
+                SaveAutoSettings();
+            }
+        }
 
         public List<string> Blacklist
         {
@@ -137,8 +161,7 @@ namespace opentuner.ExtraFeatures.BATCSpectrum
             set
             {
                 spectrumSettings.blacklist = value.Select(n => n.Trim()).Where(n => n.Length > 0).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
-                if (spectrumSettings.blacklist.Count == 0)
-                    lock (_black) _black.Clear();
+                DropOldZones();
                 SaveAutoSettings();
             }
         }
@@ -165,8 +188,6 @@ namespace opentuner.ExtraFeatures.BATCSpectrum
             double mhz = state.frequency;
             float sr = state.sr;
             AddToBlacklist(name);
-            lock (_black)
-                _black[mhz] = DateTime.Now;
             debug("Spectrum: \"" + name + "\" added to the blacklist");
             if (TunerPinned?.Invoke(rx) != true)
                 StopTunerRequested?.Invoke(rx);
@@ -186,7 +207,7 @@ namespace opentuner.ExtraFeatures.BATCSpectrum
         {
             if (spectrumSettings.blacklist.RemoveAll(n => string.Equals(n, name, StringComparison.OrdinalIgnoreCase)) > 0)
             {
-                lock (_black) _black.Clear();       // the remembered frequencies belong to names that are not known any more: the stations may show again
+                DropOldZones();     // the remembered channels belong to names that are not known any more: the stations may show again
                 SaveAutoSettings();
             }
         }
@@ -199,20 +220,18 @@ namespace opentuner.ExtraFeatures.BATCSpectrum
             return System.Text.RegularExpressions.Regex.IsMatch(name.Trim(), regex, System.Text.RegularExpressions.RegexOptions.IgnoreCase);
         }
 
-        private bool NameBlacklisted(string name) => spectrumSettings.blacklist.Any(pattern => NameMatches(pattern, name));
+        private bool NameBlacklisted(string name) => spectrumSettings.blacklistOn && spectrumSettings.blacklist.Any(pattern => NameMatches(pattern, name));
 
-        // a signal with a name of the list, or on a frequency where such a name was read lately (the name is only known while a tuner decodes it: afterwards
-        // the signal is gone from the list and must not be tuned again for a while)
+        // a signal with a name of the list, or in a channel where such a name was read (the name is only known while a tuner decodes it: afterwards
+        // the signal must not be tuned again, the channel is left out like a notch)
         private bool Blacklisted(signal.Sig s)
         {
-            if (spectrumSettings.blacklist.Count == 0)
+            if (!spectrumSettings.blacklistOn || spectrumSettings.blacklist.Count == 0)
                 return false;
             if (NameBlacklisted(s.callsign))
                 return true;
-            lock (_black)
-            {
-                return _black.Count > 0 && _black.Keys.Any(mhz => Math.Abs(mhz - s.frequency) < Math.Max(SameStationMHz, s.sr / 2));
-            }
+            lock (_black_lock)
+                return spectrumSettings.blacklistZones.Any(z => InZone(z, s.frequency, s.sr));
         }
 
         // a name that has been read (service name of a tuner): on the list, the frequency is remembered and the tuners of the automatic on it stop
@@ -221,20 +240,28 @@ namespace opentuner.ExtraFeatures.BATCSpectrum
             if (spectrumSettings.blacklist.Count == 0 || !NameBlacklisted(name))
                 return;
 
-            DateTime now = DateTime.Now;
-            lock (_black)
+            double width = Math.Max(0.045, sr * 1.35);
+            bool is_new;
+            lock (_black_lock)
             {
-                foreach (double old in _black.Where(p => (now - p.Value).TotalMinutes > BlacklistForgetMinutes).Select(p => p.Key).ToList())
-                    _black.Remove(old);
-                _black[freq_mhz] = now;
+                BATCSpectrumSettings.BlackZone zone = spectrumSettings.blacklistZones.FirstOrDefault(z => InZone(z, freq_mhz, sr));
+                is_new = zone == null;
+                if (is_new)
+                    spectrumSettings.blacklistZones.Add(new BATCSpectrumSettings.BlackZone { Name = name, MHz = freq_mhz, WidthMHz = width });
+                else if (width > zone.WidthMHz)
+                    zone.WidthMHz = width;      // the rate of the station was not known before: the zone grows to it
             }
 
-            debug("Spectrum: \"" + name + "\" is on the blacklist (" + freq_mhz.ToString("0.000", CultureInfo.InvariantCulture) + " MHz)");
+            if (is_new)
+            {
+                debug("Spectrum: \"" + name + "\" is on the blacklist (" + freq_mhz.ToString("0.000", CultureInfo.InvariantCulture) + " MHz, channel left out)");
+                SaveAutoSettings();
+            }
             for (int rx = 0; rx < _tuners && rx < tuner_state.Length; rx++)
             {
                 TunerState state = tuner_state[rx];
                 // a tuner that was set by hand stays, so does one that records or streams
-                if (!state.stopped && state.frequency > 0 && Math.Abs(state.frequency - freq_mhz) < Math.Max(SameStationMHz, sr / 2)
+                if (!state.stopped && state.frequency > 0 && Math.Abs(state.frequency - freq_mhz) < Math.Max(width / 2, 0.04)
                     && !_held[rx] && TunerPinned?.Invoke(rx) != true)
                     StopTunerRequested?.Invoke(rx);
             }

@@ -191,8 +191,14 @@ namespace opentuner.ExtraFeatures.BATCSpectrum
 
         public void updateSignalCallsign(string callsign, double freq, float sr)
         {
+            // the name of a blacklisted station does not go into the spectrum (it would rename the channel there)
+            if (spectrumSettings.blacklist.Count > 0 && NameBlacklisted(callsign))
+            {
+                CheckBlacklistedName(callsign, freq, sr);
+                return;
+            }
+
             sigs.updateCurrentSignal(callsign, freq, sr);
-            CheckBlacklistedName(callsign, freq, sr);
         }
 
         public BATCSpectrum(PictureBox Spectrum, int Tuners, Func<double> lnb_lo_provider = null) 

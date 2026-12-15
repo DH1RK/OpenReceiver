@@ -28,6 +28,7 @@ namespace opentuner
             _tuner_bar.GridClicked += fields => { SetGridFields(fields); UpdateTunerBar(); };
             _tuner_bar.LayoutClicked += TunerBarLayoutClicked;
             _tuner_bar.BlacklistClicked += TunerBarBlacklistClicked;
+            _tuner_bar.BlacklistToggled += TunerBarBlacklistToggled;
             _tuner_bar.AudioClicked += TunerBarAudioClicked;
             _tuner_bar_item = new ToolStripControlHost(_tuner_bar) { AutoSize = false, Available = false, Padding = Padding.Empty, Margin = Padding.Empty };
             menuStrip1.Items.Add(_tuner_bar_item);
@@ -38,6 +39,7 @@ namespace opentuner
             _tuner_bar_row.GridClicked += fields => { SetGridFields(fields); UpdateTunerBar(); };
             _tuner_bar_row.LayoutClicked += TunerBarLayoutClicked;
             _tuner_bar_row.BlacklistClicked += TunerBarBlacklistClicked;
+            _tuner_bar_row.BlacklistToggled += TunerBarBlacklistToggled;
             _tuner_bar_row.AudioClicked += TunerBarAudioClicked;
             _tuner_bar_panel = new Panel { Dock = DockStyle.Top, Height = 0, Visible = false, BackColor = Color.FromArgb(48, 48, 48), Padding = Padding.Empty };
             _tuner_bar_row.Location = Point.Empty;
@@ -103,6 +105,8 @@ namespace opentuner
             _tuner_bar_row.AudioDbScale = _settings.audio_db_scale || _settings.audio_alc_on;
             _tuner_bar.BlacklistCount = batc_spectrum.BlacklistCount;
             _tuner_bar_row.BlacklistCount = batc_spectrum.BlacklistCount;
+            _tuner_bar.BlacklistOn = batc_spectrum.BlacklistOn;
+            _tuner_bar_row.BlacklistOn = batc_spectrum.BlacklistOn;
             _tuner_bar.GridExtra = SpectrumExtra;
             _tuner_bar_row.GridExtra = SpectrumExtra;
             _tuner_bar.SetLayout(layout_choice, layout);
@@ -210,7 +214,17 @@ namespace opentuner
             Serilog.Log.Information("Audio: all tuners set to " + volume + " %");
         }
 
-        // "BL": the names of stations that are not shown and not tuned by the automatics
+        // "BL", left click: the blacklist on or off
+        private void TunerBarBlacklistToggled()
+        {
+            if (batc_spectrum == null)
+                return;
+
+            batc_spectrum.BlacklistOn = !batc_spectrum.BlacklistOn;
+            UpdateTunerBar();
+        }
+
+        // "BL", right click: the names of stations that are not shown and not tuned by the automatics
         private void TunerBarBlacklistClicked()
         {
             if (batc_spectrum == null)
@@ -249,7 +263,9 @@ namespace opentuner
         public string AutoText = "Auto";    // "Auto" and the automatic that runs: "Auto: New", "Auto: Scan 3", "Auto: New+S3"
 
         public int BlacklistCount;       // names on the blacklist
-        public event Action BlacklistClicked;
+        public bool BlacklistOn = true;  // the list is used (left click), blue only with names and on
+        public event Action BlacklistClicked;    // right click: the list to edit
+        public event Action BlacklistToggled;    // left click: on / off
         public event Action AudioClicked;
         public bool AudioDbScale;        // the dB scale for the volume or the ALC is on (AUD lights up)
 
@@ -296,7 +312,7 @@ namespace opentuner
             _grid_choice = grid_choice;
             _grid_offer = grid_offer;
             _grid_shown = new HashSet<int>(grid_shown);
-            string shown = AudioDbScale + "|" + BlacklistCount + "|" + AutoText + "|" + GridExtra + "|" + auto_on + "|" + grid_choice + "|" + grid_offer + "|" + string.Join(",", _grid_shown) + "|" + string.Join("|", tiles.Select(t => t.Line1 + t.Free + t.Selected + t.Locked + t.Mark));
+            string shown = AudioDbScale + "|" + BlacklistCount + "|" + BlacklistOn + "|" + AutoText + "|" + GridExtra + "|" + auto_on + "|" + grid_choice + "|" + grid_offer + "|" + string.Join(",", _grid_shown) + "|" + string.Join("|", tiles.Select(t => t.Line1 + t.Free + t.Selected + t.Locked + t.Mark));
             if (shown != _shown)
             {
                 _shown = shown;
@@ -407,7 +423,7 @@ namespace opentuner
             TextRenderer.DrawText(g, "AUD", Font, aud, Color.White, TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter);
 
             var black = new Rectangle(Width - AudWidth - BlWidth + 2, 0, BlWidth - 3, Height - 1);
-            DrawFlex(g, black, BlacklistCount > 0, Color.Empty);
+            DrawFlex(g, black, BlacklistCount > 0 && BlacklistOn, Color.Empty);
             TextRenderer.DrawText(g, BlacklistCount > 0 ? "BL " + BlacklistCount : "BL", Font, black, Color.White,
                 TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter);
 
@@ -436,7 +452,10 @@ namespace opentuner
 
             if (e.X >= Width - AudWidth - BlWidth + 2)
             {
-                BlacklistClicked?.Invoke();
+                if (e.Button == MouseButtons.Right)
+                    BlacklistClicked?.Invoke();
+                else if (e.Button == MouseButtons.Left)
+                    BlacklistToggled?.Invoke();
                 return;
             }
 
