@@ -33,10 +33,11 @@ namespace opentuner.ExtraFeatures.BATCWebchat
                 keyword_boxes[i].Text = _settings.alert_keywords != null && i < _settings.alert_keywords.Length ? _settings.alert_keywords[i] : "";
         }
 
-        // the five keyword fields of the keyword alert (#259)
+        // the ten keyword fields (two rows) of the keyword alert (#259)
         private TextBox[] KeywordBoxes()
         {
-            return new[] { txtAlertKeyword1, txtAlertKeyword2, txtAlertKeyword3, txtAlertKeyword4, txtAlertKeyword5 };
+            return new[] { txtAlertKeyword1, txtAlertKeyword2, txtAlertKeyword3, txtAlertKeyword4, txtAlertKeyword5,
+                txtAlertKeyword6, txtAlertKeyword7, txtAlertKeyword8, txtAlertKeyword9, txtAlertKeyword10 };
         }
 
         private void txtTranslateKeyFile_TextChanged(object sender, EventArgs e)
