@@ -255,6 +255,14 @@ namespace opentuner.ExtraFeatures.BATCSpectrum
             if (signals.Count == 0)
                 menu.Items.Add(new ToolStripMenuItem("No signal in the spectrum") { Enabled = false });
 
+            // the station on this tuner can go to the blacklist
+            string station = TunerStationName(rx);
+            if (station != null)
+            {
+                menu.Items.Add(new ToolStripSeparator());
+                menu.Items.Add(new ToolStripMenuItem("Add \"" + station + "\" to the blacklist (BL)", null, (sender, e) => AddTunerToBlacklist(rx)));
+            }
+
             menu.Closed += (sender, e) => _spectrum.BeginInvoke(new MethodInvoker(menu.Dispose));
             menu.Show(control, at);
         }

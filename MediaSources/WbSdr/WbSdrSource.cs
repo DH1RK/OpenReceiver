@@ -73,11 +73,12 @@ namespace opentuner.MediaSources.WbSdr
         public override string GetDescription()
         {
             return Tuners + " tuners from one SDR (receive only):" + Environment.NewLine +
-                "PlutoSky, LibreSDR, PlutoSDR, RTL-SDR, SDRplay, Airspy" + Environment.NewLine + Environment.NewLine +
-                "WB SDR-Receiver by DH1RK - https://github.com/DH1RK/open_tuner" + Environment.NewLine +
+                "PlutoSky, LibreSDR, PlutoSDR, RTL-SDR, SDRplay, Airspy, HackRF" + Environment.NewLine + Environment.NewLine +
+                "WB SDR-Receiver by DH1RK - https://github.com/DH1RK/OpenReceiver" + Environment.NewLine +
                 // the two lines below are required by OnAir (ADDITIONAL-TERMS.md of OnAir), keep them unchanged
                 "Based on OnAir by Kristijonas Adomaitis - https://on-air.dev" + Environment.NewLine +
-                "OnAir contributors: https://github.com/adswill/OnAir-SDR/blob/main/CONTRIBUTORS.md" + Environment.NewLine;
+                "OnAir contributors: https://github.com/adswill/OnAir-SDR/blob/main/CONTRIBUTORS.md" + Environment.NewLine + Environment.NewLine +
+                "Thank you to Kristijonas Adomaitis and to all OnAir contributors!" + Environment.NewLine;
         }
 
         public override string GetMoreInfoLink()

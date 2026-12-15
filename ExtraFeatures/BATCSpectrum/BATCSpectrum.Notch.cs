@@ -124,6 +124,122 @@ namespace opentuner.ExtraFeatures.BATCSpectrum
                 ToggleNotchAt(tuner_state[rx].frequency, tuner_state[rx].sr);
         }
 
+        // ---- the blacklist: stations by name (testing, traffic that nobody wants on a tuner) ----
+
+        private const int BlacklistForgetMinutes = 30;
+        private readonly Dictionary<double, DateTime> _black = new Dictionary<double, DateTime>();    // MHz -> when the name was last read there
+
+        public int BlacklistCount => spectrumSettings.blacklist.Count;
+
+        public List<string> Blacklist
+        {
+            get => spectrumSettings.blacklist.ToList();
+            set
+            {
+                spectrumSettings.blacklist = value.Select(n => n.Trim()).Where(n => n.Length > 0).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+                if (spectrumSettings.blacklist.Count == 0)
+                    lock (_black) _black.Clear();
+                SaveAutoSettings();
+            }
+        }
+
+        // the name of the station on a tuner (service name of the stream, else what the spectrum knows), null if there is none
+        public string TunerStationName(int rx)
+        {
+            if (rx < 0 || rx >= tuner_state.Length || TunerFree(rx))
+                return null;
+            if (!string.IsNullOrWhiteSpace(_tuner_name[rx]))
+                return _tuner_name[rx].Trim();
+            string name = NameOf(CurrentSignals().FirstOrDefault(s => Covers(s, rx_blocks[rx, 0])));
+            return name.Length > 0 ? name : null;
+        }
+
+        // "Add to blacklist" on a tuner: its station is no longer shown or tuned by the automatics, the tuner stops
+        public void AddTunerToBlacklist(int rx)
+        {
+            string name = TunerStationName(rx);
+            if (name == null)
+                return;
+
+            TunerState state = tuner_state[rx];
+            double mhz = state.frequency;
+            float sr = state.sr;
+            AddToBlacklist(name);
+            lock (_black)
+                _black[mhz] = DateTime.Now;
+            debug("Spectrum: \"" + name + "\" added to the blacklist");
+            if (TunerPinned?.Invoke(rx) != true)
+                StopTunerRequested?.Invoke(rx);
+            CheckBlacklistedName(name, mhz, sr);
+        }
+
+        public void AddToBlacklist(string name)
+        {
+            name = name?.Trim();
+            if (string.IsNullOrEmpty(name) || spectrumSettings.blacklist.Any(n => string.Equals(n, name, StringComparison.OrdinalIgnoreCase)))
+                return;
+            spectrumSettings.blacklist.Add(name);
+            SaveAutoSettings();
+        }
+
+        public void RemoveFromBlacklist(string name)
+        {
+            if (spectrumSettings.blacklist.RemoveAll(n => string.Equals(n, name, StringComparison.OrdinalIgnoreCase)) > 0)
+            {
+                lock (_black) _black.Clear();       // the remembered frequencies belong to names that are not known any more: the stations may show again
+                SaveAutoSettings();
+            }
+        }
+
+        private static bool NameMatches(string pattern, string name)
+        {
+            if (string.IsNullOrWhiteSpace(pattern) || string.IsNullOrWhiteSpace(name))
+                return false;
+            string regex = "^" + System.Text.RegularExpressions.Regex.Escape(pattern.Trim()).Replace("\\*", ".*") + "$";
+            return System.Text.RegularExpressions.Regex.IsMatch(name.Trim(), regex, System.Text.RegularExpressions.RegexOptions.IgnoreCase);
+        }
+
+        private bool NameBlacklisted(string name) => spectrumSettings.blacklist.Any(pattern => NameMatches(pattern, name));
+
+        // a signal with a name of the list, or on a frequency where such a name was read lately (the name is only known while a tuner decodes it: afterwards
+        // the signal is gone from the list and must not be tuned again for a while)
+        private bool Blacklisted(signal.Sig s)
+        {
+            if (spectrumSettings.blacklist.Count == 0)
+                return false;
+            if (NameBlacklisted(s.callsign))
+                return true;
+            lock (_black)
+            {
+                return _black.Count > 0 && _black.Keys.Any(mhz => Math.Abs(mhz - s.frequency) < Math.Max(SameStationMHz, s.sr / 2));
+            }
+        }
+
+        // a name that has been read (service name of a tuner): on the list, the frequency is remembered and the tuners of the automatic on it stop
+        private void CheckBlacklistedName(string name, double freq_mhz, float sr)
+        {
+            if (spectrumSettings.blacklist.Count == 0 || !NameBlacklisted(name))
+                return;
+
+            DateTime now = DateTime.Now;
+            lock (_black)
+            {
+                foreach (double old in _black.Where(p => (now - p.Value).TotalMinutes > BlacklistForgetMinutes).Select(p => p.Key).ToList())
+                    _black.Remove(old);
+                _black[freq_mhz] = now;
+            }
+
+            debug("Spectrum: \"" + name + "\" is on the blacklist (" + freq_mhz.ToString("0.000", CultureInfo.InvariantCulture) + " MHz)");
+            for (int rx = 0; rx < _tuners && rx < tuner_state.Length; rx++)
+            {
+                TunerState state = tuner_state[rx];
+                // a tuner that was set by hand stays, so does one that records or streams
+                if (!state.stopped && state.frequency > 0 && Math.Abs(state.frequency - freq_mhz) < Math.Max(SameStationMHz, sr / 2)
+                    && !_held[rx] && TunerPinned?.Invoke(rx) != true)
+                    StopTunerRequested?.Invoke(rx);
+            }
+        }
+
         private bool Dead(signal.Sig s) => _dead.Keys.Any(mhz => Math.Abs(mhz - s.frequency) < Math.Max(SameStationMHz, s.sr / 2));
 
         // once a second: give up tuners of the automatic that never locked, forget dead stations that are gone

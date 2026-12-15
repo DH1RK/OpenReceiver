@@ -27,6 +27,7 @@ namespace opentuner
             _tuner_bar.AutoClicked += TunerBarAutoClicked;
             _tuner_bar.GridClicked += fields => { SetGridFields(fields); UpdateTunerBar(); };
             _tuner_bar.LayoutClicked += TunerBarLayoutClicked;
+            _tuner_bar.BlacklistClicked += TunerBarBlacklistClicked;
             _tuner_bar_item = new ToolStripControlHost(_tuner_bar) { AutoSize = false, Available = false, Padding = Padding.Empty, Margin = Padding.Empty };
             menuStrip1.Items.Add(_tuner_bar_item);
 
@@ -35,6 +36,7 @@ namespace opentuner
             _tuner_bar_row.AutoClicked += TunerBarAutoClicked;
             _tuner_bar_row.GridClicked += fields => { SetGridFields(fields); UpdateTunerBar(); };
             _tuner_bar_row.LayoutClicked += TunerBarLayoutClicked;
+            _tuner_bar_row.BlacklistClicked += TunerBarBlacklistClicked;
             _tuner_bar_panel = new Panel { Dock = DockStyle.Top, Height = 0, Visible = false, BackColor = Color.FromArgb(48, 48, 48), Padding = Padding.Empty };
             _tuner_bar_row.Location = Point.Empty;
             _tuner_bar_panel.Controls.Add(_tuner_bar_row);
@@ -95,6 +97,8 @@ namespace opentuner
             string auto_text = batc_spectrum.AutoNew && scan >= 0 ? "Auto: New+S" + (scan + 1) : batc_spectrum.AutoNew ? "Auto: New" : scan >= 0 ? "Auto: Scan " + (scan + 1) : "Auto";
             _tuner_bar.AutoText = auto_text;
             _tuner_bar_row.AutoText = auto_text;
+            _tuner_bar.BlacklistCount = batc_spectrum.BlacklistCount;
+            _tuner_bar_row.BlacklistCount = batc_spectrum.BlacklistCount;
             _tuner_bar.GridExtra = SpectrumExtra;
             _tuner_bar_row.GridExtra = SpectrumExtra;
             _tuner_bar.SetLayout(layout_choice, layout);
@@ -163,6 +167,17 @@ namespace opentuner
             UpdateTunerBar();
         }
 
+        // "BL": the names of stations that are not shown and not tuned by the automatics
+        private void TunerBarBlacklistClicked()
+        {
+            if (batc_spectrum == null)
+                return;
+
+            using (var form = new ExtraFeatures.BATCSpectrum.BlacklistForm(() => batc_spectrum.Blacklist, batc_spectrum.AddToBlacklist, batc_spectrum.RemoveFromBlacklist))
+                form.ShowDialog(this);
+            UpdateTunerBar();
+        }
+
         private void TunerBarAutoClicked(Point at)
         {
             if (batc_spectrum != null)
@@ -173,6 +188,7 @@ namespace opentuner
     internal sealed class TunerBar : Control
     {
         private const int NameLength = 10;
+        private const int BlWidth = 48;           // "BL 12": the blacklist, behind "Auto"
         private const int AutoWidth = 100;        // "Auto: New+S4" fits
         private const int GridButtonWidth = 28, GridDynWidth = 36, Gap = 8;
         private const int MaxTileWidth = 170;
@@ -187,6 +203,9 @@ namespace opentuner
         public event Action LayoutClicked;
 
         public string AutoText = "Auto";    // "Auto" and the automatic that runs: "Auto: New", "Auto: Scan 3", "Auto: New+S3"
+
+        public int BlacklistCount;       // names on the blacklist
+        public event Action BlacklistClicked;
 
         public int GridExtra;           // 1: the spectrum has a field of the grid
 
@@ -207,7 +226,7 @@ namespace opentuner
         public event Action<int> GridClicked;
 
         // the width that shows the tuners (about 100 px each), the sizes of the grid and "Auto"
-        public static int PreferredWidth(int tuners, bool layout_button = false) => tuners * 100 + GridWidth + AutoWidth + (layout_button ? LayoutWidth : 0);
+        public static int PreferredWidth(int tuners, bool layout_button = false) => tuners * 100 + GridWidth + AutoWidth + BlWidth + (layout_button ? LayoutWidth : 0);
 
         private List<ExtraFeatures.BATCSpectrum.TunerPicker.Tile> _tiles = new List<ExtraFeatures.BATCSpectrum.TunerPicker.Tile>();
         private string _shown = "";
@@ -231,7 +250,7 @@ namespace opentuner
             _grid_choice = grid_choice;
             _grid_offer = grid_offer;
             _grid_shown = new HashSet<int>(grid_shown);
-            string shown = AutoText + "|" + GridExtra + "|" + auto_on + "|" + grid_choice + "|" + grid_offer + "|" + string.Join(",", _grid_shown) + "|" + string.Join("|", tiles.Select(t => t.Line1 + t.Free + t.Selected + t.Locked + t.Mark));
+            string shown = BlacklistCount + "|" + AutoText + "|" + GridExtra + "|" + auto_on + "|" + grid_choice + "|" + grid_offer + "|" + string.Join(",", _grid_shown) + "|" + string.Join("|", tiles.Select(t => t.Line1 + t.Free + t.Selected + t.Locked + t.Mark));
             if (shown != _shown)
             {
                 _shown = shown;
@@ -241,21 +260,21 @@ namespace opentuner
 
         private Rectangle Area(int tuner)
         {
-            float width = Math.Min(MaxTileWidth * DeviceDpi / 96f, (Width - AutoWidth - GridWidth - Extra) / (float)Math.Max(1, _tiles.Count));
+            float width = Math.Min(MaxTileWidth * DeviceDpi / 96f, (Width - BlWidth - AutoWidth - GridWidth - Extra) / (float)Math.Max(1, _tiles.Count));
             return new Rectangle((int)(tuner * width), 0, (int)width - 2, Height);
         }
 
         // button 0 is "Dyn", then the sizes
         private Rectangle GridButton(int button)
         {
-            int left = Width - AutoWidth - Extra - GridWidth + Gap;
+            int left = Width - BlWidth - AutoWidth - Extra - GridWidth + Gap;
             return button == 0 ? new Rectangle(left, 0, GridDynWidth - 2, Height)
                 : new Rectangle(left + GridDynWidth + (button - 1) * GridButtonWidth, 0, GridButtonWidth - 2, Height);
         }
 
         private Rectangle LayoutButton()
         {
-            return new Rectangle(Width - AutoWidth - LayoutWidth + 2, 0, LayoutWidth - 4, Height);
+            return new Rectangle(Width - BlWidth - AutoWidth - LayoutWidth + 2, 0, LayoutWidth - 4, Height);
         }
 
         protected override void OnPaint(PaintEventArgs e)
@@ -337,7 +356,14 @@ namespace opentuner
                 }
             }
 
-            var auto = new Rectangle(Width - AutoWidth, 0, AutoWidth - 1, Height - 1);
+            var black = new Rectangle(Width - BlWidth + 2, 0, BlWidth - 3, Height - 1);
+            using (var back = new SolidBrush(BlacklistCount > 0 ? Color.Orange : Color.FromArgb(63, 70, 76)))
+                g.FillRectangle(back, black);
+            g.DrawRectangle(Pens.Gray, black);
+            TextRenderer.DrawText(g, BlacklistCount > 0 ? "BL " + BlacklistCount : "BL", Font, black, BlacklistCount > 0 ? Color.Black : Color.Orange,
+                TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter);
+
+            var auto = new Rectangle(Width - BlWidth - AutoWidth, 0, AutoWidth - 1, Height - 1);
             using (var back = new SolidBrush(_auto_on ? Color.Orange : Color.FromArgb(63, 70, 76)))
                 g.FillRectangle(back, auto);
             g.DrawRectangle(Pens.Gray, auto);
@@ -347,9 +373,15 @@ namespace opentuner
         protected override void OnMouseUp(MouseEventArgs e)
         {
             base.OnMouseUp(e);
-            if (e.X >= Width - AutoWidth)
+            if (e.X >= Width - BlWidth + 2)
             {
-                AutoClicked?.Invoke(new Point(Width - AutoWidth, Height));
+                BlacklistClicked?.Invoke();
+                return;
+            }
+
+            if (e.X >= Width - BlWidth - AutoWidth)
+            {
+                AutoClicked?.Invoke(new Point(Width - BlWidth - AutoWidth, Height));
                 return;
             }
 

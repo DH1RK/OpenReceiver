@@ -192,6 +192,7 @@ namespace opentuner.ExtraFeatures.BATCSpectrum
         public void updateSignalCallsign(string callsign, double freq, float sr)
         {
             sigs.updateCurrentSignal(callsign, freq, sr);
+            CheckBlacklistedName(callsign, freq, sr);
         }
 
         public BATCSpectrum(PictureBox Spectrum, int Tuners, Func<double> lnb_lo_provider = null) 
@@ -238,6 +239,7 @@ namespace opentuner.ExtraFeatures.BATCSpectrum
 
             // the source of the spectrum comes from the settings of the spectrum
             LoadSpectrumSettings();
+            RestoreAutoMode();
             start_setup_setting = spectrumSettings.spectrumSetup;
             setup = MakeSetup(EffectiveSetup(start_setup_setting));
             FallbackSetup = MakeFallback();
@@ -245,7 +247,7 @@ namespace opentuner.ExtraFeatures.BATCSpectrum
             web_socket = setup.CreateFeed();
 
             sigs = new signal(list_lock);
-            sigs.Ignored = s => Notched(s) || OutsideReceiverWindow(s);
+            sigs.Ignored = s => Notched(s) || Blacklisted(s) || OutsideReceiverWindow(s);
             sigs.ExternalSource = setup.External;
             sigs.OverpowerExternal = setup.Overpower;
             sigs.AdiPluto = setup.Mode == SpectrumSetup.IioDevice;

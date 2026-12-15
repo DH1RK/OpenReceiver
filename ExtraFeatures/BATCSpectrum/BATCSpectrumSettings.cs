@@ -16,6 +16,10 @@ namespace opentuner.ExtraFeatures.BATCSpectrum
         public bool autoNewBeacon = false;
         public bool autoScanBeacon = false;
 
+        // the automatic that ran last (taken again at the next start): "New stations get a tuner" and the tuner of the timed scan, -1 = none
+        public bool autoNewOn = false;
+        public int autoScanTuner = -1;
+
         // channels of the bandplan that the letters and the automatics leave out (right click on the bar, #337)
         public class Notch
         {
@@ -23,6 +27,9 @@ namespace opentuner.ExtraFeatures.BATCSpectrum
             public double WidthMHz;
         }
         public List<Notch> notches = new List<Notch>();
+
+        // station names that are not shown and not tuned by the automatics (the "BL" button of the tuner bar): "*" stands for any text, case is ignored
+        public List<string> blacklist = new List<string>();
 
         // 0 classic, 1 classic + line, 2 box from top to line, 3 box from line to bottom, 4 line
         public int overPowerIndicatorLayout = 0;

@@ -448,6 +448,13 @@ namespace opentuner
 
             comboAvailableSources.SelectedIndex = _settings.default_source;
             sourceInfo.Text = _availableSources[_settings.default_source].GetDescription();
+            sourceInfo.MouseMove += (s, e) => sourceInfo.Cursor = UrlInSourceInfo(e.Location) != null ? Cursors.Hand : Cursors.IBeam;
+            sourceInfo.MouseUp += (s, e) =>
+            {
+                string url = e.Button == MouseButtons.Left && sourceInfo.SelectionLength == 0 ? UrlInSourceInfo(e.Location) : null;
+                if (url != null)
+                    opentuner.Utilities.CommonFunctions.OpenUrl(url);
+            };
 
             // load stored presets
             frequenciesManager = new SettingsManager<List<StoredFrequency>>("frequency_presets");
@@ -1519,6 +1526,9 @@ namespace opentuner
                     var stop_item = new ToolStripMenuItem("Stop decoder", null, (s, ev) => StopDecoder(video_nr));
                     stop_item.ShortcutKeyDisplayString = "S";
                     menu.Items.Add(stop_item);
+                    string black_name = batc_spectrum?.TunerStationName(video_nr);
+                    if (black_name != null)
+                        menu.Items.Add(new ToolStripMenuItem("Add \"" + black_name + "\" to the blacklist", null, (s, ev) => batc_spectrum.AddTunerToBlacklist(video_nr)));
                     bool? notched = batc_spectrum?.TunerNotched(video_nr);
                     if (notched.HasValue)
                         menu.Items.Add(new ToolStripMenuItem(notched.Value ? "Remove notch" : "Notch channel", null, (s, ev) => batc_spectrum.ToggleNotchOfTuner(video_nr)) { ShortcutKeyDisplayString = "N" });
@@ -2724,6 +2734,27 @@ namespace opentuner
         private void linkBatcWebchatDocumentation_Click(object sender, EventArgs e)
         {
             opentuner.Utilities.CommonFunctions.OpenUrl("https://www.zr6tg.co.za/opentuner-webchat/");
+        }
+
+        // the web address under the mouse in the text of the source (a click on it opens it), null if there is none
+        private string UrlInSourceInfo(System.Drawing.Point at)
+        {
+            string text = sourceInfo.Text;
+            if (text.Length == 0)
+                return null;
+
+            int index = sourceInfo.GetCharIndexFromPosition(at);
+            System.Drawing.Point where = sourceInfo.GetPositionFromCharIndex(index);
+            // a point below or beside the text gives the last character: it has to be on the line of that character
+            if (at.Y < where.Y || at.Y > where.Y + sourceInfo.Font.Height + 2)
+                return null;
+
+            foreach (System.Text.RegularExpressions.Match match in System.Text.RegularExpressions.Regex.Matches(text, @"https?://[^\s]+"))
+            {
+                if (index >= match.Index && index < match.Index + match.Length)
+                    return match.Value;
+            }
+            return null;
         }
 
         private void linkOpenTunerUpdates_Click(object sender, EventArgs e)
