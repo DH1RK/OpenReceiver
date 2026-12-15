@@ -136,10 +136,24 @@ namespace opentuner.ExtraFeatures.BATCSpectrum
         private void DropOldZones()
         {
             lock (_black_lock)
-                spectrumSettings.blacklistZones.RemoveAll(z => !NameBlacklisted(z.Name));
+                spectrumSettings.blacklistZones.RemoveAll(z => !spectrumSettings.blacklist.Any(pattern => NameMatches(pattern, z.Name)));
         }
 
         public int BlacklistCount => spectrumSettings.blacklist.Count;
+
+        // the list is used or not (the "BL" button of the tuner bar); the names and the remembered channels stay
+        public bool BlacklistOn
+        {
+            get => spectrumSettings.blacklistOn;
+            set
+            {
+                if (spectrumSettings.blacklistOn == value)
+                    return;
+                spectrumSettings.blacklistOn = value;
+                debug("Spectrum: blacklist " + (value ? "on" : "off"));
+                SaveAutoSettings();
+            }
+        }
 
         public List<string> Blacklist
         {
@@ -206,13 +220,13 @@ namespace opentuner.ExtraFeatures.BATCSpectrum
             return System.Text.RegularExpressions.Regex.IsMatch(name.Trim(), regex, System.Text.RegularExpressions.RegexOptions.IgnoreCase);
         }
 
-        private bool NameBlacklisted(string name) => spectrumSettings.blacklist.Any(pattern => NameMatches(pattern, name));
+        private bool NameBlacklisted(string name) => spectrumSettings.blacklistOn && spectrumSettings.blacklist.Any(pattern => NameMatches(pattern, name));
 
         // a signal with a name of the list, or in a channel where such a name was read (the name is only known while a tuner decodes it: afterwards
         // the signal must not be tuned again, the channel is left out like a notch)
         private bool Blacklisted(signal.Sig s)
         {
-            if (spectrumSettings.blacklist.Count == 0)
+            if (!spectrumSettings.blacklistOn || spectrumSettings.blacklist.Count == 0)
                 return false;
             if (NameBlacklisted(s.callsign))
                 return true;
