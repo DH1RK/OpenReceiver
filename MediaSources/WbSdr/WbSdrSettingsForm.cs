@@ -57,7 +57,7 @@ namespace opentuner.MediaSources.WbSdr
             _profile = _settings.GetProfile();
 
             comboRadio.DropDownStyle = ComboBoxStyle.DropDownList;
-            comboRadio.Width = 260;
+            comboRadio.Width = 300;
             foreach (WbSdrRadioProfile profile in WbSdrRadioProfile.All)
                 comboRadio.Items.Add(profile);
             comboRadio.SelectedItem = _profile;

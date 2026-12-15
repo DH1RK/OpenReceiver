@@ -60,20 +60,20 @@ namespace opentuner.MediaSources.WbSdr
             },
             new WbSdrRadioProfile
             {
-                Id = "rtltcp", Library = "rtltcp", Name = "RTL-SDR via rtl_tcp, experimental", AddressLabel = "rtl_tcp (host:port)", DefaultAddress = "127.0.0.1:1234",
+                Id = "rtltcp", Library = "rtltcp", Name = "RTL-SDR via rtl_tcp", AddressLabel = "rtl_tcp (host:port)", DefaultAddress = "127.0.0.1:1234",
                 DefaultRate = 2.4, MaxRate = 2.5, OrangeAbove = 2.4, RedAbove = 2.5,
                 Widths = new[] { new Width { Name = "8 bit (the stick's own width)", Bits = 16 } },
                 MaxTuners = 4, DefaultTuners = 2, DefaultGain = 10, AllowAutomaticGain = false
             },
             new WbSdrRadioProfile
             {
-                Id = "sdrplay", Library = "sdrplay", Name = "SDRplay RSP (RSP1B ...), experimental", AddressLabel = "Device (empty: the first)", DefaultAddress = "",
+                Id = "sdrplay", Library = "sdrplay", Name = "SDRplay RSP (RSP1B ...) - Experimental, pse feedb.", AddressLabel = "Device (empty: the first)", DefaultAddress = "",
                 DefaultRate = 8, MaxRate = 10, OrangeAbove = 8, RedAbove = 10, Widths = new[] { Sixteen },
                 MaxTuners = 6, DefaultTuners = 4
             },
             new WbSdrRadioProfile
             {
-                Id = "airspy", Library = "airspy", Name = "Airspy R2 / Mini, experimental", AddressLabel = "Device (empty: the first)", DefaultAddress = "",
+                Id = "airspy", Library = "airspy", Name = "Airspy R2 / Mini - Experimental, pse feedb.", AddressLabel = "Device (empty: the first)", DefaultAddress = "",
                 DefaultRate = 6, MaxRate = 10, OrangeAbove = 6, RedAbove = 10, Widths = new[] { Sixteen },
                 MaxTuners = 6, DefaultTuners = 4
             },

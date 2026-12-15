@@ -908,8 +908,10 @@ namespace opentuner.MediaSources.WbSdr
             SdrBoxInfo.Values box = _box_values;
             _source_properties.UpdateValue("sdr_temp", box == null || (double.IsNaN(box.RadioTemperature) && double.IsNaN(box.FpgaTemperature)) ? "-"
                 : "RF " + Degrees(box.RadioTemperature) + " | FPGA " + Degrees(box.FpgaTemperature));
-            _source_properties.UpdateValue("sdr_model", box == null || box.Model.Length == 0 ? "-" : box.Model.Split('(')[0].Trim());
-            _source_properties.UpdateValue("sdr_firmware", box == null || box.Firmware.Length == 0 ? "-" : box.Firmware);
+            // a Pluto tells its model and firmware over libiio; the other radios give their name and the tuner chip through the receiver library
+            string device = OtSdrNative.Text(radio.device), detail = OtSdrNative.Text(radio.detail);
+            _source_properties.UpdateValue("sdr_model", box != null && box.Model.Length > 0 ? box.Model.Split('(')[0].Trim() : device.Length > 0 ? device : "-");
+            _source_properties.UpdateValue("sdr_firmware", box != null && box.Firmware.Length > 0 ? box.Firmware : detail.Length > 0 ? detail : "-");
 
             if (_details_open && _settings.GetProfile().HasBoxInfo && now >= _box_next && System.Threading.Interlocked.CompareExchange(ref _box_reading, 1, 0) == 0)
             {

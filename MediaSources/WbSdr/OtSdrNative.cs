@@ -14,7 +14,7 @@ namespace opentuner.MediaSources.WbSdr
     // PlutoSDR compatible radio. The DLL and the libraries it needs are in the otsdr\ folder next to the program.
     internal static class OtSdrNative
     {
-        public const int ApiVersion = 8;
+        public const int ApiVersion = 9;
 
         public const int Ok = 0;
         public const int ErrorArgument = -1;
@@ -53,6 +53,10 @@ namespace opentuner.MediaSources.WbSdr
             public float gain_min_db;       // the manual range of the radio, both 0: not known
             public float gain_max_db;
             public ulong clipped_samples;   // at or near full scale since the start: the converter is overloaded
+            [MarshalAs(UnmanagedType.ByValArray, SizeConst = 160)]
+            public byte[] device;           // what the radio is (name, USB strings), empty: not known
+            [MarshalAs(UnmanagedType.ByValArray, SizeConst = 64)]
+            public byte[] detail;           // more of it (the tuner chip)
         }
 
         [StructLayout(LayoutKind.Sequential)]
@@ -124,6 +128,27 @@ namespace opentuner.MediaSources.WbSdr
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
         public static extern int ots_get_radio_status(IntPtr receiver, ref RadioStatus status);
 
+        [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
+        public delegate void LogCallback(IntPtr line);
+
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern void ots_set_log(LogCallback callback, int detail);
+
+        // kept alive for as long as the library may call it
+        private static LogCallback _log_callback;
+
+        // the lines of the library (drivers, radio libraries) go into the log of the program: lines of the detail level from --debuglevel 2
+        private static void ForwardLog()
+        {
+            _log_callback = ptr =>
+            {
+                string line = (Marshal.PtrToStringUTF8(ptr) ?? "").TrimEnd('\r','\n');
+                if (line.StartsWith("[v] ")) Log.Information("WB SDR library: " + line.Substring(4));
+                else Log.Warning("WB SDR library: " + line);
+            };
+            ots_set_log(_log_callback, Log.IsEnabled(Serilog.Events.LogEventLevel.Information) ? 1 : 0);
+        }
+
         // the recent symbols of a channel after carrier recovery (unit mean power) as interleaved I, Q: the number of points (#336)
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
         public static extern int ots_get_constellation(IntPtr receiver, int channel, float[] iq, int max_points);
@@ -192,6 +217,7 @@ namespace opentuner.MediaSources.WbSdr
                 }
 
                 _loaded = true;
+                ForwardLog();
                 Log.Information("WB SDR: receiver library loaded from " + path);
                 return true;
             }
