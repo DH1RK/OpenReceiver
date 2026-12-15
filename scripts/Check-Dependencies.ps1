@@ -5,9 +5,9 @@
 .DESCRIPTION
     Run it before a release (it changes nothing, it only reports). The table has three parts: External
     (FFmpeg, libmpv: downloaded and installed by hand), NuGet (restored automatically, version in
-    opentuner.csproj) and Consistency (a comparison of the repo's own files).
+    OpenReceiver.csproj) and Consistency (a comparison of the repo's own files).
 
-      1. FFmpeg: the version the build bundles (FfmpegSharedBuildPath in opentuner.csproj) and the version
+      1. FFmpeg: the version the build bundles (FfmpegSharedBuildPath in OpenReceiver.csproj) and the version
          SETUP.md says it was tested with, against the newest tag n<major>.* of FFmpeg/FFmpeg, a newer major
          version, and the matching "full_build-shared" release of GyanD/codexffmpeg. FlyleafLib needs a shared
          build whose *major* version matches Flyleaf.FFmpeg.ABI, so a newer major version must not be
@@ -17,13 +17,13 @@
          SourceForge against the build SETUP.md says it was tested with. SourceForge may refuse scripts (403);
          then the script says so and prints the link.
 
-    "Used / bundled" is what the build uses (FFmpeg: opentuner.csproj, that is what the zip contains; NuGet:
+    "Used / bundled" is what the build uses (FFmpeg: OpenReceiver.csproj, that is what the zip contains; NuGet:
     the resolved version). "Documented as tested" is only what SETUP.md says (a statement, not a check).
     The part "This machine" reads the Playback Paths of bin\Debug and bin\Release (settings\open_tuner_settings.json,
     personal, not in the repo): what the program started from Visual Studio really loads.
     The result is a short table: OK / NEWER (check it) / DIFFERS (files disagree) / MISSING / UNKNOWN. The exit code is always 0 when the script
     itself ran; it is advice, not a gate. If something is NEWER: read the change list (links are printed), test
-    it, then update SETUP.md, Forms\PlaybackPathsSetupForm.cs, opentuner.csproj and Settings\MainSettings.cs (see
+    it, then update SETUP.md, Forms\PlaybackPathsSetupForm.cs, OpenReceiver.csproj and Settings\MainSettings.cs (see
     "Tested against" in SETUP.md).
 
 .PARAMETER SkipNuGet
@@ -93,21 +93,21 @@ function Compare-VersionStrings([string]$A, [string]$B) {
 }
 
 # what the repo says it uses / was tested with
-$csproj = Get-Content (Join-Path $repoRoot "opentuner.csproj") -Raw
+$csproj = Get-Content (Join-Path $repoRoot "OpenReceiver.csproj") -Raw
 $setup = Get-Content (Join-Path $repoRoot "SETUP.md") -Raw
 
 $bundled = [regex]::Match($csproj, 'FfmpegSharedBuildPath[^>]*>[^<]*ffmpeg-(\d+\.\d+(?:\.\d+)?)-').Groups[1].Value
 $testedFfmpeg = [regex]::Match($setup, 'tested against FFmpeg (\d+\.\d+(?:\.\d+)?)').Groups[1].Value
 $testedMpv = [regex]::Match($setup, 'Tested against: `?(mpv-dev-x86_64-\d{8}-git-[0-9a-f]+)').Groups[1].Value
 
-Write-Host "FFmpeg: bundled by the build (opentuner.csproj): $bundled, tested according to SETUP.md: $testedFfmpeg"
+Write-Host "FFmpeg: bundled by the build (OpenReceiver.csproj): $bundled, tested according to SETUP.md: $testedFfmpeg"
 
 $ffmpegLatest = ""  # the newest FFmpeg of the same major version; kept apart because the NuGet loop reuses $latest
 # 1. FFmpeg ------------------------------------------------------------------------------------------------
-# "Have" is what the build bundles (opentuner.csproj); what SETUP.md calls tested is only a statement (column "Documented")
+# "Have" is what the build bundles (OpenReceiver.csproj); what SETUP.md calls tested is only a statement (column "Documented")
 $ref = if ($bundled) { $bundled } else { $testedFfmpeg }
 if (-not $ref) {
-    Add-Result "FFmpeg" "?" "?" "UNKNOWN" "no version found in opentuner.csproj / SETUP.md"
+    Add-Result "FFmpeg" "?" "?" "UNKNOWN" "no version found in OpenReceiver.csproj / SETUP.md"
 }
 else {
     $major = [int]($ref -split '\.')[0]
@@ -157,11 +157,11 @@ if ($bundled) {
         $found = @($found | Sort-Object -Unique)
         if ($found.Count -gt 0 -and (@($found | Where-Object { $_ -ne $bundled }).Count -gt 0)) {
             $differs++
-            Add-Result "FFmpeg in $file" $bundled "-" "DIFFERS" "names $($found -join ', '), opentuner.csproj bundles $bundled" "" "" ($found -join ", ")
+            Add-Result "FFmpeg in $file" $bundled "-" "DIFFERS" "names $($found -join ', '), OpenReceiver.csproj bundles $bundled" "" "" ($found -join ", ")
         }
     }
     if ($differs -eq 0) {
-        Add-Result "FFmpeg in the repo files" $bundled "-" "OK" "opentuner.csproj, MainSettings.cs, the setup dialog, SETUP.md and THIRD-PARTY-NOTICES.md name the same version"
+        Add-Result "FFmpeg in the repo files" $bundled "-" "OK" "OpenReceiver.csproj, MainSettings.cs, the setup dialog, SETUP.md and THIRD-PARTY-NOTICES.md name the same version"
     }
     $script:CurrentSection = "External"
 }
@@ -173,7 +173,7 @@ if ($SkipNuGet) {
 }
 else {
     Write-Host "NuGet: dotnet list package, with and without --outdated (this takes a moment) ..."
-    $sln = Join-Path $repoRoot "opentuner.sln"
+    $sln = Join-Path $repoRoot "OpenReceiver.sln"
     $env:DOTNET_CLI_UI_LANGUAGE = "en"  # the column parsing below expects the English output
     $out = @(dotnet list $sln package --outdated 2>&1)
     $packageLines = @($out | Where-Object { $_ -match '^\s*>\s+\S+\s+\S+\s+\S+\s+\S+' })
@@ -245,7 +245,7 @@ catch {
 
 # 4. This machine: Playback Paths in the settings of the Debug / Release build --------------------------------
 # Personal settings (bin\<Configuration>\settings\open_tuner_settings.json, not in the repo). They decide what
-# the program started from Visual Studio really loads, whatever opentuner.csproj bundles for the zip.
+# the program started from Visual Studio really loads, whatever OpenReceiver.csproj bundles for the zip.
 $script:CurrentSection = "Machine"
 foreach ($configuration in @("Debug", "Release")) {
     $settingsFile = Join-Path $repoRoot "bin\$configuration\settings\open_tuner_settings.json"
@@ -312,7 +312,7 @@ Write-Host ""
 function Show-Table {
     $titles = [ordered]@{
         "External"    = "External: download and install by hand (the FFmpeg major version has to match the NuGet package FlyleafLib)"
-        "NuGet"       = "NuGet: restored automatically, the version is set in opentuner.csproj"
+        "NuGet"       = "NuGet: restored automatically, the version is set in OpenReceiver.csproj"
         "Consistency" = "Consistency of the repo files (no dependency, only a comparison)"
         "Machine"     = "This machine: Playback Paths in the settings of bin\Debug and bin\Release (personal, not in the repo)"
     }
@@ -351,7 +351,7 @@ Write-Host ""
 $newer = @($results | Where-Object { $_.State -eq "NEWER" }).Count
 $differs = @($results | Where-Object { $_.State -eq "DIFFERS" }).Count
 if ($newer -gt 0) { Write-Host "$newer item(s) with a newer version: read the change list, test it, then update SETUP.md and the paths (see .DESCRIPTION)." -ForegroundColor Yellow }
-if ($differs -gt 0) { Write-Host "$differs file(s) name another FFmpeg version than opentuner.csproj (what the zip will contain): make them agree." -ForegroundColor Yellow }
+if ($differs -gt 0) { Write-Host "$differs file(s) name another FFmpeg version than OpenReceiver.csproj (what the zip will contain): make them agree." -ForegroundColor Yellow }
 $missing = @($results | Where-Object { $_.State -eq "MISSING" }).Count
 if ($missing -gt 0) { Write-Host "$missing configured path(s) on this machine do not contain the library." -ForegroundColor Red }
 if ($newer -eq 0 -and $differs -eq 0 -and $missing -eq 0) { Write-Host "Nothing newer found, the repo files agree (UNKNOWN entries could not be checked)." -ForegroundColor Green }

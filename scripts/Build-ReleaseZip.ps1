@@ -14,7 +14,7 @@
     path instead, and verifies libvlc\win-x64\libvlc.dll survived before zipping.
     LICENSE, THIRD-PARTY-NOTICES.md, README.md, SETUP.md and the folder licenses\ (full license texts) from the repo root are added to the zip root.
     The native libiio 1.0 libraries (folder libiio\, for the spectrum source "ADI Pluto") come from the build output; they are copied there
-    by opentuner.csproj when LibiioNativePath is set, and the script stops when they are missing.
+    by OpenReceiver.csproj when LibiioNativePath is set, and the script stops when they are missing.
 
 .PARAMETER Tag
     The release tag, e.g. "D00.09" (development) or "R01.00" (official); older tags like "V0.B-dh1rk-beta3" still work.
@@ -75,7 +75,7 @@ $src = Join-Path $repoRoot "bin\$Configuration"
 $staging = Join-Path $repoRoot "bin\release-package-$Tag"
 $zipPath = Join-Path $repoRoot "_Releases\OpenReceiver-$Tag-win-x64.zip"
 
-# The window title shows `git describe` (baked in at build time, see opentuner.csproj). A clean
+# The window title shows `git describe` (baked in at build time, see OpenReceiver.csproj). A clean
 # release build must therefore be made from a checkout where HEAD *is* the tag and no tracked file
 # is modified - otherwise the title reads e.g. "beta4-3-g1a2b3c4-dirty" instead of "beta4".
 # Untracked files don't count. -AllowUnclean skips these checks for test packaging.
@@ -102,11 +102,11 @@ if (-not $AllowUnclean) {
 
 if (-not $SkipBuild) {
     Write-Host "Building $Configuration..."
-    dotnet build (Join-Path $repoRoot "opentuner.sln") -c $Configuration
+    dotnet build (Join-Path $repoRoot "OpenReceiver.sln") -c $Configuration
     if ($LASTEXITCODE -ne 0) { throw "dotnet build failed with exit code $LASTEXITCODE" }
 }
 
-# Verify what actually got baked into the exe (obj\<Configuration>\gen.cs, written by opentuner.csproj).
+# Verify what actually got baked into the exe (obj\<Configuration>\gen.cs, written by OpenReceiver.csproj).
 $gen = Join-Path $repoRoot "obj\$Configuration\gen.cs"
 if (Test-Path $gen) {
     $baked = [regex]::Match((Get-Content $gen -Raw), 'GitDescribe = "([^"]*)"').Groups[1].Value
@@ -227,7 +227,7 @@ if (-not (Test-Path $libvlcX64)) {
 }
 Write-Host "Verified: libvlc\win-x64\libvlc.dll present."
 
-# The native libiio 1.0 for the spectrum source "ADI Pluto": opentuner.csproj copies it to libiio\ only when LibiioNativePath is set
+# The native libiio 1.0 for the spectrum source "ADI Pluto": OpenReceiver.csproj copies it to libiio\ only when LibiioNativePath is set
 # (LibiioNative.local.props or -p:LibiioNativePath=..., not versioned). A zip without it would only fail when a user chooses that source.
 $libiioDir = Join-Path $staging "libiio"
 foreach ($libiioFile in @("libiio1.dll", "libusb-1.0.dll", "libxml2.dll", "libzstd.dll", "libserialport.dll", "msvcp140.dll", "vcruntime140.dll")) {
@@ -239,7 +239,7 @@ foreach ($libiioFile in @("libiio1.dll", "libusb-1.0.dll", "libxml2.dll", "libzs
 Write-Host "Verified: libiio\ (libiio1.dll and its libraries) present."
 # The same libusb next to the program for the PicoTuner (#231), LibUsbDotNet does not bring it
 if (-not (Test-Path (Join-Path $staging "libusb-1.0.dll"))) {
-    throw "libusb-1.0.dll is missing in the zip root (PicoTuner). Build with LibiioNativePath set (see opentuner.csproj). Do NOT zip this."
+    throw "libusb-1.0.dll is missing in the zip root (PicoTuner). Build with LibiioNativePath set (see OpenReceiver.csproj). Do NOT zip this."
 }
 Write-Host "Verified: libusb-1.0.dll (PicoTuner) present."
 

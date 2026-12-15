@@ -7,7 +7,7 @@ namespace opentuner
 {
     // Loads the native libiio 1.0 (libiio1.dll and what it needs) for the ADI Pluto spectrum source (#215).
     //
-    // The build copies the files into libiio\ next to OpenReceiver.exe (opentuner.csproj, EnsureLibiioBundled). They are loaded by their
+    // The build copies the files into libiio\ next to OpenReceiver.exe (OpenReceiver.csproj, EnsureLibiioBundled). They are loaded by their
     // full path before the first call of the binding: a module that is loaded satisfies the imports of the next one by its name, so the
     // dependencies (libusb, libxml2, ...) are found without changing the search path of the whole program. The same file name
     // libusb-1.0.dll that LibUsbDotNet (the PicoTuner) uses is shared on purpose: it is the same library.

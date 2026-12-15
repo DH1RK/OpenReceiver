@@ -3,7 +3,7 @@
 OpenTuner is licensed under the **GNU General Public License v3.0** (see `LICENSE`). The source code of every release is
 at https://github.com/DH1RK/OpenReceiver (the tag of the release, e.g. `D00.10`, is the code the program was built from).
 
-The program uses the components below. Versions are those of `opentuner.csproj` and of the files in the release zip;
+The program uses the components below. Versions are those of `OpenReceiver.csproj` and of the files in the release zip;
 the licenses of the NuGet packages are the ones named in the package (`.nuspec`). This list is a notice, not legal advice.
 
 ## Components in the release zip that are not NuGet packages
