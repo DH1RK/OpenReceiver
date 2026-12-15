@@ -6,7 +6,7 @@
 	"type": "module",
 	"scripts": {
 		"build": "rollup -c",
-		"watch": "rollup -c -w --watch.onEnd=\"streamdeck restart com.dh1rk.opentuner\""
+		"watch": "rollup -c -w --watch.onEnd=\"streamdeck restart com.dh1rk.openreceiver\""
 	},
 	"devDependencies": {
 		"@elgato/streamdeck": "^3.0.4",

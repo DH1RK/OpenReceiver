@@ -20,10 +20,12 @@ The server is off by default and only accepts connections from this PC. If the p
 
 ## 2. Install the plugin
 
-1. Unpack the OpenReceiver release zip. In its main folder you find `com.dh1rk.opentuner.streamDeckPlugin`.
+1. Unpack the OpenReceiver release zip. In its main folder you find `com.dh1rk.openreceiver.streamDeckPlugin`.
 2. Make sure the Stream Deck software is running, then double click that file.
 3. The Stream Deck software asks whether to install the plugin. Confirm with **Install**.
 4. In the list of actions on the right you now find the category **OpenReceiver**.
+
+**Coming from the OpenTuner plugin (up to 0.2.1.0):** the plugin has a new ID, so it is installed next to the old one and does not replace it. Remove the old plugin in the Stream Deck software (Preferences > Plugins, or right click on the category **OpenTuner** > Uninstall) and drag the actions of the category **OpenReceiver** onto your keys and dials again.
 
 This has to be done **only once** per PC: the plugin stays in the Stream Deck software after a restart of the software or the PC. When a newer OpenReceiver release brings a newer plugin file, double click that one the same way; it replaces the old one. The actions are dragged onto keys and dials once as well, the layout stays as long as you do not remove it.
 
@@ -33,14 +35,15 @@ Drag the actions from the category **OpenReceiver** onto keys or dials. Every ac
 
 | Action | Key / dial | Settings | Display |
 |---|---|---|---|
-| **Select tuner** | Selects RX 1 to 4, like a click on its video | Tuner | Tuner colour, dimmed without lock, white frame on the selected tuner |
+| **Select tuner** | Selects RX 1 to 12, like a click on its video | Tuner | Tuner colour, dimmed without lock, white frame on the selected tuner |
 | **Mute tuner** | Switches the audio of a tuner on or off | Tuner or Selected tuner | Red and "Muted" while muted, otherwise "Audio" |
+| **Mute active** | Switches the audio of the tuner that is selected in OpenReceiver on or off, whichever it is | - | Red and "Muted" while muted, otherwise "Audio", with the colour and number of the selected tuner |
 | **Mute all** | Mutes every tuner that is on; press again: only those tuners are switched on again | - | Green "Mute / all" on two rows, red "Muted / all" while all are muted (so it is not mistaken for the "Muted" of a single tuner) |
 | **Tab** | Shows a tab of the board of the tuner: Properties ("Props" on the key), Expert, TS Info, Special, Chip | Tab, Tuner or Selected tuner | White frame while this tab is shown |
 | **View** | Large (the others below), Only this stream, or the grid again | View, Tuner or Selected tuner | White frame while this view is active |
 | **Volume** (dial) | Turn: volume, press: mute | Tuner or Selected tuner, step (1, 2, 5 or 10 %) | Tuner, percent and a bar |
 
-The tuner colours are the ones of OpenReceiver: RX 1 blue, RX 2 green, RX 3 orange, RX 4 violet. **Large** and **Only** select the tuner as well. Selecting a tuner also switches a tab you have open (Properties, Expert, ...) to the tab of that tuner's board, as a click in OpenReceiver does.
+The tuner colours are the ones of OpenReceiver: RX 1 blue, RX 2 green, RX 3 orange, RX 4 violet, RX 5 teal, RX 6 pink, RX 7 brown, RX 8 slate, RX 9 olive, RX 10 indigo, RX 11 sea green, RX 12 orchid. **Large** and **Only** select the tuner as well. Selecting a tuner also switches a tab you have open (Properties, Expert, ...) to the tab of that tuner's board, as a click in OpenReceiver does.
 
 The same "Mute all" is also available as the loudspeaker at the right end of the OpenReceiver menu bar.
 
@@ -62,7 +65,7 @@ The version of the plugin is in the Stream Deck software under Preferences > Plu
 | Plugin | OpenReceiver | Change |
 |---|---|---|
 | 0.2.1.0 | D02.00 | Runs on Node.js 24 (before: 20); no change in the functions. |
-| 0.2.2.0 | D02.00 | Renamed to OpenReceiver (names shown in the Stream Deck software); the plugin ID stays, so keys that are set up keep working. |
+| 0.3.1.0 | D02.00 | Renamed to OpenReceiver, with a new plugin ID (`com.dh1rk.openreceiver`). The Stream Deck software sees a new plugin: remove the old OpenTuner plugin and put the keys and dials on again. Every action can choose RX 1 to 12 (before: 1 to 4), with the 12 tuner colours of OpenReceiver. New action **Mute active** (mutes the selected tuner). |
 | 0.2.0.0 | D01.01 | The port is a setting of each key (field *Port*, empty = 8765), so keys can control different OpenReceiver instances; a port that was set globally before is no longer used, enter it in the keys. |
 | 0.1.0.0 | D00.12, D01.00 | First version: select, mute, mute all, tab, view and volume. |
 ## If it does not work

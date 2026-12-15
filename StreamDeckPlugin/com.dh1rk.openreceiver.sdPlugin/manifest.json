@@ -1,11 +1,11 @@
 {
 	"$schema": "https://schemas.elgato.com/streamdeck/plugins/manifest.json",
 	"Name": "OpenReceiver",
-	"Version": "0.2.2.0",
+	"Version": "0.3.1.0",
 	"Author": "DH1RK",
 	"Description": "Controls OpenReceiver (DATV receiver software): select a tuner, mute, tabs, views and volume.",
 	"URL": "https://github.com/DH1RK/open_tuner/tree/main/StreamDeckPlugin",
-	"UUID": "com.dh1rk.opentuner",
+	"UUID": "com.dh1rk.openreceiver",
 	"Icon": "imgs/plugin",
 	"Category": "OpenReceiver",
 	"CategoryIcon": "imgs/category",
@@ -26,16 +26,16 @@
 	"Actions": [
 		{
 			"Name": "Select tuner",
-			"UUID": "com.dh1rk.opentuner.select",
+			"UUID": "com.dh1rk.openreceiver.select",
 			"Icon": "imgs/action",
-			"Tooltip": "Selects RX 1 to 4 in OpenTuner. The key shows the tuner colour, lock and the selected tuner.",
+			"Tooltip": "Selects RX 1 to 12 in OpenReceiver. The key shows the tuner colour, lock and the selected tuner.",
 			"PropertyInspectorPath": "ui/select.html",
 			"Controllers": ["Keypad"],
 			"States": [{ "Image": "imgs/key", "TitleAlignment": "bottom", "ShowTitle": false }]
 		},
 		{
 			"Name": "Mute tuner",
-			"UUID": "com.dh1rk.opentuner.mute",
+			"UUID": "com.dh1rk.openreceiver.mute",
 			"Icon": "imgs/action",
 			"Tooltip": "Mutes or unmutes a tuner (or the selected one). The key is red while it is muted.",
 			"PropertyInspectorPath": "ui/mute.html",
@@ -43,8 +43,17 @@
 			"States": [{ "Image": "imgs/key", "TitleAlignment": "bottom", "ShowTitle": false }]
 		},
 		{
+			"Name": "Mute active",
+			"UUID": "com.dh1rk.openreceiver.muteactive",
+			"Icon": "imgs/action",
+			"Tooltip": "Mutes or unmutes the tuner that is selected in OpenReceiver. The key is red while it is muted.",
+			"PropertyInspectorPath": "ui/muteall.html",
+			"Controllers": ["Keypad"],
+			"States": [{ "Image": "imgs/key", "TitleAlignment": "bottom", "ShowTitle": false }]
+		},
+		{
 			"Name": "Mute all",
-			"UUID": "com.dh1rk.opentuner.muteall",
+			"UUID": "com.dh1rk.openreceiver.muteall",
 			"Icon": "imgs/action",
 			"Tooltip": "Mutes all tuners. Press again: only the tuners that were on before are switched on.",
 			"PropertyInspectorPath": "ui/muteall.html",
@@ -53,7 +62,7 @@
 		},
 		{
 			"Name": "Tab",
-			"UUID": "com.dh1rk.opentuner.tab",
+			"UUID": "com.dh1rk.openreceiver.tab",
 			"Icon": "imgs/action",
 			"Tooltip": "Shows the tab Properties, Expert, TS Info, Special or Chip of the board of a tuner (or the selected one).",
 			"PropertyInspectorPath": "ui/tab.html",
@@ -62,7 +71,7 @@
 		},
 		{
 			"Name": "View",
-			"UUID": "com.dh1rk.opentuner.view",
+			"UUID": "com.dh1rk.openreceiver.view",
 			"Icon": "imgs/action",
 			"Tooltip": "Large (the others below), only this stream, or back to the grid.",
 			"PropertyInspectorPath": "ui/view.html",
@@ -71,7 +80,7 @@
 		},
 		{
 			"Name": "Volume",
-			"UUID": "com.dh1rk.opentuner.volume",
+			"UUID": "com.dh1rk.openreceiver.volume",
 			"Icon": "imgs/action",
 			"Tooltip": "Turn: volume of a tuner (or the selected one). Press: mute.",
 			"PropertyInspectorPath": "ui/volume.html",

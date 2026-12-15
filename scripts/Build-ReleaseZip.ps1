@@ -38,7 +38,7 @@
 
 .PARAMETER SkipStreamDeckPlugin
     Do not build and pack the Stream Deck plugin (#88). By default the plugin is built (npm run build) and packed
-    (streamdeck pack) into com.dh1rk.opentuner.streamDeckPlugin in the zip root, and its README goes in as
+    (streamdeck pack) into com.dh1rk.openreceiver.streamDeckPlugin in the zip root, and its README goes in as
     StreamDeck-Plugin-README.md; that needs Node.js, npm and the Elgato CLI (npm install -g @elgato/cli). For test packaging only.
 
 .PARAMETER AllowUnclean
@@ -184,7 +184,7 @@ Write-Host "Added: LICENSE, THIRD-PARTY-NOTICES.md, README.md, SETUP.md, license
 # Missing tools or a missing result stop the script - a release without the plugin file would go unnoticed otherwise.
 if (-not $SkipStreamDeckPlugin) {
     $pluginDir = Join-Path $repoRoot "StreamDeckPlugin"
-    $pluginFile = Join-Path $staging "com.dh1rk.opentuner.streamDeckPlugin"
+    $pluginFile = Join-Path $staging "com.dh1rk.openreceiver.streamDeckPlugin"
     foreach ($tool in @("npm", "streamdeck")) {
         if (-not (Get-Command $tool -ErrorAction SilentlyContinue)) {
             throw "'$tool' not found. The Stream Deck plugin needs Node.js and the Elgato CLI (npm install -g @elgato/cli), or use -SkipStreamDeckPlugin for a test package."
@@ -205,8 +205,8 @@ if (-not $SkipStreamDeckPlugin) {
         if ($LASTEXITCODE -ne 0) { throw "npm run build (StreamDeckPlugin) failed with exit code $LASTEXITCODE" }
         if (Test-Path $packRoot) { Remove-Item -Path $packRoot -Recurse -Force }
         New-Item -ItemType Directory -Path $packRoot | Out-Null
-        $packCopy = Join-Path $packRoot "com.dh1rk.opentuner.sdPlugin"
-        Copy-Item -Path "com.dh1rk.opentuner.sdPlugin" -Destination $packCopy -Recurse
+        $packCopy = Join-Path $packRoot "com.dh1rk.openreceiver.sdPlugin"
+        Copy-Item -Path "com.dh1rk.openreceiver.sdPlugin" -Destination $packCopy -Recurse
         streamdeck pack $packCopy --output $staging
         if ($LASTEXITCODE -ne 0) { throw "streamdeck pack failed with exit code $LASTEXITCODE" }
     }
@@ -217,7 +217,7 @@ if (-not $SkipStreamDeckPlugin) {
     }
     if (-not (Test-Path $pluginFile)) { throw "$pluginFile is missing - the Stream Deck plugin was not packed." }
     Copy-Item -Path (Join-Path $pluginDir "README.md") -Destination (Join-Path $staging "StreamDeck-Plugin-README.md") -Force
-    Write-Host "Added: com.dh1rk.opentuner.streamDeckPlugin, StreamDeck-Plugin-README.md."
+    Write-Host "Added: com.dh1rk.openreceiver.streamDeckPlugin, StreamDeck-Plugin-README.md."
 }
 
 $libvlcX64 = Join-Path $staging "libvlc\win-x64\libvlc.dll"
