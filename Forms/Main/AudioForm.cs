@@ -16,6 +16,13 @@ namespace opentuner
         private readonly SpectrumSlider _range;
         private readonly SpectrumSlider _max_level;
         private readonly SpectrumSlider _all_volume;
+        private readonly CheckBox _alc_on;
+        private readonly SpectrumSlider _alc_target;
+        private readonly SpectrumSlider _alc_boost;
+        private readonly SpectrumSlider _alc_ceiling;
+        private readonly Label _alc_target_text;
+        private readonly Label _alc_boost_text;
+        private readonly Label _alc_ceiling_text;
         private readonly Label _range_text;
         private readonly Label _max_text;
         private readonly Label _all_text;
@@ -33,7 +40,7 @@ namespace opentuner
             MinimizeBox = false;
             ShowInTaskbar = false;
             Font = new Font("Segoe UI", 9F);
-            ClientSize = new Size(460, 330);
+            ClientSize = new Size(460, 470);
 
             var note = new Label
             {
@@ -47,15 +54,30 @@ namespace opentuner
             _max_level = Row("Level at 100 % :", 140, AudioCurve.MinMaxLevelDb, AudioCurve.MaxMaxLevelDb, settings.audio_max_level_db, out _max_text);
             _example = new Label { Left = 12, Top = 176, Width = 436, Height = 18, AutoSize = false };
 
-            _all_volume = Row("All tuners :", 226, 0, 100, settings.audio_all_volume, out _all_text);
-            var hint = new Label { Left = 12, Top = 256, Width = 436, Height = 34, AutoSize = false, Text = "One volume for every tuner: when you let go of the slider, all tuners are set to it." };
-            var close = new Button { Text = "Close", Left = 364, Top = 296, Width = 84, Height = 26, DialogResult = DialogResult.Cancel };
+            _alc_on = new CheckBox { Left = 12, Top = 208, Width = 436, Text = "ALC: level control (normaliser and limiter, FFMPEG player)", Checked = settings.audio_alc_on };
+            _alc_target = Row("Target level :", 240, AudioAlc.MinTargetDb, AudioAlc.MaxTargetDb, settings.audio_alc_target_db, out _alc_target_text);
+            _alc_boost = Row("Max boost :", 272, AudioAlc.MinBoostDb, AudioAlc.MaxBoostDb, settings.audio_alc_boost_db, out _alc_boost_text);
+            _alc_ceiling = Row("Ceiling :", 304, AudioAlc.MinCeilingDb, AudioAlc.MaxCeilingDb, settings.audio_alc_ceiling_db, out _alc_ceiling_text);
+            var alc_hint = new Label { Left = 12, Top = 336, Width = 436, Height = 34, AutoSize = false, ForeColor = Color.Silver,
+                Text = "The normaliser brings every station to the target level (it may raise a quiet one by the max boost), the limiter keeps the loud ones under the ceiling." };
 
-            Controls.AddRange(new Control[] { note, _db_scale, _example, hint, close });
+            _all_volume = Row("All tuners :", 380, 0, 100, settings.audio_all_volume, out _all_text);
+            var hint = new Label { Left = 12, Top = 410, Width = 436, Height = 20, AutoSize = false, Text = "One volume for every tuner: when you let go of the slider, all tuners are set to it." };
+            var close = new Button { Text = "Close", Left = 364, Top = 436, Width = 84, Height = 26, DialogResult = DialogResult.Cancel };
+
+            Controls.AddRange(new Control[] { note, _db_scale, _example, _alc_on, alc_hint, hint, close });
             CancelButton = close;
             DarkTheme.ApplyDialog(this);
 
             _db_scale.CheckedChanged += (s, e) => Apply();
+            _alc_on.CheckedChanged += (s, e) => ApplyAlc();
+            // the filters of the ALC take new values only when the chain is built again: when the slider is let go (or the wheel stops it)
+            foreach (SpectrumSlider slider in new[] { _alc_target, _alc_boost, _alc_ceiling })
+            {
+                slider.ValueChanged += (s, e) => ShowValues();
+                slider.MouseUp += (s, e) => ApplyAlc();
+                WheelSteps(slider, up => 2 * up, ApplyAlc);
+            }
             _range.ValueChanged += (s, e) => Apply();
             _max_level.ValueChanged += (s, e) => Apply();
             _all_volume.ValueChanged += (s, e) =>
@@ -64,6 +86,7 @@ namespace opentuner
                 ShowValues();
             };
             _all_volume.MouseUp += (s, e) => all_tuners_volume?.Invoke(_all_volume.Value);
+            _alc_target.Enabled = _alc_boost.Enabled = _alc_ceiling.Enabled = _alc_on.Checked;
 
             // the mouse wheel: 2 dB per notch (the volume of all tuners in the steps of the volume scale, set at once)
             WheelSteps(_range, up => 2 * up);
@@ -105,8 +128,25 @@ namespace opentuner
             return slider;
         }
 
+        private static string Db(int value) => (value > 0 ? "+" : "") + value + " dB";
+
+        private void ApplyAlc()
+        {
+            _settings.audio_alc_on = _alc_on.Checked;
+            _settings.audio_alc_target_db = _alc_target.Value;
+            _settings.audio_alc_boost_db = _alc_boost.Value;
+            _settings.audio_alc_ceiling_db = _alc_ceiling.Value;
+            AudioAlc.Configure(_settings.audio_alc_on, _settings.audio_alc_target_db, _settings.audio_alc_boost_db, _settings.audio_alc_ceiling_db);
+            _alc_target.Enabled = _alc_boost.Enabled = _alc_ceiling.Enabled = _alc_on.Checked;
+            ShowValues();
+            _changed?.Invoke();
+        }
+
         private void ShowValues()
         {
+            _alc_target_text.Text = Db(_alc_target.Value);
+            _alc_boost_text.Text = Db(_alc_boost.Value);
+            _alc_ceiling_text.Text = Db(_alc_ceiling.Value);
             _range_text.Text = _range.Value + " dB";
             _max_text.Text = (_max_level.Value > 0 ? "+" : "") + _max_level.Value + " dB";
             _all_text.Text = _all_volume.Value + " %";

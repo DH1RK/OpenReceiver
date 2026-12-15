@@ -415,6 +415,7 @@ namespace opentuner
             ParseCommandLineOptions(args);
 
             MediaPlayers.AudioCurve.Configure(_settings.audio_db_scale, _settings.audio_range_db, _settings.audio_max_level_db);
+            MediaPlayers.AudioAlc.Configure(_settings.audio_alc_on, _settings.audio_alc_target_db, _settings.audio_alc_boost_db, _settings.audio_alc_ceiling_db);
 
             //setup
             _spectrum_natural_height = splitContainer2.Panel2.Height;

@@ -26,7 +26,9 @@ namespace opentuner.MediaPlayers
         {
             if (percent <= 0)
                 return double.NegativeInfinity;
-            percent = Math.Min(percent, 100);
+            // above 100 % only the linear scale goes on (up to 200 %)
+            if (DbScale)
+                percent = Math.Min(percent, 100);
             return DbScale ? MaxLevelDb - RangeDb * (1.0 - percent / 100.0) : 20.0 * Math.Log10(percent / 100.0);
         }
 
