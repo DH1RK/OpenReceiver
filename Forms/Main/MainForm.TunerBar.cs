@@ -318,21 +318,21 @@ namespace opentuner
                 int fields = b == 0 ? 0 : MainForm.GridSizes[b - 1];
                 bool possible = fields <= _tiles.Count + GridExtra;
                 bool chosen = fields == _grid_choice;
-                using (var back = new SolidBrush(fields > 0 && fields == _grid_offer ? Color.Red : chosen ? Color.Orange : Color.FromArgb(63, 70, 76)))
-                    g.FillRectangle(back, button);
+                bool offer = fields > 0 && fields == _grid_offer;
+                // the glossy face of the Flex buttons: blue when chosen, red for the size the grid offers
+                DrawFlex(g, button, chosen && !offer, offer ? Color.Red : Color.Empty);
                 if (_grid_choice == 0 && fields == _grid_shown.Count + GridExtra)
                     g.DrawRectangle(Pens.Orange, button.X, button.Y, button.Width - 1, button.Height - 1);
                 TextRenderer.DrawText(g, b == 0 ? "Dyn" : fields.ToString(), Font, button,
-                    chosen ? Color.Black : possible ? Color.White : Color.Gray, TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter);
+                    possible || chosen ? Color.White : Color.Gray, TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter);
             }
 
             if (_layout_wanted)
             {
                 // the layout of the video fields: automatic (a grid), side by side, one below the other
                 Rectangle button = LayoutButton();
-                using (var back = new SolidBrush(_layout != 0 ? Color.Orange : Color.FromArgb(63, 70, 76)))
-                    g.FillRectangle(back, button);
-                Color ink = _layout != 0 ? Color.Black : Color.White;
+                DrawFlex(g, button, _layout != 0, Color.Empty);
+                Color ink = Color.White;
                 int w = 18, h = 12, x = button.X + (button.Width - w) / 2, y = button.Y + (button.Height - h) / 2;
                 using (var pen = new Pen(ink, 1f))
                 {
@@ -357,17 +357,22 @@ namespace opentuner
             }
 
             var black = new Rectangle(Width - BlWidth + 2, 0, BlWidth - 3, Height - 1);
-            using (var back = new SolidBrush(BlacklistCount > 0 ? Color.Orange : Color.FromArgb(63, 70, 76)))
-                g.FillRectangle(back, black);
-            g.DrawRectangle(Pens.Gray, black);
-            TextRenderer.DrawText(g, BlacklistCount > 0 ? "BL " + BlacklistCount : "BL", Font, black, BlacklistCount > 0 ? Color.Black : Color.Orange,
+            DrawFlex(g, black, BlacklistCount > 0, Color.Empty);
+            TextRenderer.DrawText(g, BlacklistCount > 0 ? "BL " + BlacklistCount : "BL", Font, black, Color.White,
                 TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter);
 
             var auto = new Rectangle(Width - BlWidth - AutoWidth, 0, AutoWidth - 1, Height - 1);
-            using (var back = new SolidBrush(_auto_on ? Color.Orange : Color.FromArgb(63, 70, 76)))
-                g.FillRectangle(back, auto);
-            g.DrawRectangle(Pens.Gray, auto);
-            TextRenderer.DrawText(g, AutoText, Font, auto, _auto_on ? Color.Black : Color.Orange, TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter);
+            DrawFlex(g, auto, _auto_on, Color.Empty);
+            TextRenderer.DrawText(g, AutoText, Font, auto, Color.White, TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter);
+        }
+
+        // a button of the bar in the style of the buttons of the properties (dark glossy, blue when active)
+        private static void DrawFlex(Graphics g, Rectangle button, bool active, Color face)
+        {
+            var mode = g.SmoothingMode;
+            g.SmoothingMode = System.Drawing.Drawing2D.SmoothingMode.AntiAlias;
+            FlexButton.DrawFace(g, new RectangleF(button.X + 0.5f, button.Y + 0.5f, button.Width - 1f, button.Height - 1f), active, true, 0, face);
+            g.SmoothingMode = mode;
         }
 
         protected override void OnMouseUp(MouseEventArgs e)
