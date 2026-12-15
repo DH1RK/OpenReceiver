@@ -92,7 +92,7 @@ If the user switches "Translate" on in the Wideband Chat, the text of the chat m
 
 ## Stream Deck plugin
 
-The plugin file `com.dh1rk.opentuner.streamDeckPlugin` in the zip has these npm packages built into its `plugin.js`
+The plugin file `com.dh1rk.openreceiver.streamDeckPlugin` in the zip has these npm packages built into its `plugin.js`
 (versions of `StreamDeckPlugin/package-lock.json`):
 
 | Package | Version | License | Project |

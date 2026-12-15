@@ -1,7 +1,7 @@
 import type { OpenTunerState } from "./client.js";
 
-/** The tuner colours of OpenTuner (InstrumentLook.TunerColors): RX 1 blue, RX 2 green, RX 3 orange, RX 4 violet. */
-export const TunerColors = ["#0078d7", "#009900", "#ff8c00", "#9400d3"];
+/** The tuner colours of OpenReceiver (InstrumentLook.TunerColors): RX 1 blue, RX 2 green, RX 3 orange, RX 4 violet, RX 5 teal, RX 6 pink, RX 7 brown, RX 8 slate, RX 9 olive, RX 10 indigo, RX 11 sea green, RX 12 orchid. */
+export const TunerColors = ["#0078d7", "#009900", "#ff8c00", "#9400d3", "#00a0a0", "#d63384", "#966e28", "#6482a0", "#808000", "#465ac8", "#00825a", "#aa46aa"];
 
 const Off = "#303030";
 const Muted = "#c0392b";
@@ -38,16 +38,16 @@ function texts(label: string, sub: string): string {
 		`<text x="72" y="116" ${font} font-size="22" fill="${Text}" text-anchor="middle">${escapeXml(sub)}</text>`;
 }
 
-/** Font size of the big label: the tuner keys (RX 1 to 4) are big, all the others (mute, tabs, views) share one size. */
+/** Font size of the big label: the tuner keys (RX 1 to 12) are big (a little smaller for two digits), all the others (mute, tabs, views) share one size. */
 function labelSize(label: string): number {
-	return label.startsWith("RX") ? 44 : 30;
+	return label.startsWith("RX") ? (label.length > 4 ? 38 : 44) : 30;
 }
 
 function escapeXml(text: string): string {
 	return text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
 }
 
-/** "selected" or "1".."4" of the settings -> tuner number (1 based), 0 = none / not available */
+/** "selected" or "1".."12" of the settings -> tuner number (1 based), 0 = none / not available */
 export function resolveTuner(setting: string | undefined, state: OpenTunerState | null): number {
 	if (!state) {
 		return 0;

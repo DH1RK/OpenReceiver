@@ -16,7 +16,7 @@ import { Colors, keyImage, resolveTuner, tunerColor } from "../render.js";
 export type Settings = {
 	/** Port of the OpenTuner instance this key controls; empty = the default port (8765) */
 	port?: string;
-	/** "selected" or "1".."4" */
+	/** "selected" or "1".."12" */
 	tuner?: string;
 	/** Properties, Expert, TS Info, Special, Chip */
 	tab?: string;
@@ -96,8 +96,8 @@ abstract class OpenTunerAction extends SingletonAction<Settings> {
 	}
 }
 
-/** Selects the tuner (RX 1 to 4); the key shows its colour, dimmed while there is no lock, framed while it is the selected one. */
-@action({ UUID: "com.dh1rk.opentuner.select" })
+/** Selects the tuner (RX 1 to 12); the key shows its colour, dimmed while there is no lock, framed while it is the selected one. */
+@action({ UUID: "com.dh1rk.openreceiver.select" })
 export class SelectTuner extends OpenTunerAction {
 	protected draw(visible: AnyAction, settings: Settings): void {
 		if (!visible.isKey()) {
@@ -125,7 +125,7 @@ export class SelectTuner extends OpenTunerAction {
 }
 
 /** Mutes / unmutes the tuner (or the selected one); the key turns red while it is muted. */
-@action({ UUID: "com.dh1rk.opentuner.mute" })
+@action({ UUID: "com.dh1rk.openreceiver.mute" })
 export class MuteTuner extends OpenTunerAction {
 	protected draw(visible: AnyAction, settings: Settings): void {
 		if (!visible.isKey()) {
@@ -149,8 +149,20 @@ export class MuteTuner extends OpenTunerAction {
 	}
 }
 
+/** Mute active: mutes / unmutes the tuner that is selected in OpenReceiver, whichever it is (like "Mute tuner" set to "Selected tuner", but only the port to set). */
+@action({ UUID: "com.dh1rk.openreceiver.muteactive" })
+export class MuteActive extends MuteTuner {
+	protected override draw(visible: AnyAction, settings: Settings): void {
+		super.draw(visible, { ...settings, tuner: "selected" });
+	}
+
+	public override onKeyDown(ev: KeyDownEvent<Settings>): void {
+		this.clientOf(ev.payload.settings).send({ cmd: "mute", ...tunerArgument("selected") });
+	}
+}
+
 /** Mute all: the first press mutes every tuner that is on, the next one switches on only those again. Red while all are muted. */
-@action({ UUID: "com.dh1rk.opentuner.muteall" })
+@action({ UUID: "com.dh1rk.openreceiver.muteall" })
 export class MuteAll extends OpenTunerAction {
 	protected draw(visible: AnyAction, settings: Settings): void {
 		if (!visible.isKey()) {
@@ -174,7 +186,7 @@ export class MuteAll extends OpenTunerAction {
 }
 
 /** Shows a tab (Properties, Expert, TS Info, Special, Chip) of the board of the tuner; the key is framed while that tab is shown. */
-@action({ UUID: "com.dh1rk.opentuner.tab" })
+@action({ UUID: "com.dh1rk.openreceiver.tab" })
 export class ShowTab extends OpenTunerAction {
 	protected draw(visible: AnyAction, settings: Settings): void {
 		if (!visible.isKey()) {
@@ -199,7 +211,7 @@ export class ShowTab extends OpenTunerAction {
 }
 
 /** The view: this tuner large with the others below, only this tuner, or the grid again. */
-@action({ UUID: "com.dh1rk.opentuner.view" })
+@action({ UUID: "com.dh1rk.openreceiver.view" })
 export class ShowView extends OpenTunerAction {
 	protected draw(visible: AnyAction, settings: Settings): void {
 		if (!visible.isKey()) {
@@ -228,7 +240,7 @@ export class ShowView extends OpenTunerAction {
 }
 
 /** Dial: turn = volume of the tuner (or the selected one), press = mute. The display shows tuner and level. */
-@action({ UUID: "com.dh1rk.opentuner.volume" })
+@action({ UUID: "com.dh1rk.openreceiver.volume" })
 export class VolumeDial extends OpenTunerAction {
 	protected draw(visible: AnyAction, settings: Settings): void {
 		if (!visible.isDial()) {
@@ -258,4 +270,4 @@ export class VolumeDial extends OpenTunerAction {
 	}
 }
 
-export const allActions = [new SelectTuner(), new MuteTuner(), new MuteAll(), new ShowTab(), new ShowView(), new VolumeDial()];
+export const allActions = [new SelectTuner(), new MuteTuner(), new MuteActive(), new MuteAll(), new ShowTab(), new ShowView(), new VolumeDial()];
