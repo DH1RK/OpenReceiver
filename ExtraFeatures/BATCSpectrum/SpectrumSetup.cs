@@ -25,6 +25,8 @@ namespace opentuner
         internal static Func<ReceiverWindowInfo> ReceiverWindow;
         // moves the window so that its centre is at this satellite frequency (MHz); true: it moved
         internal static Func<double, bool> MoveReceiverWindow;
+        // what the capture of the receiver runs with, for the label of the source: "16 MS/s, 16 bit". Set by the source (WB SDR) while it is open.
+        internal static Func<string> ReceiverInfo;
         // true while the automatic tuning (AutoTune, Hold) sets a tuner: it must not move the window, only a choice by hand does
         internal static volatile bool AutoTuning;
         // the source took a tuner off (its signal is outside the window): the spectrum takes its mark away

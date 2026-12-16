@@ -289,12 +289,13 @@ namespace opentuner.ExtraFeatures.BATCSpectrum
             else
                 retry_text = "Trying again every " + (slow_retry_seconds).ToString() + " s";
 
-            tmp.DrawString(retry_text, new Font("Segoe UI Semibold", 10), Brushes.Red, new PointF(10, 30));
-            tmp.DrawString("Manual tuning: right click on the bandplan bars below", new Font("Segoe UI Semibold", 10), Brushes.Gray, new PointF(10, 50));
+            DrawSetupLabel();
+            float text_top = Math.Max(30f, _label_rect.Bottom + 4f);
+            tmp.DrawString(retry_text, new Font("Segoe UI Semibold", 10), Brushes.Red, new PointF(10, text_top));
+            tmp.DrawString("Manual tuning: right click on the bandplan bars below", new Font("Segoe UI Semibold", 10), Brushes.Gray, new PointF(10, text_top + 20));
 
             // keep the bandplan visible and clickable without spectrum data
             DrawBandplan();
-            DrawSetupLabel();
             UpdateDrawing();
         }
 
@@ -770,19 +771,28 @@ namespace opentuner.ExtraFeatures.BATCSpectrum
             return Rectangle.Empty;
         }
 
-        // the active setup, always the same size, left above the bar of the beacon: "BATC (right click)"; the full strength while the
-        // mouse is over it
+        // the active setup, always the same size, at the left on the height of the tuner markers: "BATC (right click)", for the receiver of the
+        // WB SDR "WB SDR Rx (right click)" and under it the sample rate and width of the capture; the full strength while the mouse is over it
         private void DrawSetupLabel()
         {
-            string text = setup.Name + (on_fallback ? " - fallback" : "") + " (right click)";
+            string text;
+            if (setup.Mode == SpectrumSetup.Receiver)
+            {
+                string info = null;
+                try { info = SpectrumSetup.ReceiverInfo?.Invoke(); }
+                catch (Exception ex) { Log.Debug(ex, "BATC spectrum: the receiver info failed"); }
+                text = "WB SDR Rx" + (on_fallback ? " - fallback" : "") + " (right click)" + (string.IsNullOrEmpty(info) ? "" : "\n" + info);
+            }
+            else
+                text = setup.Name + (on_fallback ? " - fallback" : "") + " (right click)";
             using (Font font = new Font("Segoe UI", 8.5f))
             using (var brush = new SolidBrush(Color.FromArgb(_label_hover ? 255 : LabelFaintAlpha, Color.Silver)))
             {
                 SizeF size = tmp.MeasureString(text, font);
-                Rectangle beacon = BeaconBar();
                 float x, y;
                 x = 8;
-                y = height / 8f + 2;
+                // the first line on the height of the letters of the tuners (the centre of the first row), 6 px higher
+                y = Math.Max(0f, TopRowCentre - font.GetHeight(tmp) / 2f - 6f);
                 _label_rect = Rectangle.Round(new RectangleF(x, y, size.Width, size.Height));
                 tmp.DrawString(text, font, brush, new PointF(x, y));
             }

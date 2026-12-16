@@ -394,7 +394,7 @@ namespace opentuner.MediaSources.WbSdr
 
             // the RF gauge shows the level at the input of the radio (the same as RF Input Level, not calibrated: dB and not dBm), no AGC2 and no LNA
             bool level_known = active_level(status) && _radio_gain > -999;
-            double level = level_known ? status.level_dbfs - _radio_gain : 0;
+            double level = level_known ? status.level_dbfs - _radio_gain + FilterDroopDb(c) : 0;
             _expert_views[c].UpdateBasic(dvbs2, dvbs, level, level_known, locked ? status.mer_db : 0, cn_needed, constellation,
                                          locked ? status.lock_seconds * 1000.0 : -1, status.pre_fec_ber > 0 ? (uint)Math.Min(10000, status.pre_fec_ber * 10000) : 0,
                                          bad_new, errors, ushort.MaxValue, "-", level_known ? level.ToString("0.0") + " dB" : null,
@@ -799,6 +799,7 @@ namespace opentuner.MediaSources.WbSdr
             }
             Color level_color = overload ? Color.PaleVioletRed : high ? Color.Orange : low ? Color.Khaki : Color.PaleGreen;
             _radio_gain = radio.gain_db;
+            _radio_sample_bits = radio.sample_bits;
             _radio_peak = radio.peak_dbfs;
             _radio_lost = (long)radio.lost_samples;
             string gain = radio.gain_db > -999 ? radio.gain_db.ToString("0") + " dB" : "-";
@@ -946,6 +947,16 @@ namespace opentuner.MediaSources.WbSdr
 
         private readonly bool[] _mer_locked = new bool[MaxTuners];     // for the trace of the live window (#325)
         private readonly double[] _mer_now = new double[MaxTuners];
+        // The receive filter of the radio lowers the level towards the edge of the window of the capture (#348, measured with the beacon): the
+        // level of a channel is raised by the loss at the distance of its frequency from the centre. For the Pluto radios (AD936x) only.
+        private double FilterDroopDb(int c)
+        {
+            if (!_settings.CompensateFilterDroop || _settings.GetProfile().Library != "pluto")
+                return 0;
+            return Ad936xDroop.LossDb(((double)_frequency[c] - _settings.CenterFrequency) / 1000.0, Capture.SampleRate / 1e6);
+        }
+
+        private int _radio_sample_bits;             // the width the radio really runs with (it may have fallen back from 8 to 16 bit), for the label of the spectrum
         private double _radio_gain = -1000;         // the gain of the radio now, for the level of the tuners (#336)
         private double _radio_peak = -200;          // and the ADC peak and the lost samples, for the curves (#340)
         private long _radio_lost = -1;
@@ -1050,7 +1061,7 @@ namespace opentuner.MediaSources.WbSdr
             string input_level = "-";
             if (active && status.level_dbfs > -199 && _radio_gain > -999 && _symbol_rate[c] > 0)
             {
-                double total = status.level_dbfs - _radio_gain;
+                double total = status.level_dbfs - _radio_gain + FilterDroopDb(c);
                 double per_mhz = total - 10.0 * Math.Log10(_symbol_rate[c] / 1000.0);
                 input_level = total.ToString("0.0") + " dB  |  " + per_mhz.ToString("0.0") + " dB/MHz";
             }
@@ -1128,7 +1139,7 @@ namespace opentuner.MediaSources.WbSdr
             source_data.video_codec_label = _ts_parsers[c] != null ? _ts_parsers[c].Analyzer.Av1Label : 0;
             source_data.guide = _ts_parsers[c]?.Guide;
             if (active && status.level_dbfs > -199 && _radio_gain > -999)
-                source_data.input_level = status.level_dbfs - _radio_gain;
+                source_data.input_level = status.level_dbfs - _radio_gain + FilterDroopDb(c);
             if (active && locked)
                 source_data.carrier_snr = status.carrier_snr_db;
             if (active && locked && status.pre_fec_ber >= 0)
