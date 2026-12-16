@@ -4,6 +4,31 @@ using System.Runtime.InteropServices;
 
 namespace opentuner
 {
+    // The receive filter of the AD936x radios (Pluto, PlutoSky, LibreSDR) lowers the level towards the edge of the capture window (#348).
+    // Measured 2026-12-16 with the beacon moved through the window (PlutoSky, 12 and 16 MS/s, filter 0.95 x the rate): the loss depends on
+    // the distance from the centre divided by the sample rate, both rates give the same curve within 0.15 dB. It is small up to about
+    // 0.3 of the rate (0.5 dB), 1.8 dB at 0.375 and 3.2 dB at 0.4167 (5.0 MHz at 12 MS/s). Beyond that the curve is held: the measured
+    // loss goes on to 5 dB at 0.46, but a correction there only raises the noise. Valid for these radios only, others need their own curve.
+    internal static class Ad936xDroop
+    {
+        static readonly double[] RatioOfRate = { 0.0, 0.20, 0.25, 0.30, 0.32, 0.34, 0.36, 0.375, 0.39, 0.40, 0.41, 0.4167 };
+        static readonly double[] LossInDb = { 0.0, 0.10, 0.20, 0.53, 0.76, 1.05, 1.45, 1.77, 2.27, 2.61, 2.98, 3.24 };
+
+        // the loss in dB (>= 0) at the distance offset_mhz from the centre of the window, to be added to a measured level
+        public static double LossDb(double offset_mhz, double sample_rate_mhz)
+        {
+            if (sample_rate_mhz <= 0)
+                return 0;
+            double u = Math.Abs(offset_mhz) / sample_rate_mhz;
+            if (u >= RatioOfRate[RatioOfRate.Length - 1])
+                return LossInDb[LossInDb.Length - 1];
+            for (int i = 1; i < RatioOfRate.Length; i++)
+                if (u <= RatioOfRate[i])
+                    return LossInDb[i - 1] + (LossInDb[i] - LossInDb[i - 1]) * (u - RatioOfRate[i - 1]) / (RatioOfRate[i] - RatioOfRate[i - 1]);
+            return 0;
+        }
+    }
+
     // One IQ burst of an AD9361/AD9363/AD9364 device (ADI Pluto) -> averaged power spectrum -> the 922 values of the BATC format (#215).
     //
     // The mapping of the bins to the QO-100 frequencies, the noise floor and the scale (11000 units, 3459 units per dB) are the ones of
@@ -53,6 +78,10 @@ namespace opentuner
         // The spur of the receiver in the centre (the LO of the device): visible when the noise of the LNB does not cover it. The bins
         // around the centre that stick out of their surroundings are set to the surroundings.
         public bool Despike = true;
+
+        // The loss of the receive filter towards the edge of the window is put back (Ad936xDroop, #348): for the AD936x radios only.
+        public bool CompensateDroop = false;
+        double[] droop_gain;
         const double DespikeDb = 1.5;
         const int DespikeHalf = 3;
 
@@ -178,6 +207,18 @@ namespace opentuner
 
         private void AddLinear(double[] lin)
         {
+            if (CompensateDroop)
+            {
+                if (droop_gain == null)
+                {
+                    droop_gain = new double[fft_size];
+                    for (int k = 0; k < fft_size; k++)
+                        droop_gain[k] = Math.Pow(10, Ad936xDroop.LossDb((k - fft_size / 2) * sample_rate_hz / fft_size / 1e6, sample_rate_hz / 1e6) / 10.0);
+                }
+                for (int k = 0; k < fft_size; k++)
+                    lin[k] *= droop_gain[k];
+            }
+
             if (Despike)
                 DespikeCentre(lin);
 

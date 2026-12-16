@@ -32,6 +32,7 @@ namespace opentuner.MediaSources.WbSdr
         private readonly ComboBox comboSampleWidth = new ComboBox();
         private WbSdrRadioProfile _profile;
         private readonly CheckBox checkUseGpu = new CheckBox();
+        private readonly CheckBox checkCompensateDroop = new CheckBox();
 
         public WbSdrSettingsForm(WbSdrSettings settings, Action<Form> showTunerSettings)
         {
@@ -165,6 +166,11 @@ namespace opentuner.MediaSources.WbSdr
             checkUseGpu.AutoSize = true;
             checkUseGpu.Checked = _settings.UseGpu;
             AddRow(radioLayout, "", checkUseGpu);
+
+            checkCompensateDroop.Text = "Correct the level drop of the radio filter at the window edge (Pluto)";
+            checkCompensateDroop.AutoSize = true;
+            checkCompensateDroop.Checked = _settings.CompensateFilterDroop;
+            AddRow(radioLayout, "", checkCompensateDroop);
 
             // the LNB supply of a MiniTiouner board (an SDR cannot power the LNB)
             groupLnbSupply = new LnbSupplyGroup(_settings.LnbSupply, _settings.LnbSupplyOutput, _settings.LnbSupplyBoard, _settings.LnbSupplyDisplay, LabelColumnWidth);
@@ -329,6 +335,7 @@ namespace opentuner.MediaSources.WbSdr
             _settings.LnbOffset = (uint)numericLnbOffset.Value;
             _settings.CenterFrequency = (uint)(Math.Round((double)numericCenterFrequency.Value / 250.0) * 250);
             _settings.UseGpu = checkUseGpu.Checked;
+            _settings.CompensateFilterDroop = checkCompensateDroop.Checked;
             _settings.LnbSupply = groupLnbSupply.Supply;
             _settings.LnbSupplyOutput = groupLnbSupply.Output;
             _settings.LnbSupplyDisplay = groupLnbSupply.ShowOnDisplay;

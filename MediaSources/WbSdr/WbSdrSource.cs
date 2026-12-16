@@ -232,7 +232,8 @@ namespace opentuner.MediaSources.WbSdr
             {
                 // the centre is the one of the window now: it may have been moved since the receiver was opened
                 double center_if_mhz = ((double)_settings.CenterFrequency - _settings.LnbOffset) / 1000.0;
-                _spectrum_feed = new WbSdrSpectrumFeed(GetSpectrum, sample_rate_mhz, center_if_mhz, setup.LnbLoMHz, setup.IioAverageSeconds, setup.IioSmoothBins);
+                _spectrum_feed = new WbSdrSpectrumFeed(GetSpectrum, sample_rate_mhz, center_if_mhz, setup.LnbLoMHz, setup.IioAverageSeconds, setup.IioSmoothBins,
+                                                      _settings.CompensateFilterDroop && _settings.GetProfile().Library == "pluto");
                 return _spectrum_feed;
             };
 
@@ -241,6 +242,8 @@ namespace opentuner.MediaSources.WbSdr
             SpectrumSetup.ReceiverWindow = () => _settings.GetProfile().Id == "plutonet" && Capture.SampleRate >= 9e6 ? null :
                 new SpectrumSetup.ReceiverWindowInfo { CenterMHz = _settings.CenterFrequency / 1000.0, WidthMHz = Capture.SampleRate / 1e6 };
             SpectrumSetup.MoveReceiverWindow = centre_mhz => MoveWindow(centre_mhz);
+            SpectrumSetup.ReceiverInfo = () => (Capture.SampleRate / 1e6).ToString("0.###", System.Globalization.CultureInfo.InvariantCulture) + " MS/s, "
+                                              + (_radio_sample_bits > 0 ? _radio_sample_bits : (_settings.SampleBits > 0 ? _settings.SampleBits : 16)) + " bit";
 
             _ts_threads = new TSThread[Tuners];
             _received_ts = new CircularBuffer[Tuners];
@@ -568,6 +571,7 @@ namespace opentuner.MediaSources.WbSdr
             SpectrumSetup.ReceiverFeedFactory = null;
             SpectrumSetup.ReceiverWindow = null;
             SpectrumSetup.MoveReceiverWindow = null;
+            SpectrumSetup.ReceiverInfo = null;
             _spectrum_feed = null;
 
             if (_live_form != null && !_live_form.IsDisposed)

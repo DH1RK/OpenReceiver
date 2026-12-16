@@ -26,6 +26,7 @@ namespace opentuner.MediaSources.WbSdr
         public bool LnbSupplyDisplay = false;       // the state also on the Digole display of the board
         public string LnbSupplyBoard = "";          // chip serial of the board, empty: the first one
         public bool UseGpu = true;                  // error correction on the graphics card
+        public bool CompensateFilterDroop = true;   // the loss of the receive filter at the edge of the window is put back, in the spectrum and in the RF level (#348, Pluto radios)
 
         public int TunerCount = 4;                  // 1 .. 12 tuners (#337), from the next connect on
         // ticked: a chosen number of video fields stays, the automatics take no more tuners than that
