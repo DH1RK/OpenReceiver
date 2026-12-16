@@ -2,12 +2,14 @@
 using System.Linq;
 using System.Net;
 using System.Windows.Forms;
+using opentuner.MediaSources.WbSdr;
 
 namespace opentuner.MediaSources.WinterHill
 {
     public partial class WinterHillSettingsForm : Form
     {
         private WinterHillSettings _settings;
+        private readonly LnbSupplyGroup groupLnbSupply;
 
         public WinterHillSettingsForm(WinterHillSettings Settings)
         {
@@ -33,6 +35,36 @@ namespace opentuner.MediaSources.WinterHill
             TextBox[] offset_boxes = FreqOffsetBoxes();
             for (int tuner = 0; tuner < offset_boxes.Length; tuner++)
                 offset_boxes[tuner].Text = _settings.DefaultOffset[tuner].ToString();
+
+            // the LNB supply of a MiniTiouner board for the WebSocket variant, under the offsets; the buttons move down by its height
+            groupLnbSupply = new LnbSupplyGroup(_settings.LnbSupply, _settings.LnbSupplyOutput, _settings.LnbSupplyBoard, _settings.LnbSupplyDisplay);
+            groupLnbSupply.Text = "LNB supply (MiniTiouner board), WinterHill WS";
+            Controls.Add(groupLnbSupply);
+            DarkTheme.ApplyDialog(this);     // again: the new group has to get the dark colours too
+
+            // the buttons keep their distance to the group above them and the space under them
+            _button_gap = btnSave.Top - groupFreqOffsets.Bottom;
+            _bottom_margin = ClientSize.Height - btnSave.Bottom;
+            ArrangeBelowGroups();
+
+            // the final font and scale of the dialog are known when it is loaded: the size of the group and everything under it is set again
+            Load += (sender, e) => ArrangeBelowGroups();
+        }
+
+        private int _button_gap;
+        private int _bottom_margin;
+
+        // the LNB group as wide as the other groups and as high as its content, the buttons and the end of the dialog under it
+        private void ArrangeBelowGroups()
+        {
+            groupLnbSupply.SizeToContent(groupFreqOffsets.Width);
+            groupLnbSupply.Location = new System.Drawing.Point(groupFreqOffsets.Left, groupFreqOffsets.Bottom + 6);
+
+            int top = groupLnbSupply.Bottom + _button_gap;
+            btnSave.Top = top;
+            btnCancel.Top = top;
+            btnBroadcastListener.Top = top;
+            ClientSize = new System.Drawing.Size(ClientSize.Width, btnSave.Bottom + _bottom_margin);
         }
 
         private void EnableSecondPicoTunerFields()
@@ -161,7 +193,11 @@ namespace opentuner.MediaSources.WinterHill
             _settings.WinterHillUdpHost2 = txtSecondUDPIP.Text.Trim();
             _settings.WinterHillUdpBasePort2 = second_base_port;
             _settings.DefaultInterface = (byte)comboDefaultInterface.SelectedIndex;
-            
+            _settings.LnbSupply = groupLnbSupply.Supply;
+            _settings.LnbSupplyOutput = groupLnbSupply.Output;
+            _settings.LnbSupplyDisplay = groupLnbSupply.ShowOnDisplay;
+            _settings.LnbSupplyBoard = groupLnbSupply.BoardSerial;
+
             DialogResult = DialogResult.OK;
             Close();
         }

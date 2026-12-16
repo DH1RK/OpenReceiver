@@ -10,6 +10,12 @@
         // number of receivers of the websocket variant: 4 for a real WinterHill, up to 12 for a virtual one (#355)
         public int WinterHillWSReceivers = 4;
 
+        // the LNB supply of a MiniTiouner board for the WebSocket variant: 0 off, 1 13 V (vertical), 2 18 V (horizontal)
+        public int LnbSupply = 0;
+        public int LnbSupplyOutput = 0;             // 0 LNB-A, 1 LNB-B of the board
+        public bool LnbSupplyDisplay = false;       // the state also on the Digole display of the board
+        public string LnbSupplyBoard = "";          // chip serial of the board, empty: the first one
+
         public byte DefaultInterface = 1;
 
         public string WinterHillUdpHost = "192.168.0.124";

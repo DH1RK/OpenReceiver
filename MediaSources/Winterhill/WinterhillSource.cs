@@ -1,4 +1,5 @@
 ﻿using opentuner.MediaPlayers;
+using opentuner.MediaSources.WbSdr;
 using opentuner.Utilities;
 using Serilog;
 using System;
@@ -112,6 +113,7 @@ namespace opentuner.MediaSources.WinterHill
             switch (defaultInterface)
             {
                 case 1: // websockets
+                    SwitchLnbSupply();
                     connectWebsockets();
                     udp_port = _settings.WinterHillWSUdpBasePort;
                     ts_devices = _settings.WinterHillWSReceivers;
@@ -236,6 +238,27 @@ namespace opentuner.MediaSources.WinterHill
             Log.Information("Connection Status " + ((UDPClient)sender).getID() + " : " + (connection_status ? "Connected" : "Disconnected"));
         }
 
+        // The LNB supply of a MiniTiouner board (settings), WebSocket variant: on before the receivers are tuned, off again when the source is closed.
+        // An SDR or a virtual WinterHill cannot power the LNB; the PicoTuner variant supplies its LNB itself.
+        private readonly LnbSupplyBoard _lnb_supply = new LnbSupplyBoard();
+        internal string LnbSupplyText { get; private set; } = "-";
+
+        private void SwitchLnbSupply()
+        {
+            if (_settings.LnbSupply == LnbSupplyBoard.Off)
+            {
+                LnbSupplyText = "-";
+                return;
+            }
+
+            string volt = _settings.LnbSupply == LnbSupplyBoard.Volt18 ? "18 V" : "13 V";
+            string output = "LNB-" + (_settings.LnbSupplyOutput == 1 ? "B" : "A");
+            string failed = _lnb_supply.Open(_settings.LnbSupplyBoard, _settings.LnbSupplyOutput, _settings.LnbSupply, _settings.LnbSupplyDisplay, _settings.WinterHillWSHost, "WinterHill WS", "Ch1.." + _settings.WinterHillWSReceivers);
+            LnbSupplyText = failed == null ? volt + " on " + output : "not on: " + failed;
+            if (failed != null)
+                Log.Warning("WinterHill: LNB supply (" + volt + ", " + output + ") " + LnbSupplyText);
+        }
+
         public override void Close()
         {
             Log.Information("Closing WinterHill Source");
@@ -247,6 +270,7 @@ namespace opentuner.MediaSources.WinterHill
             {
                 case 1: // websockets
                     DisconnectWebsockets();
+                    _lnb_supply.Close();
                     break;
                 case 2: // udp pico wh
                     DisconnectWinterHillUDP();
