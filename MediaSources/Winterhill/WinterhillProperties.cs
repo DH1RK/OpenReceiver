@@ -194,6 +194,8 @@ namespace opentuner.MediaSources.WinterHill
             {
                 _source_properties.AddItem("bridge_cpu", "Bridge CPU");
                 _source_properties.AddItem("bridge_temp", "Bridge Temp");
+                _source_properties.AddItem("lnb_supply", "LNB Supply");
+                _source_properties.UpdateValue("lnb_supply", LnbSupplyText);
             }
 
             if (hw_device == 2)

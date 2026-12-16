@@ -25,11 +25,7 @@ namespace opentuner.MediaSources.WbSdr
         private readonly opentuner.MediaSources.Minitiouner.SpectrumSlider trackSampleRate = new opentuner.MediaSources.Minitiouner.SpectrumSlider();
         private readonly NumericUpDown numericSampleRate = new NumericUpDown();
         private readonly Label labelRateInfo = new Label();
-        private readonly ComboBox comboLnbSupply = new ComboBox();
-        private readonly ComboBox comboLnbOutput = new ComboBox();
-        private readonly ComboBox comboLnbBoard = new ComboBox();
-        private readonly CheckBox checkLnbDisplay = new CheckBox();
-        private System.Collections.Generic.List<opentuner.MediaSources.Minitiouner.MiniTiounerBoard> _lnb_boards;
+        private readonly LnbSupplyGroup groupLnbSupply;
         private bool _syncingRate;
         private const double RateStep = 0.5;
         private const double MinRate = 2;
@@ -53,11 +49,15 @@ namespace opentuner.MediaSources.WbSdr
             AutoSizeMode = AutoSizeMode.GrowAndShrink;
             AutoScaleMode = AutoScaleMode.Dpi;
 
+            // one group per purpose: the radio, the window it captures, the LNB supply and the tuners
             var layout = new TableLayoutPanel();
-            layout.ColumnCount = 2;
+            layout.ColumnCount = 1;
             layout.AutoSize = true;
             layout.AutoSizeMode = AutoSizeMode.GrowAndShrink;
             layout.Padding = new Padding(10);
+
+            TableLayoutPanel radioLayout = NewGroup(layout, "SDR");
+            TableLayoutPanel captureLayout = NewGroup(layout, "Capture window");
 
             _profile = _settings.GetProfile();
 
@@ -66,18 +66,18 @@ namespace opentuner.MediaSources.WbSdr
             foreach (WbSdrRadioProfile profile in WbSdrRadioProfile.All)
                 comboRadio.Items.Add(profile);
             comboRadio.SelectedItem = _profile;
-            AddRow(layout, "SDR", comboRadio);
+            AddRow(radioLayout, "SDR", comboRadio);
 
             textSdrAddress.Width = 200;
             textSdrAddress.Text = _settings.SdrAddress;
-            labelSdrAddress = AddRow(layout, _profile.AddressLabel, textSdrAddress);
+            labelSdrAddress = AddRow(radioLayout, _profile.AddressLabel, textSdrAddress);
 
             numericLnbOffset.Value = Limit(numericLnbOffset, _settings.LnbOffset);
-            AddRow(layout, "LNB oscillator (kHz)", numericLnbOffset);
+            AddRow(captureLayout, "LNB oscillator (kHz)", numericLnbOffset);
 
             numericCenterFrequency.Value = Limit(numericCenterFrequency, _settings.CenterFrequency);
             numericCenterFrequency.Increment = 250;
-            AddRow(layout, "Capture centre (kHz, steps of 250)", numericCenterFrequency);
+            AddRow(captureLayout, "Capture centre (kHz, steps of 250)", numericCenterFrequency);
 
             // the window starts on a channel of the bandplan (C4 in the lower part, C22 for the 333 kS signals, ...); it can be moved in the spectrum later
             comboStartChannel.DropDownStyle = ComboBoxStyle.DropDownList;
@@ -92,7 +92,7 @@ namespace opentuner.MediaSources.WbSdr
                 if (comboStartChannel.SelectedItem is StartChannel channel)
                     numericCenterFrequency.Value = Limit(numericCenterFrequency, (decimal)Math.Round(channel.Mhz * 1000.0));
             };
-            AddRow(layout, "Window start (channel)", comboStartChannel);
+            AddRow(captureLayout, "Window start (channel)", comboStartChannel);
 
             // the sample rate (= the width of the window) as a slider in steps of 0.5 MS/s and as a number that may be typed
             trackSampleRate.Width = 220;
@@ -124,18 +124,18 @@ namespace opentuner.MediaSources.WbSdr
             var ratePanel = new FlowLayoutPanel { AutoSize = true, FlowDirection = FlowDirection.LeftToRight, WrapContents = false, Margin = Padding.Empty };
             ratePanel.Controls.Add(trackSampleRate);
             ratePanel.Controls.Add(numericSampleRate);
-            AddRow(layout, "Sample rate (MS/s)", ratePanel);
+            AddRow(captureLayout, "Sample rate (MS/s)", ratePanel);
 
             labelRateInfo.AutoSize = true;
             labelRateInfo.Margin = new Padding(-100, 3, 3, 3);     // 100 px further to the left, under the label column
-            AddRow(layout, "", labelRateInfo);
+            AddRow(captureLayout, "", labelRateInfo);
 
             comboSampleWidth.DropDownStyle = ComboBoxStyle.DropDownList;
             comboSampleWidth.Width = 260;
-            AddRow(layout, "Sample width", comboSampleWidth);
+            AddRow(captureLayout, "Sample width", comboSampleWidth);
 
             labelTunerLimit.AutoSize = true;
-            AddRow(layout, "", labelTunerLimit);
+            AddRow(captureLayout, "", labelTunerLimit);
 
             trackSampleRate.ValueChanged += (sender, e) =>
             {
@@ -164,41 +164,18 @@ namespace opentuner.MediaSources.WbSdr
             checkUseGpu.Text = "Error correction on the graphics card";
             checkUseGpu.AutoSize = true;
             checkUseGpu.Checked = _settings.UseGpu;
-            AddRow(layout, "", checkUseGpu);
+            AddRow(radioLayout, "", checkUseGpu);
 
-            // the LNB supply of a MiniTiouner (an SDR cannot power the LNB)
-            comboLnbSupply.DropDownStyle = ComboBoxStyle.DropDownList;
-            comboLnbSupply.Items.AddRange(new object[] { "Off", "13 V (vertical)", "18 V (horizontal)" });
-            comboLnbSupply.SelectedIndex = Math.Max(0, Math.Min(2, _settings.LnbSupply));
-            comboLnbSupply.Width = 300;
-            AddRow(layout, "LNB supply (MiniTiouner)", comboLnbSupply);
-
-            comboLnbOutput.DropDownStyle = ComboBoxStyle.DropDownList;
-            comboLnbOutput.Items.AddRange(new object[] { "LNB-A", "LNB-B" });
-            comboLnbOutput.SelectedIndex = _settings.LnbSupplyOutput == 1 ? 1 : 0;
-            comboLnbOutput.Width = 300;
-            AddRow(layout, "LNB output", comboLnbOutput);
-
-            _lnb_boards = opentuner.MediaSources.WbSdr.LnbSupplyBoard.Boards();
-            comboLnbBoard.DropDownStyle = ComboBoxStyle.DropDownList;
-            comboLnbBoard.Items.Add("The first board");
-            foreach (var board in _lnb_boards)
-                comboLnbBoard.Items.Add(board.Name);
-            int chosen = _lnb_boards.FindIndex(b => b.MatchesSerial(_settings.LnbSupplyBoard));
-            comboLnbBoard.SelectedIndex = chosen >= 0 ? chosen + 1 : 0;
-            comboLnbBoard.Width = 300;
-            AddRow(layout, "MiniTiouner board", comboLnbBoard);
-            checkLnbDisplay.Text = "Show it on the Digole display";
-            checkLnbDisplay.AutoSize = true;
-            checkLnbDisplay.Checked = _settings.LnbSupplyDisplay;
-            AddRow(layout, "", checkLnbDisplay);
-            comboLnbSupply.SelectedIndexChanged += (sender, e) => { comboLnbOutput.Enabled = comboLnbBoard.Enabled = checkLnbDisplay.Enabled = comboLnbSupply.SelectedIndex > 0; };
-            comboLnbOutput.Enabled = comboLnbBoard.Enabled = checkLnbDisplay.Enabled = comboLnbSupply.SelectedIndex > 0;
+            // the LNB supply of a MiniTiouner board (an SDR cannot power the LNB)
+            groupLnbSupply = new LnbSupplyGroup(_settings.LnbSupply, _settings.LnbSupplyOutput, _settings.LnbSupplyBoard, _settings.LnbSupplyDisplay, LabelColumnWidth);
+            groupLnbSupply.Anchor = AnchorStyles.Left | AnchorStyles.Right;
+            layout.Controls.Add(groupLnbSupply);
 
             // the tuners have a window of their own
+            TableLayoutPanel tunersLayout = NewGroup(layout, "Tuners");
             var buttonTuners = new Button { Text = "Tuner Settings...", AutoSize = true };
             buttonTuners.Click += (sender, e) => _showTunerSettings(this);
-            AddRow(layout, "Tuners", buttonTuners);
+            AddRow(tunersLayout, "Gain, tuner count and more", buttonTuners);
 
             var buttons = new FlowLayoutPanel();
             buttons.AutoSize = true;
@@ -211,7 +188,6 @@ namespace opentuner.MediaSources.WbSdr
             buttons.Controls.Add(buttonCancel);
             buttons.Controls.Add(buttonOk);
             layout.Controls.Add(buttons);
-            layout.SetColumnSpan(buttons, 2);
 
             Controls.Add(layout);
             AcceptButton = buttonOk;
@@ -219,6 +195,22 @@ namespace opentuner.MediaSources.WbSdr
 
             DarkTheme.ApplyDialog(this);
         }
+
+        // a group with a table of rows inside; the group is added to the layout of the dialog
+        private static TableLayoutPanel NewGroup(TableLayoutPanel layout, string title)
+        {
+            // all groups as wide as the widest, the labels in a column of the same width, the first row below the title
+            var group = new opentuner.Utilities.CustomGroupBox { Text = title, AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink, Padding = new Padding(0, 0, 0, 8), Anchor = AnchorStyles.Left | AnchorStyles.Right };
+            var rows = new TableLayoutPanel { ColumnCount = 2, AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink, Location = new Point(LabelLeft, 22) };
+            rows.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, LabelColumnWidth));
+            rows.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
+            group.Controls.Add(rows);
+            layout.Controls.Add(group);
+            return rows;
+        }
+
+        private const int LabelLeft = 21;           // the labels start 24 px from the edge of the group (21 + the margin of 3)
+        private const int LabelColumnWidth = 250;   // fits the longest label, "Capture centre (kHz, steps of 250)"
 
         private static NumericUpDown NewNumber(int minimum, int maximum)
         {
@@ -337,11 +329,10 @@ namespace opentuner.MediaSources.WbSdr
             _settings.LnbOffset = (uint)numericLnbOffset.Value;
             _settings.CenterFrequency = (uint)(Math.Round((double)numericCenterFrequency.Value / 250.0) * 250);
             _settings.UseGpu = checkUseGpu.Checked;
-            _settings.LnbSupply = comboLnbSupply.SelectedIndex;
-            _settings.LnbSupplyOutput = comboLnbOutput.SelectedIndex;
-            _settings.LnbSupplyDisplay = checkLnbDisplay.Checked;
-            int board = comboLnbBoard.SelectedIndex - 1;
-            _settings.LnbSupplyBoard = board >= 0 && board < _lnb_boards.Count ? _lnb_boards[board].ChipSerials[0] : "";
+            _settings.LnbSupply = groupLnbSupply.Supply;
+            _settings.LnbSupplyOutput = groupLnbSupply.Output;
+            _settings.LnbSupplyDisplay = groupLnbSupply.ShowOnDisplay;
+            _settings.LnbSupplyBoard = groupLnbSupply.BoardSerial;
         }
     }
 }

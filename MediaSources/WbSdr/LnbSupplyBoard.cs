@@ -26,14 +26,14 @@ namespace opentuner.MediaSources.WbSdr
             }
             catch (Exception ex)
             {
-                Log.Warning(ex, "WB SDR: the MiniTiouner boards could not be listed");
+                Log.Warning(ex, "LNB supply: the MiniTiouner boards could not be listed");
                 return new List<MiniTiounerBoard>();
             }
         }
 
         // null: the supply is on; else why not
         // show_on_display: also write the state to the Digole display of the board (address 0x27, as in the MiniTiouner source)
-        public string Open(string serial, int output, int volt, bool show_on_display = false, string radio_name = "")
+        public string Open(string serial, int output, int volt, bool show_on_display = false, string radio_name = "", string source_name = "WB SDR-Receiver", string detail = "")
         {
             Close();
 
@@ -61,18 +61,18 @@ namespace opentuner.MediaSources.WbSdr
                     _display = new DigoleDisplay(_hardware, 0x27);
                     byte shown = _display.ShowLines(Fit(new[]
                     {
-                        name, "WB SDR-Receiver", radio_name.Split('(')[0].Trim(), "",
+                        name, source_name, radio_name.Split('(')[0].Trim(), detail,
                         "LNB Supply", "LNB-" + (_output == 0 ? "A" : "B") + "  " + (volt == Volt18 ? "18 V  Horiz." : "13 V  Vert."), "ON"
                     }));
                     if (shown != 0)
-                        Log.Information("WB SDR: the Digole display did not answer (error " + shown + ")");
+                        Log.Information("LNB supply: the Digole display did not answer (error " + shown + ")");
                 }
-                Log.Information("WB SDR: LNB supply of " + name + ", output LNB-" + (_output == 0 ? "A" : "B") + ", " + (volt == Volt18 ? "18 V" : "13 V") + " on");
+                Log.Information("LNB supply: board " + name + ", output LNB-" + (_output == 0 ? "A" : "B") + ", " + (volt == Volt18 ? "18 V" : "13 V") + " on");
                 return null;
             }
             catch (Exception ex)
             {
-                Log.Warning(ex, "WB SDR: the LNB supply of the MiniTiouner could not be switched on");
+                Log.Warning(ex, "LNB supply: the MiniTiouner supply could not be switched on");
                 _hardware = null;
                 return "the MiniTiouner board cannot be used: " + ex.Message;
             }
@@ -99,11 +99,11 @@ namespace opentuner.MediaSources.WbSdr
                 display?.Clear();     // no stale text, backlight off
                 hardware.hw_set_polarization_supply(_output, false, false);
                 hardware.hw_close();
-                Log.Information("WB SDR: LNB supply of the MiniTiouner off");
+                Log.Information("LNB supply: the MiniTiouner supply is off");
             }
             catch (Exception ex)
             {
-                Log.Warning(ex, "WB SDR: the LNB supply of the MiniTiouner could not be switched off");
+                Log.Warning(ex, "LNB supply: the MiniTiouner supply could not be switched off");
             }
         }
     }
