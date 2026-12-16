@@ -23,15 +23,18 @@ namespace opentuner.MediaSources.WinterHill
 
         Thread[] ts_thread_t = null;
         TSThread[] ts_threads;
-        private TSParserThread[] _ts_parsers = new TSParserThread[4];    // for the TS Info tab, one per receiver
+        // most receivers one WinterHill source can have: 4 for a real WinterHill or PicoTuner, up to 12 for a virtual WinterHill (#355)
+        private const int MaxReceivers = WinterHillSettings.MaxReceivers;
+
+        private TSParserThread[] _ts_parsers = new TSParserThread[MaxReceivers];    // for the TS Info tab, one per receiver
 
         // todo: fix double buffer read
         private CircularBuffer[] udp_buffer; // = new CircularBuffer(GlobalDefines.CircularBufferStartingCapacity);
         public CircularBuffer[] ts_data_queue; // = new CircularBuffer(GlobalDefines.CircularBufferStartingCapacity);
 
-        private OTMediaPlayer[] _media_player = new OTMediaPlayer[4];
-        private TSRecorder[] _recorders = new TSRecorder[4];
-        private TSUdpStreamer[] _streamer = new TSUdpStreamer[4];
+        private OTMediaPlayer[] _media_player = new OTMediaPlayer[MaxReceivers];
+        private TSRecorder[] _recorders = new TSRecorder[MaxReceivers];
+        private TSUdpStreamer[] _streamer = new TSUdpStreamer[MaxReceivers];
         private List<TunerControlForm> _tuner_forms;
 
         private int ts_devices = 4;
@@ -41,22 +44,30 @@ namespace opentuner.MediaSources.WinterHill
         private string _MediaPath;
         private string _LocalIp;
 
-        private int[] _current_frequency = new int[4] {0, 0, 0, 0};
-        private int[] _current_offset = new int[4] { 0, 0, 0, 0 };
-        private int[] _current_sr = new int[4] { 0, 0, 0, 0 };
+        private int[] _current_frequency = new int[MaxReceivers];
+        private int[] _current_offset = new int[MaxReceivers];
+        private int[] _current_sr = new int[MaxReceivers];
 
-        private string[] last_service_name = new string[4] { "", "", "", "" };
-        private string[] last_service_provider = new string[4] { "", "", "", "" };
-        private string[] last_dbm = new string[4] { "", "", "", "" };
-        private string[] last_mer = new string[4] { "", "", "", "" };
-        private string[] last_video_codec = new string[4] { "", "", "", "" };
-        private string[] last_audio_codec = new string[4] { "", "", "", "" };
-        private uint[] _requested_sr = new uint[4];          // kS, what OpenReceiver asked for (shown without a lock)
-        private bool[] _was_locked = new bool[4];
-        
-        private int[] demodstate = new int[4] {0, 0, 0, 0};
+        private string[] last_service_name = EmptyStrings();
+        private string[] last_service_provider = EmptyStrings();
+        private string[] last_dbm = EmptyStrings();
+        private string[] last_mer = EmptyStrings();
+        private string[] last_video_codec = EmptyStrings();
+        private string[] last_audio_codec = EmptyStrings();
+        private uint[] _requested_sr = new uint[MaxReceivers];          // kS, what OpenReceiver asked for (shown without a lock)
+        private bool[] _was_locked = new bool[MaxReceivers];
 
-        private bool[] playing = new bool[4] {false, false, false, false};
+        private int[] demodstate = new int[MaxReceivers];
+
+        private bool[] playing = new bool[MaxReceivers];
+
+        private static string[] EmptyStrings()
+        {
+            string[] strings = new string[MaxReceivers];
+            for (int c = 0; c < strings.Length; c++)
+                strings[c] = "";
+            return strings;
+        }
 
         bool _videoPlayersReady = false;
 
@@ -68,6 +79,7 @@ namespace opentuner.MediaSources.WinterHill
             _settings = new WinterHillSettings();
             _settingsManager = new SettingsManager<WinterHillSettings>(opentuner.MediaSources.Minitiouner.BoardTable.SettingsName("winterhill_settings"));
             _settings = _settingsManager.LoadSettings(_settings);
+            _settings.Normalize();
         }
 
 
@@ -93,7 +105,7 @@ namespace opentuner.MediaSources.WinterHill
                 }
             }
 
-            for (int c = 0; c < 4; c++)
+            for (int c = 0; c < MaxReceivers; c++)
                 _current_offset[c] = (int)_settings.DefaultOffset[c];
 
             // connect interface
@@ -102,7 +114,7 @@ namespace opentuner.MediaSources.WinterHill
                 case 1: // websockets
                     connectWebsockets();
                     udp_port = _settings.WinterHillWSUdpBasePort;
-                    ts_devices = 4;
+                    ts_devices = _settings.WinterHillWSReceivers;
                     hw_device = 1;
 
                     break;
@@ -117,15 +129,19 @@ namespace opentuner.MediaSources.WinterHill
                     break;
             }
 
-            for (int c = 0; c < ts_devices; c++)
+            // A virtual WinterHill with more than 4 receivers (#355) is not tuned all at once at the start: every receiver is
+            // a decoder on the Raspberry Pi, and the receivers 2 and up depend on the window of receiver 1. They are tuned one by one.
+            bool tune_at_start = !(hw_device == 1 && ts_devices > 4);
+
+            for (int c = 0; tune_at_start && c < ts_devices; c++)
                 SetFrequency(c, _settings.DefaultFrequency[c], _settings.DefaultSR[c], true);
 
             // open udp ts ports
-            udp_clients = new UDPClient[4];
-            ts_threads = new TSThread[4];
-            ts_thread_t = new Thread[4];
-            ts_data_queue = new CircularBuffer[4];
-            udp_buffer = new CircularBuffer[4];
+            udp_clients = new UDPClient[MaxReceivers];
+            ts_threads = new TSThread[MaxReceivers];
+            ts_thread_t = new Thread[MaxReceivers];
+            ts_data_queue = new CircularBuffer[MaxReceivers];
+            udp_buffer = new CircularBuffer[MaxReceivers];
 
             for (int c = 0; c < ts_devices; c++)
             {
@@ -144,17 +160,9 @@ namespace opentuner.MediaSources.WinterHill
                 udp_clients[c].DataReceived += WinterHillSource_DataReceived;
                 udp_clients[c].Connect();
 
-                FlushTS flush_ts = null;
-                ReadTS read_ts = null;
-
-                switch(c)
-                {
-                    case 0: flush_ts = FlushTS0; read_ts = ReadTS0; break;
-                    case 1: flush_ts = FlushTS1; read_ts = ReadTS1; break;
-                    case 2: flush_ts = FlushTS2; read_ts = ReadTS2; break;
-                    case 3: flush_ts = FlushTS3; read_ts = ReadTS3; break;
-                }
-
+                int ts_id = c;
+                FlushTS flush_ts = () => udp_buffer[ts_id].Clear();
+                ReadTS read_ts = (ref byte[] data, ref uint dataRead) => ReadTSGeneric(ts_id, ref data, ref dataRead);
 
                 ts_threads[c] = new TSThread(ts_data_queue[c], flush_ts, read_ts, "WH TS" + c.ToString());
                 ts_thread_t[c] = new Thread(ts_threads[c].worker_thread);
@@ -192,23 +200,6 @@ namespace opentuner.MediaSources.WinterHill
             return ts_devices;
         }
 
-        public void FlushTS0()
-        {
-            udp_buffer[0].Clear();
-        }
-        public void FlushTS1()
-        {
-            udp_buffer[1].Clear();
-        }
-        public void FlushTS2()
-        {
-            udp_buffer[2].Clear();
-        }
-        public void FlushTS3()
-        {
-            udp_buffer[3].Clear();
-        }
-
         byte ReadTSGeneric(int id, ref byte[] data, ref uint dataRead)
         {
             // Never read more than the caller's buffer holds, so the caller can detect leftover data (more_data)
@@ -224,26 +215,6 @@ namespace opentuner.MediaSources.WinterHill
             dataRead = written;
 
             return 0;
-        }
-
-        byte ReadTS0(ref byte[] data, ref uint dataRead)
-        {
-            return ReadTSGeneric(0, ref data, ref dataRead);
-        }
-
-        byte ReadTS1(ref byte[] data, ref uint dataRead)
-        {
-            return ReadTSGeneric(1, ref data, ref dataRead);
-        }
-
-        byte ReadTS2(ref byte[] data, ref uint dataRead)
-        {
-            return ReadTSGeneric(2, ref data, ref dataRead);
-        }
-
-        byte ReadTS3(ref byte[] data, ref uint dataRead)
-        {
-            return ReadTSGeneric(3, ref data, ref dataRead);
         }
 
         private void WinterHillSource_DataReceived(object sender, byte[] e)
@@ -446,7 +417,7 @@ namespace opentuner.MediaSources.WinterHill
             Log.Information("SetFrequency: " + device.ToString() + "," + frequency.ToString() + "," + symbol_rate.ToString() + "," + offset_included.ToString());
 
             // the service name still belongs to the old signal (#206)
-            if (device >= 0 && device < 4)
+            if (device >= 0 && device < MaxReceivers)
             {
                 _requested_sr[device] = symbol_rate;
                 _tuner_properties?[device]?.UpdateValue("service_name", "");
@@ -501,6 +472,26 @@ namespace opentuner.MediaSources.WinterHill
                     ts_threads[device].start_ts();
                 }
             }
+        }
+
+        // "Stop TS" and "Stop all" (#355): only the virtual WinterHill (WebSocket) understands S<n>, the receiver then
+        // reports Idle and the existing handling stops the player, recording and UDP stream like after a lost signal.
+        public override void StopTuner(int device)
+        {
+            if (!CanStopTuner(device))
+                return;
+
+            Log.Information("Stop receiver: " + device.ToString());
+            WSStopReceiver(device);
+
+            // the mark of the tuner is taken from the BATC spectrum
+            RaiseTunerStopped(device);
+            _tuner_properties?[device]?.FlashStopButton("media_controls_" + device.ToString());
+        }
+
+        public override bool CanStopTuner(int device)
+        {
+            return hw_device == 1 && controlWS != null && device >= 0 && device < ts_devices;
         }
 
         public override void StopStreaming(int device)

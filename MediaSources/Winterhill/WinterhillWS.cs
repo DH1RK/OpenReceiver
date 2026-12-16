@@ -17,6 +17,12 @@ namespace opentuner.MediaSources.WinterHill
             controlWS.Send("F" + (device + 1).ToString() + "," + freq + "," + sr.ToString() + "," + _current_offset[device]);
         }
 
+        // S<n>: stops receiver n of the virtual WinterHill (#355); the real WinterHill has no such command
+        private void WSStopReceiver(int device)
+        {
+            controlWS.Send("S" + (device + 1).ToString());
+        }
+
         private void WSSetTS(int device)
         {
             string wh_command = ("U" + (device + 1).ToString() + "," + _LocalIp.ToString());
@@ -113,6 +119,7 @@ namespace opentuner.MediaSources.WinterHill
         {
             monitorMessage mm = JsonConvert.DeserializeObject<monitorMessage>(e.Data);
             UpdateInfo(mm);
+            UpdateBridgeCpu(mm.cpu, mm.temp);
         }
 
         public void DisconnectWebsockets()
@@ -159,6 +166,8 @@ namespace opentuner.MediaSources.WinterHill
     {
         public string type;
         public double timestamp;
+        public double? cpu;     // load of the machine in percent, only the virtual WinterHill sends it (#355)
+        public double? temp;    // temperature of its CPU in degrees Celsius, also only the virtual WinterHill
         public ReceiverMessage[] rx;
     }
 }

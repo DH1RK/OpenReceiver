@@ -598,7 +598,9 @@ namespace opentuner
                 // A source can be tuned from outside: a Longmynd that already runs on a frequency when OpenReceiver starts, or one that is
                 // changed at the Longmynd. The grey block of the tuner in the spectrum follows what the source reports, unless the report
                 // fits what OpenReceiver tuned itself (see FollowTuner).
-                if (video_nr >= 0 && properties.frequency > 0 && properties.symbol_rate > 0)
+                // An idle receiver tunes nothing: what it reports is only its default (a virtual WinterHill with 12 receivers reports
+                // the same frequency for all of them, #355), so its block stays where it is.
+                if (video_nr >= 0 && properties.frequency > 0 && properties.symbol_rate > 0 && properties.demode_state != "Idle")
                     batc_spectrum.FollowTuner(video_nr, (uint)properties.frequency, (uint)properties.symbol_rate);
             }
 
