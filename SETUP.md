@@ -172,6 +172,9 @@ translation does not work, **Translate** turns red and its tooltip gives the rea
   https://github.com/DH1RK/ot-sdr-core (MSYS2 ucrt64) and name its output folder in `OtSdrNative.local.props` next to
   `OpenReceiver.csproj` (property `OtSdrNativePath`, with a trailing backslash; not versioned). The build copies the DLLs to
   `otsdr\` of the output folder. Without it everything else works.
+- The radio libraries `librtlsdr.dll` (an RTL-SDR stick on this PC; the source `rtl_tcp` needs none), `libairspy.dll` (Airspy) and
+  `libwinpthread-1.dll` (needed by the Airspy library) belong into the same folder; the release zip has them in `otsdr\`. The SDRplay
+  API is not shipped: install it from https://www.sdrplay.com. The HackRF One and the ADI Pluto over USB need nothing more.
 - `scripts\Build-ReleaseZip.ps1` stops when the DLLs are missing or differ from that folder, and (without `-AllowUnclean`)
   when ot-sdr-core has changes or is not tagged with the release tag. So a release zip always belongs to published source.
 

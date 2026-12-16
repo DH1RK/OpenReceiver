@@ -142,7 +142,7 @@ if (-not (Test-Path $otSdrProps)) { throw "$otSdrProps is missing - the WB SDR-R
 $otSdrPath = ([xml](Get-Content -Path $otSdrProps -Raw)).Project.PropertyGroup.OtSdrNativePath
 if (-not $otSdrPath -or -not (Test-Path (Join-Path $otSdrPath "ot_sdr.dll"))) { throw "OtSdrNativePath in $otSdrProps does not name a folder with ot_sdr.dll." }
 $otSdrStaging = Join-Path $staging "otsdr"
-$otSdrFiles = @("ot_sdr.dll", "libiio.dll", "libusb-1.0.dll", "libiconv-2.dll", "libxml2-16.dll", "zlib1.dll")
+$otSdrFiles = @("ot_sdr.dll", "libiio.dll", "libusb-1.0.dll", "libiconv-2.dll", "libxml2-16.dll", "zlib1.dll", "librtlsdr.dll", "libairspy.dll", "libwinpthread-1.dll")
 $otSdrFound = @(Get-ChildItem -Path $otSdrStaging -ErrorAction SilentlyContinue | ForEach-Object { $_.Name })
 if (Compare-Object -ReferenceObject $otSdrFiles -DifferenceObject $otSdrFound) {
     throw "$otSdrStaging must contain exactly: $($otSdrFiles -join ', ') (found: $($otSdrFound -join ', ')). A new or missing DLL also needs an entry in THIRD-PARTY-NOTICES.md."

@@ -45,19 +45,31 @@ texts are in `licenses\otsdr\` (the LGPL-2.1 is `licenses\lgpl-2.1.txt`, Apache-
 | libiconv (`libiconv-2.dll`) | 1.19 (MSYS2) | LGPL-2.1-or-later (the library) | https://www.gnu.org/software/libiconv/ |
 | libxml2 (`libxml2-16.dll`) | 2.15.4 (MSYS2) | MIT (`libxml2.txt`) | https://gitlab.gnome.org/GNOME/libxml2 |
 | zlib (`zlib1.dll`) | 1.3 line, package 1.4-3 (MSYS2) | Zlib (`zlib.txt`) | https://zlib.net |
+| libwinpthread (`libwinpthread-1.dll`; the Airspy library needs it) | 14.0.0 (MSYS2) | permissive (`winpthreads.txt`) | https://www.mingw-w64.org |
+| RTL-SDR library (`librtlsdr.dll`), the RTL-SDR Blog version (it also drives the V4 and V4 Lite); libusb is linked into this DLL | RTL-SDR Blog 1.4.0, commit `aed0ea1` | **GPL-2.0-or-later** (text: `licenses\gpl-2.0.txt`); libusb: LGPL-2.1-or-later | https://github.com/rtlsdrblog/rtl-sdr-blog (original: https://github.com/osmocom/rtl-sdr) |
+| Airspy library (`libairspy.dll`, for the Airspy R2 and Mini) | airspyone_host 1.0.10 with one patch (see below) | BSD-3-Clause, Copyright (c) Michael Ossmann, Jared Boone, Youssef Touil, Benjamin Vernoux, Ian Gilmour (text: `licenses\otsdr\Airspy-BSD-3-Clause.txt`) | https://github.com/airspy/airspyone_host |
 
 The MSYS2 libraries are used unmodified; the source packages and build recipes are at https://repo.msys2.org/mingw/sources/ and
 https://github.com/msys2/MINGW-packages. The DLLs can be replaced by other builds of the same versions. The written offer for
 source code below covers the libraries of this folder too.
 
+The radio libraries are separate DLLs that `ot_sdr.dll` loads at run time when a radio of that kind is chosen; they can be replaced
+by other builds (they export the same functions). `librtlsdr.dll` is GPL-2.0-or-later and `libairspy.dll` is BSD-3-Clause; each is
+used under its own license and is not part of `ot_sdr.dll`. The Airspy library is built from the release source with one change:
+`airspy_close()` ended its libusb context before it freed its USB transfers, which crashes with libusb 1.0.27 on Windows; the patch
+swaps those two calls. Not in the zip, on purpose: the SDRplay API (proprietary, its license forbids redistribution; whoever wants
+to use an SDRplay installs it from https://www.sdrplay.com). The HackRF One is driven by `ot_sdr.dll` itself through its own USB
+driver, no library of the HackRF project is used, and the ADI Pluto over USB uses the libiio of this folder.
+
 ## Source code of the GPL components (written offer)
 
-The zip contains the FFmpeg build of gyan.dev (GPL-3.0-or-later) and
-libmpv (GPL-2.0-or-later) as binaries; the LGPL libraries libiio, libusb and libserialport are binaries of the
+The zip contains the FFmpeg build of gyan.dev (GPL-3.0-or-later),
+libmpv (GPL-2.0-or-later) and the RTL-SDR library `librtlsdr.dll` (GPL-2.0-or-later) as binaries; the LGPL libraries libiio, libusb and libserialport are binaries of the
 libiio release v1.0.0 (their source code: https://github.com/analogdevicesinc/libiio, https://github.com/libusb/libusb,
 https://github.com/sigrokproject/libserialport). The source code of the GPL components is public: FFmpeg 9.0.2 at https://github.com/FFmpeg/FFmpeg/tree/n9.0.2,
 the build scripts and the list of the libraries inside the "full_build" at https://github.com/GyanD/codexffmpeg/releases/tag/9.0.2
-and https://www.gyan.dev/ffmpeg/builds/, mpv at https://github.com/mpv-player/mpv (tag `v0.41.0`). If you cannot get the source
+and https://www.gyan.dev/ffmpeg/builds/, mpv at https://github.com/mpv-player/mpv (tag `v0.41.0`), the RTL-SDR library at
+https://github.com/rtlsdrblog/rtl-sdr-blog (commit `aed0ea1`, archive https://github.com/rtlsdrblog/rtl-sdr-blog/archive/aed0ea1.tar.gz). If you cannot get the source
 code of a component from there, open an issue at https://github.com/DH1RK/OpenReceiver/issues and we will send it to you or tell
 you where it is; this offer is valid for three years after the release of the zip (and as long as we distribute the binaries).
 
