@@ -20,6 +20,7 @@ namespace opentuner.MediaSources.WinterHill
             txtWHWSIp.Text = _settings.WinterHillWSHost;
             txtWHWSPort.Text = _settings.WinterHillWSPort.ToString();
             txtWHWSBaseUdp.Text = _settings.WinterHillWSUdpBasePort.ToString();
+            txtWHWSReceivers.Text = _settings.WinterHillWSReceivers.ToString();
 
             txtUDPBasePort.Text = _settings.WinterHillUdpBasePort.ToString();
             txtUDPIP.Text = _settings.WinterHillUdpHost.ToString();
@@ -99,6 +100,12 @@ namespace opentuner.MediaSources.WinterHill
                 return;
             }
 
+            if (!int.TryParse(txtWHWSReceivers.Text, out int receivers) || receivers < WinterHillSettings.MinReceivers || receivers > WinterHillSettings.MaxReceivers)
+            {
+                MessageBox.Show("The number of receivers has to be between " + WinterHillSettings.MinReceivers + " and " + WinterHillSettings.MaxReceivers + ".");
+                return;
+            }
+
             if (!int.TryParse(txtUDPBasePort.Text, out udpbaseport))
             {
                 MessageBox.Show("WinterHill UDP Base Port is not valid");
@@ -139,9 +146,14 @@ namespace opentuner.MediaSources.WinterHill
             for (int tuner = 0; tuner < offsets.Length; tuner++)
                 _settings.DefaultOffset[tuner] = offsets[tuner];
 
+            // the dialog has the offsets of tuner 1 to 4: the tuners 5 to 12 of a virtual WinterHill (#355) use the one of tuner 1
+            for (int tuner = offsets.Length; tuner < _settings.DefaultOffset.Length; tuner++)
+                _settings.DefaultOffset[tuner] = offsets[0];
+
             _settings.WinterHillWSHost = txtWHWSIp.Text;
             _settings.WinterHillWSPort = wsport;
             _settings.WinterHillWSUdpBasePort = baseport;
+            _settings.WinterHillWSReceivers = receivers;
 
             _settings.WinterHillUdpBasePort = udpbaseport;
             _settings.WinterHillUdpHost = txtUDPIP.Text;

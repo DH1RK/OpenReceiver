@@ -15,7 +15,7 @@ namespace opentuner.MediaSources.WinterHill
     {
         private Control _parent;
 
-        private DynamicPropertyGroup[] _tuner_properties = new DynamicPropertyGroup[4];
+        private DynamicPropertyGroup[] _tuner_properties = new DynamicPropertyGroup[MaxReceivers];
 
         // the receiver selected by a click on its video: its group gets the border colour, the others the normal one
         public override void SetTunerHighlight(int device, System.Drawing.Color color)
@@ -33,14 +33,16 @@ namespace opentuner.MediaSources.WinterHill
 
         // "TS Info" tab next to "Properties" (MainForm adds it via GetExtraTabs), the same view as with the MiniTiouner and Longmynd (#201)
         private Panel _tsinfo_panel = null;
-        private TsInfoTunerView[] _tsinfo_views = new TsInfoTunerView[4];
+        private TsInfoTunerView[] _tsinfo_views = new TsInfoTunerView[MaxReceivers];
 
-        // Like a MiniTiouner board, the Properties and the TS Info page show two receivers at a time: receivers 1 and 2 or 3 and 4,
-        // the pair of the receiver that was selected last (click on its video). The video fields are in the same order, see
-        // VideoGridByColumns: 1 top left, 2 bottom left, 3 top right, 4 bottom right.
+        // Like a MiniTiouner board, the Properties and the TS Info page show two receivers at a time: receivers 1 and 2, 3 and 4,
+        // and so on up to 11 and 12 (#355), the pair of the receiver that was selected last (click on its video). With 4 receivers
+        // the video fields are in the same order, see VideoGridByColumns: 1 top left, 2 bottom left, 3 top right, 4 bottom right.
         private const int ReceiversPerPage = 2;
-        private Panel[] _property_pages = new Panel[2];
-        private Panel[] _tsinfo_pages = new Panel[2];
+        private Panel[] _property_pages = new Panel[MaxReceivers / ReceiversPerPage];
+        private Panel[] _tsinfo_pages = new Panel[MaxReceivers / ReceiversPerPage];
+
+        private int PageCount { get { return (ts_devices + ReceiversPerPage - 1) / ReceiversPerPage; } }
 
         public override bool VideoGridByColumns { get { return ts_devices == 4; } }
 
@@ -55,7 +57,7 @@ namespace opentuner.MediaSources.WinterHill
 
         private void ShowReceiverPair(int pair)
         {
-            for (int i = 0; i < 2; i++)
+            for (int i = 0; i < _property_pages.Length; i++)
             {
                 if (_property_pages[i] != null)
                     _property_pages[i].Visible = i == pair;
@@ -109,7 +111,7 @@ namespace opentuner.MediaSources.WinterHill
 
 
             // the pages of the receiver pairs fill the panel, the group of the hardware docks above them (added after them)
-            for (int page = 0; page < (ts_devices > ReceiversPerPage ? 2 : 1); page++)
+            for (int page = 0; page < PageCount; page++)
             {
                 _property_pages[page] = NewPairPanel();
                 _parent.Controls.Add(_property_pages[page]);
@@ -144,7 +146,7 @@ namespace opentuner.MediaSources.WinterHill
                 _tuner_properties[c].AddItem("audio_info", "Audio Info");
                 _tuner_properties[c].AddBalanceSlider("balance_slider_" + c.ToString(), "Balance");
                 _tuner_properties[c].AddSlider("volume_slider_" + c.ToString(), "Volume", 0, 200);
-                _tuner_properties[c].AddMediaControls("media_controls_" + c.ToString(), "Media Controls", showStopTS: false);
+                _tuner_properties[c].AddMediaControls("media_controls_" + c.ToString(), "Media Controls", showStopTS: hw_device == 1);
                 _tuner_properties[c].UseCompactTitles();
 
                 muted[c] = _settings.DefaultMuted[c];
@@ -168,7 +170,7 @@ namespace opentuner.MediaSources.WinterHill
             // "TS Info" tab: one group per receiver, in the order of the receivers (the view stacks itself by the order of creation)
             _tsinfo_panel = new Panel();
             _tsinfo_panel.Dock = DockStyle.Fill;
-            for (int page = 0; page < (ts_devices > ReceiversPerPage ? 2 : 1); page++)
+            for (int page = 0; page < PageCount; page++)
             {
                 _tsinfo_pages[page] = NewPairPanel();
                 _tsinfo_panel.Controls.Add(_tsinfo_pages[page]);
@@ -188,6 +190,11 @@ namespace opentuner.MediaSources.WinterHill
 
             _source_properties.AddItem("ts_addr", "TS Address", _genericContextStrip);
             _source_properties.AddItem("ts_port", "TS Port");
+            if (hw_device == 1)
+            {
+                _source_properties.AddItem("bridge_cpu", "Bridge CPU");
+                _source_properties.AddItem("bridge_temp", "Bridge Temp");
+            }
 
             if (hw_device == 2)
             {
@@ -300,8 +307,47 @@ namespace opentuner.MediaSources.WinterHill
             }
         }
 
-        private readonly string[] _ts_addrs = new string[4];
-        private readonly string[] _ts_ports = new string[4];
+        private readonly string[] _ts_addrs = new string[MaxReceivers];
+        private readonly string[] _ts_ports = new string[MaxReceivers];
+
+        // the load of the machine that runs the virtual WinterHill (#355): orange from 70 %, red from 90 %
+        // and its temperature: orange from 70 degrees, red from 80 (a Raspberry Pi slows down there)
+        private void UpdateBridgeCpu(double? cpu, double? temp)
+        {
+            if (hw_device != 1)
+                return;
+
+            if (cpu.HasValue)
+            {
+                _source_properties?.UpdateValue("bridge_cpu", cpu.Value.ToString("0") + " %");
+                _source_properties?.UpdateColor("bridge_cpu", cpu.Value >= 90 ? Color.PaleVioletRed : cpu.Value >= 70 ? Color.Orange : Color.Bisque);
+            }
+
+            if (temp.HasValue)
+            {
+                _source_properties?.UpdateValue("bridge_temp", temp.Value.ToString("0.0") + " °C");
+                _source_properties?.UpdateColor("bridge_temp", temp.Value >= 80 ? Color.PaleVioletRed : temp.Value >= 70 ? Color.Orange : Color.Bisque);
+            }
+        }
+
+        // 9941 9942 9943 ... -> "9941 - 9943"; ports that do not follow each other stay a list
+        private static string FormatPorts(IEnumerable<string> ports)
+        {
+            var list = ports.Select(p => string.IsNullOrEmpty(p) ? "-" : p).ToList();
+            var numbers = new List<int>();
+            foreach (string p in list)
+            {
+                if (!int.TryParse(p, out int n))
+                    return string.Join(" / ", list);
+                numbers.Add(n);
+            }
+
+            bool consecutive = numbers.Count > 2;
+            for (int i = 1; i < numbers.Count && consecutive; i++)
+                consecutive = numbers[i] == numbers[i - 1] + 1;
+
+            return consecutive ? numbers[0] + " - " + numbers[numbers.Count - 1] : string.Join(" / ", list);
+        }
 
         // TS address and ports of all receivers in one line each; red if a receiver sends its TS to another address than this PC
         private void UpdateTsProperties()
@@ -309,7 +355,7 @@ namespace opentuner.MediaSources.WinterHill
             var addresses = _ts_addrs.Take(ts_devices).Where(a => !string.IsNullOrEmpty(a)).Distinct().ToList();
             _source_properties.UpdateValue("ts_addr", string.Join(", ", addresses));
             _source_properties.UpdateColor("ts_addr", addresses.Any(a => a != _LocalIp) ? Color.PaleVioletRed : Color.Bisque);
-            _source_properties.UpdateValue("ts_port", string.Join(" / ", _ts_ports.Take(ts_devices).Select(port => string.IsNullOrEmpty(port) ? "-" : port)));
+            _source_properties.UpdateValue("ts_port", FormatPorts(_ts_ports.Take(ts_devices)));
         }
 
         private ToolStripMenuItem ConfigureMenuItem(string Text, LongmyndPropertyCommands command, int[] option)
@@ -473,6 +519,10 @@ namespace opentuner.MediaSources.WinterHill
                 case 5: // TELE: the station's text (#341)
                     RaiseStationTextButton(tuner);
                     break;
+                case 4: // stop TS, only the virtual WinterHill (#355)
+                    Log.Information("Stop TS: " + tuner.ToString());
+                    StopTuner(tuner);
+                    break;
                 case 0: // mute
                     if (!muted[tuner])
                     {
@@ -557,60 +607,39 @@ namespace opentuner.MediaSources.WinterHill
 
         private void WinterHillSource_OnMediaButtonPressed(string key, int function)
         {
-            switch(key)
+            // media_controls_<receiver>
+            const string controls_prefix = "media_controls_";
+            if (key.StartsWith(controls_prefix) && int.TryParse(key.Substring(controls_prefix.Length), out int controls_receiver)
+                && controls_receiver >= 0 && controls_receiver < ts_devices)
             {
-                case "media_controls_0":
-                    MediaControlsHandler(0, function);
-                    break;
-                case "media_controls_1":
-                    MediaControlsHandler(1, function);
-                    break;
-                case "media_controls_2":
-                    MediaControlsHandler(2, function);
-                    break;
-                case "media_controls_3":
-                    MediaControlsHandler(3, function);
-                    break;
+                MediaControlsHandler(controls_receiver, function);
             }
         }
 
-        private bool[] muted = new bool[] {true, true, true, true};
-        private int[] preMute = new int[] { 50, 50, 50, 50 };
-        private int[] indicatorStatus = new int[] {0, 0, 0, 0};
+        private bool[] muted = FilledArray(true);
+        private int[] preMute = FilledArray(50);
+        private int[] indicatorStatus = new int[MaxReceivers];
+
+        private static T[] FilledArray<T>(T value)
+        {
+            T[] array = new T[MaxReceivers];
+            for (int c = 0; c < array.Length; c++)
+                array[c] = value;
+            return array;
+        }
 
         private void WinterHillSource_OnSlidersChanged(string key, int value)
         {
-            // TODO: pull in id and simplify
-            switch(key)
+            // volume_slider_<receiver>
+            const string volume_prefix = "volume_slider_";
+            if (key.StartsWith(volume_prefix) && int.TryParse(key.Substring(volume_prefix.Length), out int volume_receiver)
+                && volume_receiver >= 0 && volume_receiver < ts_devices)
             {
-                case "volume_slider_0":
-                    _settings.DefaultMuted[0] = muted[0] = (value == 0);   // volume 0 is a mute, the Mute button follows
-                    if (_media_player.Count() > 0 )
-                        _media_player[0]?.SetVolume(value);
-                    _settings.DefaultVolume[0] = (byte)value;
-                    _tuner_properties[0].UpdateMuteButtonColor("media_controls_0", value == 0 ? Color.PaleVioletRed : Color.Transparent);
-                    break;
-                case "volume_slider_1":
-                    _settings.DefaultMuted[1] = muted[1] = (value == 0);   // volume 0 is a mute, the Mute button follows
-                    if (_media_player.Count() > 1)
-                        _media_player[1]?.SetVolume(value);
-                    _settings.DefaultVolume[1] = (byte)value;
-                    _tuner_properties[1].UpdateMuteButtonColor("media_controls_1", value == 0 ? Color.PaleVioletRed : Color.Transparent);
-                    break;
-                case "volume_slider_2":
-                    _settings.DefaultMuted[2] = muted[2] = (value == 0);   // volume 0 is a mute, the Mute button follows
-                    if (_media_player.Count() > 2)
-                        _media_player[2]?.SetVolume(value);
-                    _settings.DefaultVolume[2] = (byte)value;
-                    _tuner_properties[2].UpdateMuteButtonColor("media_controls_2", value == 0 ? Color.PaleVioletRed : Color.Transparent);
-                    break;
-                case "volume_slider_3":
-                    _settings.DefaultMuted[3] = muted[3] = (value == 0);   // volume 0 is a mute, the Mute button follows
-                    if (_media_player.Count() > 3)
-                        _media_player[3]?.SetVolume(value);
-                    _settings.DefaultVolume[3] = (byte)value;
-                    _tuner_properties[3].UpdateMuteButtonColor("media_controls_3", value == 0 ? Color.PaleVioletRed : Color.Transparent);
-                    break;
+                _settings.DefaultMuted[volume_receiver] = muted[volume_receiver] = (value == 0);   // volume 0 is a mute, the Mute button follows
+                if (_media_player.Count() > volume_receiver)
+                    _media_player[volume_receiver]?.SetVolume(value);
+                _settings.DefaultVolume[volume_receiver] = (byte)value;
+                _tuner_properties[volume_receiver].UpdateMuteButtonColor("media_controls_" + volume_receiver, value == 0 ? Color.PaleVioletRed : Color.Transparent);
             }
 
             // audio balance (#257): balance_slider_<receiver>
@@ -664,6 +693,10 @@ namespace opentuner.MediaSources.WinterHill
 
                     // provision for single messages from picotuner ethernet
                     if (rx.rx == 99)
+                        continue;
+
+                    // a WinterHill that reports more receivers than are set up (Settings -> Receivers)
+                    if (c >= ts_devices)
                         continue;
 
                     if (demodstate[c] != rx.scanstate)
