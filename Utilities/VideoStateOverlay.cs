@@ -7,7 +7,8 @@ namespace opentuner.Utilities
 {
     // The state of the stream at the top right of its video (#385): "OK" in green, else the TS errors of the last seconds in
     // yellow (lost packets, scrambled, audio PTS jumps) or red (bad packets, lost sync, overflow, audio missing or off). Only while the tuner is locked, in the size of the settings.
-    // A small opaque field, so Windows draws the text as sharp as in the info line; mouse clicks go through to the video while it says "OK".
+    // A small opaque field, so Windows draws the text as sharp as in the info line; mouse clicks go through to the video while it says "OK" and
+    // there is no earlier fault to read. The hover text stays as long as the mouse is on the field and does not change while it is read.
     public sealed class VideoStateOverlay : Control
     {
         private const int Margin_ = 3;
@@ -17,8 +18,10 @@ namespace opentuner.Utilities
         private readonly Control _video;
         private readonly MainSettings _settings;
         private string _text = "";
-        private string _explanation = "";
-        private readonly ToolTip _tips = new ToolTip { ShowAlways = true, AutoPopDelay = 30000 };
+        private string _explanation = "";     // of the faults shown now, else of the last ones ("" = none since the lock)
+        private string _lastFault = "";
+        private bool _hover;
+        private readonly ToolTip _tips = new ToolTip { ShowAlways = true };
         private Color _color = Color.LimeGreen;
         private int _font_size;
 
@@ -77,11 +80,12 @@ namespace opentuner.Utilities
                     text = "OK";
             }
 
-            if (explanation != _explanation)
-            {
-                _explanation = explanation;
-                _tips.SetToolTip(this, explanation);
-            }
+            // a fault stays readable after the field says "OK" again, until the tuner loses its lock
+            if (!data.demod_locked)
+                _lastFault = "";
+            else if (explanation.Length > 0)
+                _lastFault = "Last fault " + DateTime.Now.ToString("HH:mm:ss") + ":\n" + explanation;
+            _explanation = explanation.Length > 0 ? explanation : _lastFault;
 
             int font_size = Math.Max(8, Math.Min(24, _settings.video_state_font));
             if (text == _text && color == _color && font_size == _font_size)
@@ -107,7 +111,11 @@ namespace opentuner.Utilities
             }
 
             if (show)
-                Bounds = new Rectangle(_video.Right - size.Width - Margin_, _video.Top + Margin_, size.Width, size.Height);
+            {
+                // while it is read the field does not shrink ("OK" is narrower), else it would slip away from the mouse
+                int width = _hover ? Math.Max(size.Width, Width) : size.Width;
+                Bounds = new Rectangle(_video.Right - width - Margin_, _video.Top + Margin_, width, size.Height);
+            }
             if (Visible != show)
                 Visible = show;
             if (show)
@@ -115,6 +123,41 @@ namespace opentuner.Utilities
                 BringToFront();
                 Invalidate();
             }
+        }
+
+        // shown by hand: without a time limit, below the field and ending at its right edge, so that it does not cover the mouse
+        protected override void OnMouseEnter(EventArgs e)
+        {
+            base.OnMouseEnter(e);
+            if (_hover || _explanation.Length == 0)
+                return;
+
+            _hover = true;
+            int width = TextRenderer.MeasureText(_explanation, SystemFonts.StatusFont).Width + 12;
+            _tips.Show(_explanation, this, Math.Min(0, Width - width), Height + 4);
+        }
+
+        protected override void OnMouseLeave(EventArgs e)
+        {
+            base.OnMouseLeave(e);
+            HideTip();
+        }
+
+        protected override void OnVisibleChanged(EventArgs e)
+        {
+            base.OnVisibleChanged(e);
+            if (!Visible)
+                HideTip();
+        }
+
+        private void HideTip()
+        {
+            if (!_hover)
+                return;
+
+            _hover = false;
+            _tips.Hide(this);
+            Place();
         }
 
         protected override void OnPaint(PaintEventArgs e)
@@ -126,7 +169,7 @@ namespace opentuner.Utilities
 
         protected override void WndProc(ref Message m)
         {
-            if (m.Msg == WM_NCHITTEST && _explanation.Length == 0)     // with errors the mouse stays here for the hover text
+            if (m.Msg == WM_NCHITTEST && _explanation.Length == 0)     // with something to read the mouse stays here
             {
                 m.Result = HTTRANSPARENT;
                 return;

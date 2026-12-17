@@ -21,7 +21,8 @@ namespace opentuner.MediaSources.Minitiouner
         private readonly FlowLayoutPanel _service_row = new FlowLayoutPanel();
         private const string ErrorHelp = "TS errors of the last 10 s. CC = TS packets lost (ACC = of these in the audio), TEI = packet flagged uncorrectable, SYNC = TS sync lost, BUF = a consumer was too slow, ENC = scrambled. " +
                                          "Audio: AN = no audio, AL = audio late, AD = audio drift, AG = audio gaps, AP = audio PTS jumps";
-        private readonly ToolTip _error_tips = new ToolTip();
+        private readonly ToolTip _error_tips = new ToolTip { AutoPopDelay = 32000 };
+        private string _last_fault = "";
         private string _error_explanation = "";
         private readonly Label _service_value = new Label();    // the callsign, bold
         private readonly Label _provider_value = new Label();
@@ -483,7 +484,13 @@ namespace opentuner.MediaSources.Minitiouner
             TSHealthCounts counts = parser.Health.Get();
             string errors = TSHealth.Describe(counts);
             string explanation = TSHealth.Explain(counts);
-            if (explanation != _error_explanation)
+            // the last fault stays readable after it is over; the text does not change while the mouse is on it
+            if (explanation.Length > 0)
+                _last_fault = "Last fault " + DateTime.Now.ToString("HH:mm:ss") + ":\n" + explanation;
+            else
+                explanation = _last_fault;
+            bool reading = _error_label.ClientRectangle.Contains(_error_label.PointToClient(Control.MousePosition));
+            if (explanation != _error_explanation && !reading)
             {
                 _error_explanation = explanation;
                 _error_tips.SetToolTip(_error_label, explanation.Length > 0 ? explanation : ErrorHelp);
