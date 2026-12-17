@@ -51,9 +51,9 @@ namespace opentuner
 
         // the number of the receiver in a framed circle around this point (the place is worked out by the spectrum: in the lower third
         // below the text of the signals, receivers on the same signal side by side)
-        public static void DrawNumber(Graphics g, int tuner, PointF centre, bool emphasised = true)
+        public static void DrawNumber(Graphics g, int tuner, PointF centre, bool emphasised = true, Color? instead = null)
         {
-            Color colour = ColorOf(tuner);
+            Color colour = instead ?? ColorOf(tuner);     // orange while the automatic waits for the lock
             SmoothingMode old_smoothing = g.SmoothingMode;
             System.Drawing.Text.TextRenderingHint old_text = g.TextRenderingHint;
             g.SmoothingMode = SmoothingMode.AntiAlias;

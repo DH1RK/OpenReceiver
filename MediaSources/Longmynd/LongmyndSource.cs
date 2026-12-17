@@ -572,6 +572,7 @@ namespace opentuner.MediaSources.Longmynd
 
             requested_frequency_0 = frequency;
             requested_sr_0 = symbol_rate;
+            RememberTune(device, frequency, symbol_rate);
             _tune_ticks = Environment.TickCount64;
             _lock_time_ms = -1;
 

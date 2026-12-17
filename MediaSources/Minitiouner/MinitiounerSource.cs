@@ -1057,6 +1057,7 @@ namespace opentuner.MediaSources.Minitiouner
             }
 
             Log.Information("Change Frequency: " + device.ToString());
+            RememberTune(device, freq + (device == 0 ? current_offset_0 : current_offset_1), sr);
 
             switch (rf_input)
             {

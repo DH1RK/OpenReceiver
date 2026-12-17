@@ -1008,6 +1008,15 @@ namespace opentuner.MediaSources.WinterHill
             MediaControlsHandler(device, 0);
         }
 
+        public override void SetMutedVolume(int device, int volume)
+        {
+            if (device < 0 || device >= preMute.Length)
+                return;
+
+            preMute[device] = volume;
+            _settings.DefaultVolume[device] = (byte)volume;
+        }
+
         public override bool? IsMuted(int device)
         {
             if (device < 0 || device >= ts_devices || _media_player == null || device >= _media_player.Count() || _media_player[device] == null)

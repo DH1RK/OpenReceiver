@@ -398,6 +398,7 @@ namespace opentuner.MediaSources.WbSdr
 
             _frequency[device] = frequency;
             _symbol_rate[device] = symbol_rate;
+            RememberTune(device, frequency, symbol_rate);
             ShowRequested(device);
 
             // a signal outside the window: the window moves to it (as little as needed), the tuners that then lose their signal are set off (#365)

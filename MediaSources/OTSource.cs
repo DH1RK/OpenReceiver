@@ -127,6 +127,33 @@ namespace opentuner.MediaSources
         // Whether that tuner's audio is muted, null if the source can't mute it with ToggleMute (no menu entry then).
         public virtual bool? IsMuted(int device) { return null; }
 
+        // The volume a muted tuner gets on unmute, without switching its sound on (the slider "All tuners" of the AUD window).
+        public virtual void SetMutedVolume(int device, int volume) { }
+
+        // The last tune of every tuner (frequency in kHz incl. the LNB offset, symbol rate in kS), for Retune().
+        private readonly Dictionary<int, (uint frequency, uint symbol_rate)> _last_tune = new Dictionary<int, (uint, uint)>();
+
+        protected void RememberTune(int device, uint frequency, uint symbol_rate)
+        {
+            if (symbol_rate > 0)     // 0 is a stop, the last signal stays
+                _last_tune[device] = (frequency, symbol_rate);
+        }
+
+        public virtual bool TryGetLastTune(int device, out uint frequency, out uint symbol_rate)
+        {
+            bool known = _last_tune.TryGetValue(device, out var tune);
+            frequency = tune.frequency;
+            symbol_rate = tune.symbol_rate;
+            return known;
+        }
+
+        // Tunes the tuner once more to its own frequency and symbol rate, also after a stop.
+        public virtual void Retune(int device)
+        {
+            if (TryGetLastTune(device, out uint frequency, out uint symbol_rate))
+                SetFrequency(device, frequency, symbol_rate, true);
+        }
+
         // Whether that tuner's UDP stream is on, null if the source can't switch it with ToggleUdpStream (no menu entry then).
         public virtual bool? IsUdpStreaming(int device) { return null; }
 

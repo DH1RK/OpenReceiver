@@ -1566,6 +1566,8 @@ namespace opentuner
                     if (menu.Items.Count > 0)
                         menu.Items.Add(new ToolStripSeparator());
 
+                    if (videoSource.TryGetLastTune(video_nr, out _, out _))
+                        menu.Items.Add(new ToolStripMenuItem("Retune", null, (s, ev) => RetuneTuner(video_nr)));
                     var mute_item = new ToolStripMenuItem(muted.Value ? "Unmute this stream" : "Mute this stream", null, (s, ev) => ToggleMuteAndShow(video_nr));
                     mute_item.ShortcutKeyDisplayString = "M";
                     menu.Items.Add(mute_item);
@@ -1730,6 +1732,19 @@ namespace opentuner
 
             Log.Information("Stop decoder: video " + video_nr.ToString());
             videoSource.StopTuner(video_nr);
+        }
+
+        // "Retune": the tuner is tuned once more to its own signal (also after a stop).
+        private void RetuneTuner(int video_nr)
+        {
+            if (videoSource == null || !videoSource.TryGetLastTune(video_nr, out uint frequency, out uint symbol_rate))
+                return;
+
+            Log.Information("Retune: video " + video_nr.ToString() + ", " + frequency + " kHz, " + symbol_rate + " kS");
+            videoSource.Retune(video_nr);
+            // only after a stop: a mark that is there stays as it is (its measured width, and whether the automatic holds the tuner)
+            if (batc_spectrum != null && !batc_spectrum.HasMark(video_nr))
+                Source_TunedByUser(video_nr, frequency, symbol_rate);
         }
 
         // The keys of a video: U = UDP stream, Shift+U = steady stream, Shift+R = recording, M = mute, S = stop decoder (same as the buttons of the Properties group),

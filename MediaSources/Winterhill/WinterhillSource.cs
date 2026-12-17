@@ -443,6 +443,7 @@ namespace opentuner.MediaSources.WinterHill
             // the service name still belongs to the old signal (#206)
             if (device >= 0 && device < MaxReceivers)
             {
+                RememberTune(device, offset_included ? frequency : frequency + (uint)_current_offset[device], symbol_rate);
                 _requested_sr[device] = symbol_rate;
                 _tuner_properties?[device]?.UpdateValue("service_name", "");
                 _tuner_properties?[device]?.UpdateValue("service_name_provider", "");

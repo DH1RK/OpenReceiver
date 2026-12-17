@@ -26,5 +26,7 @@
         public const int KeywordCount = 10;
         public bool alert_enabled = false;
         public string[] alert_keywords = new string[0];
+        public int alert_volume = 80;            // 0 to 100 %
+        public string alert_sound_file = "";     // an own WAV file, empty = the built-in signal
     }
 }

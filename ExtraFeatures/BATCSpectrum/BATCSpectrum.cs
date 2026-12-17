@@ -436,6 +436,9 @@ namespace opentuner.ExtraFeatures.BATCSpectrum
         // not do this, the tuner still stands on the channel and hunts there, so the mark stays. What the tuner was tuned to is kept
         // (AutoTune uses it, and a report of the source that still shows the same tuning does not bring the mark back); the mark returns
         // with the next tuning: a click, the bandplan, a right click, AutoTune, the Special tab, or a report with another tuning.
+        // whether the spectrum shows a block of this tuner (none after a stop)
+        public bool HasMark(int rx) => rx >= 0 && rx < tuner_state.Length && rx_blocks[rx, 0] > 0;
+
         public void ClearTuner(int rx)
         {
             if (rx < 0 || rx >= tuner_state.Length)
@@ -674,7 +677,7 @@ namespace opentuner.ExtraFeatures.BATCSpectrum
                         PointF centre = TunerNumberCentre(tuner);
                         if (tuner < _marker_centres.Length)
                             _marker_centres[tuner] = centre;
-                        TunerMarker.DrawNumber(tmp, tuner, centre, tuner == _marker_hover);
+                        TunerMarker.DrawNumber(tmp, tuner, centre, tuner == _marker_hover, AutoTuning(tuner) ? Color.Orange : (Color?)null);
                     }
                 }
                 DrawNotches();
@@ -771,6 +774,17 @@ namespace opentuner.ExtraFeatures.BATCSpectrum
             return Rectangle.Empty;
         }
 
+        // the sources offered now, in the order of the menu: a source that is not used (#242) is left out unless it is the one that is shown,
+        // and beside the WB SDR source the ADI Pluto would read the same radio a second time (#334): its own spectrum is offered instead
+        private List<int> OfferedSetups() =>
+            new[] { SpectrumSetup.Default, SpectrumSetup.OtherBridge, SpectrumSetup.IioDevice, SpectrumSetup.Receiver }
+                .Where(mode => !(mode == SpectrumSetup.IioDevice && SpectrumSetup.ReceiverAvailable))
+                .Where(mode => setup.Mode == mode || spectrumSettings.IsSetupEnabled(mode))
+                .ToList();
+
+        // with two sources a left click on the label goes to the other one, else only the menu of the right click chooses
+        private string LabelHint() => OfferedSetups().Count == 2 ? " (click)" : " (right click)";
+
         // the active setup, always the same size, at the left on the height of the tuner markers: "BATC (right click)", for the receiver of the
         // WB SDR "WB SDR Rx (right click)" and under it the sample rate and width of the capture; the full strength while the mouse is over it
         private void DrawSetupLabel()
@@ -781,10 +795,10 @@ namespace opentuner.ExtraFeatures.BATCSpectrum
                 string info = null;
                 try { info = SpectrumSetup.ReceiverInfo?.Invoke(); }
                 catch (Exception ex) { Log.Debug(ex, "BATC spectrum: the receiver info failed"); }
-                text = "WB SDR Rx" + (on_fallback ? " - fallback" : "") + " (right click)" + (string.IsNullOrEmpty(info) ? "" : "\n" + info);
+                text = "WB SDR Rx" + (on_fallback ? " - fallback" : "") + LabelHint() + (string.IsNullOrEmpty(info) ? "" : "\n" + info);
             }
             else
-                text = setup.Name + (on_fallback ? " - fallback" : "") + " (right click)";
+                text = setup.Name + (on_fallback ? " - fallback" : "") + LabelHint();
             using (Font font = new Font("Segoe UI", 8.5f))
             using (var brush = new SolidBrush(Color.FromArgb(_label_hover ? 255 : LabelFaintAlpha, Color.Silver)))
             {
@@ -865,10 +879,8 @@ namespace opentuner.ExtraFeatures.BATCSpectrum
             foreach (var item in items)
             {
                 int mode = item.mode;
-                if (mode == SpectrumSetup.IioDevice && SpectrumSetup.ReceiverAvailable)
-                    continue;       // beside the WB SDR source the ADI Pluto would read the same radio a second time (#334): its own spectrum is offered instead
-                if (setup.Mode != mode && !spectrumSettings.IsSetupEnabled(mode))
-                    continue;       // a source that is not used (#242), unless it is the one that is shown
+                if (!OfferedSetups().Contains(mode))
+                    continue;
                 var entry = new ToolStripMenuItem(item.text) { Checked = setup.Mode == mode };
                 entry.Click += (s, e) =>
                 {
@@ -1164,6 +1176,17 @@ namespace opentuner.ExtraFeatures.BATCSpectrum
             int X = pos.X;
             int Y = pos.Y;
 
+            // the label of the source with two sources: a left click changes to the other one; with more it opens the menu
+            if (me.Button == MouseButtons.Left && _label_rect.Contains(pos))
+            {
+                List<int> offered = OfferedSetups();
+                if (offered.Count == 2)
+                    ChooseSetup(offered.First(mode => mode != setup.Mode));
+                else
+                    ShowSetupMenu(X, Y);
+                return;
+            }
+
             if (me.Button == MouseButtons.Right && !_pop_rect.IsEmpty && _pop_rect.Contains(pos) && PlaceMenuRequested != null)
             {
                 PlaceMenuRequested(new Point(_pop_rect.X, _pop_rect.Bottom));
@@ -1228,6 +1251,15 @@ namespace opentuner.ExtraFeatures.BATCSpectrum
 
             rx_blocks[rx, 0] = Convert.ToInt16(block_position);
             rx_blocks[rx, 1] = Convert.ToInt16(block_width);
+
+            // a detected signal of this frequency and rate: the block is as wide as measured, like after the automatic
+            signal.Sig seen = CurrentSignals().FirstOrDefault(s => Math.Abs(s.frequency - freq_khz / 1000.0) < SameStationMHz
+                && Math.Abs(s.sr - sr_ks / 1000.0) < 0.0005);
+            if (seen.frequency > 0)
+            {
+                rx_blocks[rx, 0] = Convert.ToInt16(seen.fft_centre);
+                rx_blocks[rx, 1] = Convert.ToInt16(seen.fft_stop - seen.fft_start);
+            }
 
             SetTunerState(rx, freq_khz / 1000.0, sr_ks / 1000f);
         }
