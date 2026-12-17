@@ -30,6 +30,9 @@ namespace opentuner.MediaPlayers
         public virtual void SetBalance(int Balance) { }
         public virtual int GetBalance() { return 0; }
 
+        // why the player does not show the stream any more although it should, "" while all is well (#410)
+        public virtual string Fault { get { return ""; } }
+
         public abstract string GetName();
     }
 }
