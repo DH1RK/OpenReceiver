@@ -2,7 +2,9 @@
 using System;
 using System.IO;
 using System.Linq;
+using System.Reflection;
 using System.Runtime.InteropServices;
+using System.Runtime.Loader;
 using System.Windows.Forms;
 using Serilog;
 using Serilog.Core;
@@ -19,8 +21,23 @@ namespace opentuner
         public static LoggingLevelSwitch levelSwitch;
         public static bool BreakOnStall;
 
-        [DllImport("kernel32.dll", CharSet = CharSet.Auto, SetLastError = true)]
-        static extern bool SetDllDirectory(string lpPathName);
+        // The folder of libmpv-2.dll, also after Main Settings. libmpv is loaded from there by its full path: Windows keeps only
+        // one extra DLL folder (SetDllDirectory), and the WB SDR source sets its own one for its libraries.
+        private static string _libmpv_folder;
+        internal static void UseLibmpvPath(string path)
+        {
+            if (!string.IsNullOrWhiteSpace(path) && Directory.Exists(path))
+                _libmpv_folder = path;
+        }
+
+        // asked only when the normal search of Windows (next to OpenReceiver.exe) found nothing. An event, not
+        // SetDllImportResolver: there is one resolver per assembly only, and libiio takes it.
+        private static IntPtr ResolveLibmpv(Assembly assembly, string name)
+        {
+            if (name == "libmpv-2.dll" && _libmpv_folder != null && NativeLibrary.TryLoad(Path.Combine(_libmpv_folder, name), out IntPtr library))
+                return library;
+            return IntPtr.Zero;
+        }
 
         [STAThread]
 
@@ -136,15 +153,9 @@ namespace opentuner
                 }
             }
 
-            // Must run before any P/Invoke call reaches libmpv-2.dll (MPVMediaPlayer is only
-            // instantiated on demand, but SetDllDirectory has to be in place before that first
-            // call, so it's simplest to just always set it here, this early). Falls back to the
-            // default DLL search order if the configured folder still doesn't exist (e.g. the
-            // setup dialog above was skipped).
-            if (!string.IsNullOrWhiteSpace(early_settings.libmpv_path) && Directory.Exists(early_settings.libmpv_path))
-            {
-                SetDllDirectory(early_settings.libmpv_path);
-            }
+            // before the first use of libmpv-2.dll (MPVMediaPlayer is only created on demand)
+            AssemblyLoadContext.Default.ResolvingUnmanagedDll += ResolveLibmpv;
+            UseLibmpvPath(early_settings.libmpv_path);
 
             Log.Logger = new LoggerConfiguration()
                 .MinimumLevel.ControlledBy(levelSwitch)

@@ -100,6 +100,8 @@ namespace opentuner
         public int spectrum_window_width = -1;
         public int spectrum_window_height = -1;
         public int spectrum_window_state = 0;
+        // the own windows of the videos, one entry per tuner: x, y, width, height, 1 = maximised; null = not placed yet
+        public int[][] video_window_places = new int[12][];
         // Stream Deck plugin (#88): WebSocket server on 127.0.0.1 for the plugin, off by default. Read once at startup.
         public bool streamdeck_enabled = false;
         public int streamdeck_port = 8765;
