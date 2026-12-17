@@ -35,6 +35,9 @@ namespace opentuner.ExtraFeatures.Curves
             return chart;
         }
 
+        // a value of the caller, handed over in CurveSample.Level
+        public static CurveChart Value(string title, string unit, double min_span, Color color) => One(title, unit, min_span, color, s => s.Level);
+
         public static CurveChart AdcPeak() => One("ADC peak", " dBFS", 6, Color.Chocolate, s => s.AdcPeak);
 
         public static CurveChart Lost()
