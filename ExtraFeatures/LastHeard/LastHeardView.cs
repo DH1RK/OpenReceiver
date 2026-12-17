@@ -69,12 +69,36 @@ namespace opentuner.ExtraFeatures.LastHeard
             int duration_width = TextRenderer.MeasureText("0:00:00", Font).Width + 8;
             int video_width = TextRenderer.MeasureText("H.265", Font).Width + 8;
             int audio_width = TextRenderer.MeasureText("AAC+", Font).Width + 8;
-            int rest = Math.Max(0, Width - time_width - video_width - audio_width - duration_width - 8);
-            int name_width = Math.Max(0, rest * 11 / 20 - TextRenderer.MeasureText("000000", Font).Width);     // the provider takes what is left
-            int provider_width = rest - name_width;
+
+            // a narrow list: time and station always, then the duration, the others only as far as there is room
+            int station_min = TextRenderer.MeasureText("00000000000000", Font).Width;
+            int provider_min = TextRenderer.MeasureText("0000000000", Font).Width;
+            int space = Math.Max(0, Width - time_width - 8);
+            bool show_duration = space >= duration_width + station_min * 2 / 3;
+            if (show_duration)
+                space -= duration_width;
+            int extra = space - station_min;
+            bool show_provider = show_duration && extra >= provider_min;
+            if (show_provider)
+                extra -= provider_min;
+            bool show_video = show_provider && extra >= video_width + 4;
+            if (show_video)
+                extra -= video_width + 4;
+            bool show_audio = show_video && extra >= audio_width;
+            if (show_audio)
+                extra -= audio_width;
+
+            int name_width = show_provider ? station_min + extra / 3 : space;
+            int provider_width = show_provider ? provider_min + extra - extra / 3 : 0;
             int provider_x = 4 + time_width + name_width;
             int video_x = provider_x + provider_width + 4;
             int audio_x = video_x + video_width;
+            if (!show_duration)
+                duration_width = 0;
+            if (!show_video)
+                video_width = 0;
+            if (!show_audio)
+                audio_width = 0;
             const TextFormatFlags left = TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPrefix | TextFormatFlags.EndEllipsis;
             const TextFormatFlags right = TextFormatFlags.Right | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPrefix;
 
@@ -96,10 +120,14 @@ namespace opentuner.ExtraFeatures.LastHeard
             int y = 4 + row;
             TextRenderer.DrawText(g, "Time", Font, new Rectangle(4, y, time_width, row), Color.Silver, left);
             TextRenderer.DrawText(g, "Station", Font, new Rectangle(4 + time_width, y, name_width, row), Color.Silver, left);
-            TextRenderer.DrawText(g, "Provider", Font, new Rectangle(provider_x, y, provider_width, row), Color.Silver, left);
-            TextRenderer.DrawText(g, "Video", Font, new Rectangle(video_x, y, video_width, row), Color.Silver, left);
-            TextRenderer.DrawText(g, "Audio", Font, new Rectangle(audio_x, y, audio_width, row), Color.Silver, left);
-            TextRenderer.DrawText(g, "TX", Font, new Rectangle(Width - 4 - duration_width, y, duration_width, row), Color.Silver, right);
+            if (provider_width > 0)
+                TextRenderer.DrawText(g, "Provider", Font, new Rectangle(provider_x, y, provider_width, row), Color.Silver, left);
+            if (video_width > 0)
+                TextRenderer.DrawText(g, "Video", Font, new Rectangle(video_x, y, video_width, row), Color.Silver, left);
+            if (audio_width > 0)
+                TextRenderer.DrawText(g, "Audio", Font, new Rectangle(audio_x, y, audio_width, row), Color.Silver, left);
+            if (duration_width > 0)
+                TextRenderer.DrawText(g, "TX", Font, new Rectangle(Width - 4 - duration_width, y, duration_width, row), Color.Silver, right);
             using (var line = new Pen(Color.FromArgb(95, 105, 115)))
                 g.DrawLine(line, 4, y + row, Width - 4, y + row);
 
@@ -115,10 +143,14 @@ namespace opentuner.ExtraFeatures.LastHeard
 
                 TextRenderer.DrawText(g, time, Font, new Rectangle(4, y, time_width, row), colour, left);
                 TextRenderer.DrawText(g, station.Name, Font, new Rectangle(4 + time_width, y, name_width, row), colour, left);
-                TextRenderer.DrawText(g, station.Provider ?? "", Font, new Rectangle(provider_x, y, provider_width, row), on_air ? colour : Color.Silver, left);
-                TextRenderer.DrawText(g, station.VideoCodec ?? "", Font, new Rectangle(video_x, y, video_width, row), colour, left);
-                TextRenderer.DrawText(g, station.AudioCodec ?? "", Font, new Rectangle(audio_x, y, audio_width, row), colour, left);
-                TextRenderer.DrawText(g, duration, Font, new Rectangle(Width - 4 - duration_width, y, duration_width, row), colour, right);
+                if (provider_width > 0)
+                    TextRenderer.DrawText(g, station.Provider ?? "", Font, new Rectangle(provider_x, y, provider_width, row), on_air ? colour : Color.Silver, left);
+                if (video_width > 0)
+                    TextRenderer.DrawText(g, station.VideoCodec ?? "", Font, new Rectangle(video_x, y, video_width, row), colour, left);
+                if (audio_width > 0)
+                    TextRenderer.DrawText(g, station.AudioCodec ?? "", Font, new Rectangle(audio_x, y, audio_width, row), colour, left);
+                if (duration_width > 0)
+                    TextRenderer.DrawText(g, duration, Font, new Rectangle(Width - 4 - duration_width, y, duration_width, row), colour, right);
             }
         }
 
