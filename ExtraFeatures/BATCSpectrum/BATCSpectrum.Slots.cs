@@ -365,7 +365,7 @@ namespace opentuner.ExtraFeatures.BATCSpectrum
         private struct SignalText
         {
             public signal.Sig Signal;
-            public string[] Lines;          // callsign, frequency, symbol rate, level (empty = not shown)
+            public string[] Lines;          // symbol rate, level (if shown), frequency, callsign (may be empty)
             public float Centre, Width;
         }
 
@@ -380,12 +380,16 @@ namespace opentuner.ExtraFeatures.BATCSpectrum
                 float line_height = font.GetHeight(tmp);
                 var texts = signals.Where(Labelled).OrderBy(s => s.fft_centre).Select(s =>
                 {
-                    var lines = new[] { NameOf(s), s.frequency.ToString("#.000"), (s.sr * 1000).ToString("#kS"), LevelOf(s) };
-                    return new SignalText { Signal = s, Lines = lines.Where((line, i) => i < 3 || line.Length > 0).ToArray(),
+                    // the callsign at the bottom, away from the noise line; without one the line stays empty, so the others stand level
+                    string level = LevelOf(s);
+                    var lines = new List<string> { (s.sr * 1000).ToString("#kS"), s.frequency.ToString("#.000"), NameOf(s) };
+                    if (level.Length > 0)
+                        lines.Insert(1, level);
+                    return new SignalText { Signal = s, Lines = lines.ToArray(),
                         Centre = s.fft_centre * scale, Width = lines.Max(line => tmp.MeasureString(line, font).Width) };
                 }).ToList();
 
-                // all lines where there is room, else only callsign and symbol rate, neighbours on two levels
+                // all lines where there is room, else only symbol rate and callsign (or frequency), neighbours on two levels
                 var placed = new List<RectangleF>();
                 var crowded = new List<SignalText>();
                 for (int i = 0; i < texts.Count; i++)
@@ -400,7 +404,8 @@ namespace opentuner.ExtraFeatures.BATCSpectrum
 
                 foreach (SignalText text in crowded)
                 {
-                    var lines = new[] { text.Lines[0].Length > 0 ? text.Lines[0] : text.Lines[1], text.Lines[2] };
+                    string name = text.Lines[text.Lines.Length - 1];
+                    var lines = new[] { text.Lines[0], name.Length > 0 ? name : text.Lines[text.Lines.Length - 2] };
                     float width = lines.Max(line => tmp.MeasureString(line, font).Width);
                     var low = new RectangleF(text.Centre - width / 2f, bottom - 2 * line_height, width, 2 * line_height);
                     var high = new RectangleF(low.X, low.Y - 2 * line_height, width, low.Height);
@@ -435,7 +440,7 @@ namespace opentuner.ExtraFeatures.BATCSpectrum
             using (var name_brush = new SolidBrush(tuner >= 0 ? TunerMarker.NameColorOf(tuner) : Color.Orange))
             {
                 for (int i = 0; i < lines.Length; i++)
-                    tmp.DrawString(lines[i], font, i == 0 ? name_brush : Brushes.White, new PointF(centre, top + i * line_height), format);
+                    tmp.DrawString(lines[i], font, i == lines.Length - 1 ? name_brush : Brushes.White, new PointF(centre, top + i * line_height), format);
             }
             return new RectangleF(centre - width / 2f, top, width, lines.Length * line_height);
         }
