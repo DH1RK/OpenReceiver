@@ -118,14 +118,19 @@ namespace opentuner.MediaSources.WbSdr
                 _monitor_clock = MonitorGroup("Clock reference", ("source", "Source"), ("lock", "State"), ("xo", "Oscillator"), ("gps", "GPS fix"));
                 Foldable(_monitor_clock);
 
-                _monitor_load = MonitorGroup("SDR load", ("cpu", "CPU"), ("memory", "Memory"), ("uptime", "Uptime"));
+                // CPU and memory with the temperature of a chip in a second column
+                _monitor_load = MonitorGroup("SDR load");
+                _monitor_load.AddPair("cpu", "temp_rf", "CPU");
+                _monitor_load.AddPair("memory", "temp_fpga", "Memory");
+                _monitor_load.AddItem("uptime", "Uptime");
+                _monitor_load.UseCompactTitles(_tuner_properties[0]);
                 _box_curves = new CurveHistory(_monitor_load,
                     CurveChart.Value("CPU, 5 min", " %", 20, Color.SteelBlue), CurveChart.Value("Memory", " %", 10, Color.SeaGreen),
                     CurveChart.Value("AD936x temperature", " °C", 6, Color.Firebrick), CurveChart.Value("FPGA temperature", " °C", 6, Color.Chocolate));
                 Foldable(_monitor_load);
 
                 _monitor_sdr = MonitorGroup("SDR", ("state", "Telemetry"), ("model", "Device"), ("firmware", "Firmware"), ("linux", "Linux"),
-                    ("host", "Host / IP"), ("temp", "Temperature"), ("lnb", "LNB Supply"));
+                    ("host", "Host / IP"), ("lnb", "LNB Supply"));
             }
             else
                 _monitor_sdr = MonitorGroup("SDR", ("model", "Device"), ("firmware", "Firmware"), ("temp", "Temperature"), ("lnb", "LNB Supply"));
@@ -217,7 +222,7 @@ namespace opentuner.MediaSources.WbSdr
                 });
             }
 
-            if (_monitor_panel.Visible && Open(_monitor_sdr) && _settings.GetProfile().HasBoxInfo && now >= _box_next
+            if (_monitor_panel.Visible && (Open(_monitor_sdr) || Open(_monitor_load)) && _settings.GetProfile().HasBoxInfo && now >= _box_next
                 && System.Threading.Interlocked.CompareExchange(ref _box_reading, 1, 0) == 0)
             {
                 _box_next = now + BoxIntervalMs;
@@ -251,7 +256,8 @@ namespace opentuner.MediaSources.WbSdr
 
             _monitor_sdr.UpdateValue("model", model.Length > 0 ? model.Split('(')[0].Trim() : "-");
             _monitor_sdr.UpdateValue("firmware", firmware.Length > 0 ? firmware : "-");
-            _monitor_sdr.UpdateValue("temp", double.IsNaN(rf) && double.IsNaN(fpga) ? "-" : "RF " + Degrees(rf) + " | FPGA " + Degrees(fpga));
+            if (!HasTelemetry)      // without the group "SDR load" the temperatures stand here
+                _monitor_sdr.UpdateValue("temp", double.IsNaN(rf) && double.IsNaN(fpga) ? "-" : "RF " + Degrees(rf) + " | FPGA " + Degrees(fpga));
             _monitor_sdr.UpdateValue("lnb", LnbSupplyText);
 
             _monitor_stream.UpdateValue("rate", double.IsNaN(_rate_msps) ? "-"
@@ -269,6 +275,8 @@ namespace opentuner.MediaSources.WbSdr
             double cpu = Number(text("main/cpu")), memory = Number(text("main/mem")), uptime = Number(text("main/uptime"));
             _monitor_load.UpdateValue("cpu", Percent(cpu));
             _monitor_load.UpdateValue("memory", Percent(memory));
+            _monitor_load.UpdateValue("temp_rf", "RF " + Degrees(rf));
+            _monitor_load.UpdateValue("temp_fpga", "FPGA " + Degrees(fpga));
             _monitor_load.UpdateValue("uptime", double.IsNaN(uptime) ? "-" : Uptime(TimeSpan.FromSeconds(uptime)));
 
             string source = dash("system/clkref/source"), locked = text("system/clkref/lock");
