@@ -16,7 +16,13 @@ namespace opentuner.ExtraFeatures.BATCSpectrum
         private const int DeadForgetSeconds = 60;       // gone from the spectrum so long: it is a new one again
 
         private readonly DateTime[] _auto_since = new DateTime[MaxTuners];      // when the automatic tuned, MinValue = not waiting
-        private readonly Dictionary<double, DateTime> _dead = new Dictionary<double, DateTime>();   // MHz -> last seen
+        private const int RetrySeconds = 60;            // the one further try of the automatic comes so long after the first
+        private sealed class DeadStation
+        {
+            public DateTime Seen, Failed;
+            public int Failures;                        // 1: a retry is still to come, 2: given up
+        }
+        private readonly Dictionary<double, DeadStation> _dead = new Dictionary<double, DeadStation>();   // by MHz
 
         private static double ChannelMHz(XElement channel, string name) =>
             double.Parse(channel.Element(name).Value, CultureInfo.InvariantCulture);
@@ -267,7 +273,25 @@ namespace opentuner.ExtraFeatures.BATCSpectrum
             }
         }
 
-        private bool Dead(signal.Sig s) => _dead.Keys.Any(mhz => Math.Abs(mhz - s.frequency) < Math.Max(SameStationMHz, s.sr / 2));
+        private DeadStation DeadEntry(signal.Sig s) =>
+            _dead.FirstOrDefault(d => Math.Abs(d.Key - s.frequency) < Math.Max(SameStationMHz, s.sr / 2)).Value;
+
+        // not to be taken by the automatic now: waiting for its retry, or given up
+        private bool Dead(signal.Sig s)
+        {
+            DeadStation dead = DeadEntry(s);
+            return dead != null && (dead.Failures > 1 || (DateTime.Now - dead.Failed).TotalSeconds < RetrySeconds);
+        }
+
+        // the colour of the letter of a free station: orange = the retry is to come, red = the retry failed too
+        private Brush LetterBrush(signal.Sig s)
+        {
+            DeadStation dead = DeadEntry(s);
+            return dead == null ? Brushes.White : dead.Failures > 1 ? Brushes.Red : Brushes.Orange;
+        }
+
+        // the automatic has tuned this tuner and waits for the lock
+        private bool AutoTuning(int rx) => rx >= 0 && rx < _auto_since.Length && _auto_since[rx] != DateTime.MinValue && !TunerLocked(rx);
 
         // once a second: give up tuners of the automatic that never locked, forget dead stations that are gone
         private void DeadStationStep(List<signal.Sig> signals)
@@ -276,6 +300,13 @@ namespace opentuner.ExtraFeatures.BATCSpectrum
 
             for (int rx = 0; rx < _tuners && rx < tuner_state.Length; rx++)
             {
+                // a lock, by whoever tuned it, clears what was noted about this frequency
+                if (!tuner_state[rx].stopped && TunerLocked(rx))
+                {
+                    double locked = tuner_state[rx].frequency;
+                    foreach (double mhz in _dead.Keys.Where(k => Math.Abs(k - locked) < SameStationMHz).ToList())
+                        _dead.Remove(mhz);
+                }
                 if (_auto_since[rx] == DateTime.MinValue)
                     continue;
                 if (TunerLocked(rx) || _held[rx] || tuner_state[rx].stopped)
@@ -284,8 +315,14 @@ namespace opentuner.ExtraFeatures.BATCSpectrum
                 {
                     _auto_since[rx] = DateTime.MinValue;
                     double mhz = tuner_state[rx].frequency;
-                    _dead[mhz] = now;
-                    debug("Spectrum: tuner " + (rx + 1) + " never locked on " + mhz.ToString("0.000", CultureInfo.InvariantCulture) + " MHz, given up");
+                    double known = _dead.Keys.FirstOrDefault(k => Math.Abs(k - mhz) < SameStationMHz);
+                    if (known <= 0)
+                        _dead[known = mhz] = new DeadStation();
+                    DeadStation dead = _dead[known];
+                    dead.Seen = dead.Failed = now;
+                    dead.Failures++;
+                    debug("Spectrum: tuner " + (rx + 1) + " never locked on " + mhz.ToString("0.000", CultureInfo.InvariantCulture) + " MHz, "
+                        + (dead.Failures > 1 ? "given up" : "one more try in " + RetrySeconds + " s"));
                     StopTunerRequested?.Invoke(rx);
                 }
             }
@@ -293,8 +330,8 @@ namespace opentuner.ExtraFeatures.BATCSpectrum
             foreach (double mhz in _dead.Keys.ToList())
             {
                 if (signals.Any(s => Math.Abs(mhz - s.frequency) < Math.Max(SameStationMHz, s.sr / 2)))
-                    _dead[mhz] = now;
-                else if ((now - _dead[mhz]).TotalSeconds > DeadForgetSeconds)
+                    _dead[mhz].Seen = now;
+                else if ((now - _dead[mhz].Seen).TotalSeconds > DeadForgetSeconds)
                     _dead.Remove(mhz);
             }
         }

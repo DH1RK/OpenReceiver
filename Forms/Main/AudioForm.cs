@@ -62,7 +62,7 @@ namespace opentuner
                 Text = "The normaliser brings every station to the target level (it may raise a quiet one by the max boost), the limiter keeps the loud ones under the ceiling." };
 
             _all_volume = Row("All tuners :", 380, 0, 100, settings.audio_all_volume, out _all_text);
-            var hint = new Label { Left = 12, Top = 410, Width = 436, Height = 20, AutoSize = false, Text = "One volume for every tuner: when you let go of the slider, all tuners are set to it." };
+            var hint = new Label { Left = 12, Top = 410, Width = 436, Height = 20, AutoSize = false, Text = "One volume for every tuner: all tuners get it when you let go; muted ones stay muted." };
             var close = new Button { Text = "Close", Left = 364, Top = 436, Width = 84, Height = 26, DialogResult = DialogResult.Cancel };
 
             Controls.AddRange(new Control[] { note, _db_scale, _example, _alc_on, alc_hint, hint, close });

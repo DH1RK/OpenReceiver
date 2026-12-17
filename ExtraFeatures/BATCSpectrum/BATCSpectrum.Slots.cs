@@ -194,11 +194,12 @@ namespace opentuner.ExtraFeatures.BATCSpectrum
             return tile;
         }
 
-        private void ShowTunerPicker(int x, int y, string title, Action<int> chosen, string extra = null, Action extra_chosen = null)
+        private void ShowTunerPicker(int x, int y, string title, Action<int> chosen, string extra = null, Action extra_chosen = null,
+            Action<int> right_chosen = null)
         {
             List<signal.Sig> signals = CurrentSignals();
             var tiles = Enumerable.Range(0, Math.Min(_tuners, tuner_state.Length)).Select(rx => TileOf(rx, signals)).ToList();
-            TunerPicker.Show(_spectrum, new Point(x, y), title, tiles, chosen, extra, extra_chosen);
+            TunerPicker.Show(_spectrum, new Point(x, y), title, tiles, chosen, extra, extra_chosen, right_chosen);
         }
 
         // right click in the signal area: the frequency under the mouse (of the signal if there is one) for the chosen tuner
@@ -224,7 +225,12 @@ namespace opentuner.ExtraFeatures.BATCSpectrum
                 OnSpectrumRightClick?.Invoke(rx, freq, signal_sr);
                 HoldByHand(rx);
             },
-            s.frequency > 0 ? (Notched(s) ? "Remove notch" : "Notch channel") : null, () => ToggleNotchAt(s.frequency, s.sr));
+            s.frequency > 0 ? (Notched(s) ? "Remove notch" : "Notch channel") : null, () => ToggleNotchAt(s.frequency, s.sr),
+            rx =>
+            {
+                ClearTuner(rx);
+                StopTunerRequested?.Invoke(rx);
+            });
         }
 
         // click on the video field of a free tuner: the signals of the spectrum, from left to right
@@ -455,7 +461,7 @@ namespace opentuner.ExtraFeatures.BATCSpectrum
                     var circle = new RectangleF(s.fft_centre * scale - diameter / 2f, TopRowCentre - diameter / 2f, diameter, diameter);
                     tmp.FillEllipse(fill, circle);
                     tmp.DrawEllipse(border, circle);
-                    tmp.DrawString((letter++).ToString(), font, Brushes.White, circle, format);
+                    tmp.DrawString((letter++).ToString(), font, LetterBrush(s), circle, format);
                 }
 
                 Point? mouse = _mouse;

@@ -24,6 +24,8 @@ namespace opentuner.ExtraFeatures.BATCSpectrum
             {
                 _auto_new = value;
                 _last_stations.Clear();
+                if (value)
+                    _dead.Clear();      // switched on again: every station gets its tries again
                 debug("Spectrum: new stations get a tuner: " + (value ? "on" : "off"));
             }
         }

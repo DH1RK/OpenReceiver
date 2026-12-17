@@ -488,6 +488,15 @@ namespace opentuner.MediaSources.Longmynd
             DynamicPropertyGroup_OnMediaButtonPressed("media_controls_1", 0);
         }
 
+        public override void SetMutedVolume(int device, int volume)
+        {
+            if (device != 0)
+                return;
+
+            preMute = volume;
+            _settings.DefaultVolume = (byte)volume;
+        }
+
         public override bool? IsMuted(int device)
         {
             if (device != 0 || _media_player == null)

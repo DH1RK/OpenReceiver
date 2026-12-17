@@ -124,7 +124,7 @@ namespace opentuner
             checkKeywordAlert.Checked = _settings.alert_enabled;
             UpdateKeywordHighlight();
             _is_own_nick = nick => _logged_in && string.Equals(nick?.Trim(), _settings.nickname?.Trim(), StringComparison.OrdinalIgnoreCase);
-            new ToolTip { AutoPopDelay = 20000 }.SetToolTip(checkKeywordAlert, "A short system sound when one of the keywords is in a new message (the keywords: chat settings, up to 5)");
+            new ToolTip { AutoPopDelay = 20000 }.SetToolTip(checkKeywordAlert, "An alert sound when one of the keywords is in a new message (keywords, volume and sound: chat settings)");
 
             // "Translate" turns red while the translation does not work (#227)
             _translate_color = checkTranslate.ForeColor;
@@ -738,18 +738,20 @@ namespace opentuner
             if (_logged_in && string.Equals(nick?.Trim(), _settings.nickname?.Trim(), StringComparison.OrdinalIgnoreCase))
                 return;
 
-            bool found = false;
-            for (int i = 0; i < Math.Min(WebChatSettings.KeywordCount, _settings.alert_keywords.Length) && !found; i++)
+            string found = null;
+            for (int i = 0; i < Math.Min(WebChatSettings.KeywordCount, _settings.alert_keywords.Length) && found == null; i++)
             {
                 string keyword = _settings.alert_keywords[i]?.Trim();
-                found = !string.IsNullOrEmpty(keyword) && msg.IndexOf(keyword, StringComparison.OrdinalIgnoreCase) >= 0;
+                if (!string.IsNullOrEmpty(keyword) && msg.IndexOf(keyword, StringComparison.OrdinalIgnoreCase) >= 0)
+                    found = keyword;
             }
 
-            if (!found || (DateTime.Now - _last_alert).TotalSeconds < AlertMinSeconds)
+            if (found == null || (DateTime.Now - _last_alert).TotalSeconds < AlertMinSeconds)
                 return;
 
             _last_alert = DateTime.Now;
-            System.Media.SystemSounds.Asterisk.Play();
+            Serilog.Log.Information("Chat alert: keyword \"" + found + "\"");
+            opentuner.Utilities.AlertSound.Play(_settings.alert_sound_file, _settings.alert_volume);
         }
 
         private void checkTranslate_CheckedChanged(object sender, EventArgs e)

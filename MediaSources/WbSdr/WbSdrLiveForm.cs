@@ -45,6 +45,7 @@ namespace opentuner.MediaSources.WbSdr
 
         private bool _changing;     // the window changes its own controls: no gain is sent
         private bool _synced;       // the controls were set from the state of the receiver once
+        private int _opening_gain;  // what Cancel goes back to (-1 = automatic)
 
         public WbSdrLiveForm(Func<int, bool> setGain, int tuners, bool allowAutomaticGain = true)
         {
@@ -61,7 +62,7 @@ namespace opentuner.MediaSources.WbSdr
             AutoSizeMode = AutoSizeMode.GrowAndShrink;
             AutoScaleMode = AutoScaleMode.Dpi;
 
-            var layout = new TableLayoutPanel { ColumnCount = 2, AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink, Padding = new Padding(10) };
+            var layout = NewGrid();
 
             AddRow(layout, "SDR Address", _address);
             AddRow(layout, "Capture", _capture);
@@ -70,6 +71,8 @@ namespace opentuner.MediaSources.WbSdr
             AddRow(layout, "Radio Gain", _gain);
             AddRow(layout, "Input Level", _level);
             AddRow(layout, "Lost Samples", _lost);
+            var status = layout;
+            layout = NewGrid();
 
             _automatic.Text = "Automatic gain (AGC of the radio)";
             _automatic.AutoSize = true;
@@ -110,11 +113,53 @@ namespace opentuner.MediaSources.WbSdr
             AddRow(layout, "MER trace", _merTrace);
             AddRow(layout, "MER since reset", _merStats);
 
-            Controls.Add(layout);
+            var buttonCancel = new Button { Text = "Cancel", AutoSize = true };
+            var buttonOk = new Button { Text = "OK", AutoSize = true };
+            buttonOk.Click += (sender, e) => Close();
+            buttonCancel.Click += (sender, e) =>
+            {
+                _apply.Stop();
+                if (_synced && CurrentGain() != _opening_gain)
+                    _setGain(_opening_gain);
+                Close();
+            };
+            var buttons = new FlowLayoutPanel { FlowDirection = FlowDirection.RightToLeft, AutoSize = true, Anchor = AnchorStyles.Right };
+            buttons.Controls.Add(buttonCancel);
+            buttons.Controls.Add(buttonOk);
+            AcceptButton = buttonOk;
+            CancelButton = buttonCancel;
+
+            var outer = new TableLayoutPanel { ColumnCount = 1, AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink, Padding = new Padding(8) };
+            outer.Controls.Add(Group("SDR status", status));
+            outer.Controls.Add(Group("Gain adjustment", layout));
+            outer.Controls.Add(buttons);
+
+            Controls.Add(outer);
             _apply.Tick += (sender, e) => { _apply.Stop(); ApplyGain(); };
             FormClosed += (sender, e) => _apply.Dispose();
 
             DarkTheme.ApplyDialog(this);
+        }
+
+        private static TableLayoutPanel NewGrid()
+        {
+            var grid = new TableLayoutPanel { ColumnCount = 2, AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink };
+            grid.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 140));     // one caption column for both groups
+            grid.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
+            return grid;
+        }
+
+        private static GroupBox Group(string title, TableLayoutPanel grid)
+        {
+            var group = new opentuner.Utilities.CustomGroupBox { Text = title, AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink };
+            grid.Location = new Point(6, 24);
+            group.Controls.Add(grid);
+            return group;
+        }
+
+        private int CurrentGain()
+        {
+            return _automatic.Checked ? -1 : _slider.Value;
         }
 
         // like the values of the Properties: black text on the coloured field
@@ -170,7 +215,7 @@ namespace opentuner.MediaSources.WbSdr
 
         private void ApplyGain()
         {
-            int gain = _automatic.Checked ? -1 : _slider.Value;
+            int gain = CurrentGain();
             if (!_setGain(gain))
                 MessageBox.Show(this, "The radio did not accept the gain.", Text, MessageBoxButtons.OK, MessageBoxIcon.Warning);
         }
@@ -257,6 +302,7 @@ namespace opentuner.MediaSources.WbSdr
                     _slider.Enabled = !info.Automatic;
                     _slider.Value = Math.Max(_slider.Minimum, Math.Min(_slider.Maximum, info.ManualGain));
                     _sliderValue.Text = _slider.Value + " dB";
+                    _opening_gain = CurrentGain();
                 }
             }
             finally

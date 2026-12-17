@@ -283,6 +283,24 @@ namespace opentuner.MediaSources.Minitiouner
                 board.ToggleMute(local);
         }
 
+        public override void SetMutedVolume(int device, int volume)
+        {
+            if (Resolve(device, out var board, out int local))
+                board.SetMutedVolume(local, volume);
+        }
+
+        public override bool TryGetLastTune(int device, out uint frequency, out uint symbol_rate)
+        {
+            frequency = symbol_rate = 0;
+            return Resolve(device, out var board, out int local) && board.TryGetLastTune(local, out frequency, out symbol_rate);
+        }
+
+        public override void Retune(int device)
+        {
+            if (Resolve(device, out var board, out int local))
+                board.Retune(local);
+        }
+
         public override bool? IsMuted(int device)
         {
             return Resolve(device, out var board, out int local) ? board.IsMuted(local) : null;

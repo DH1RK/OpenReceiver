@@ -1418,6 +1418,15 @@ namespace opentuner.MediaSources.WbSdr
                 MediaControlsHandler(device, 0);
         }
 
+        public override void SetMutedVolume(int device, int volume)
+        {
+            if (device < 0 || device >= Tuners)
+                return;
+
+            _previous_volume[device] = volume;
+            _settings.DefaultVolume[device] = (uint)volume;
+        }
+
         public override bool? IsMuted(int device)
         {
             return HasPlayer(device) ? _settings.DefaultMuted[device] : (bool?)null;
