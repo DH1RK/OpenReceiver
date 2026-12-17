@@ -173,7 +173,7 @@ namespace opentuner.MediaSources.WinterHill
 
                 // TS parser for the TS Info tab (the service name itself comes from the WinterHill status)
                 int receiver = c;
-                _ts_parsers[c] = new TSParserThread(ts_status => _tsinfo_views[receiver]?.SetService(ts_status.ServiceName, ts_status.ServiceProvider));
+                _ts_parsers[c] = new TSParserThread(ts_status => _tsinfo_views[receiver]?.SetService(ts_status.ServiceName, ts_status.ServiceProvider), "receiver " + (receiver + 1));
                 ts_threads[c].RegisterTSConsumer(_ts_parsers[c].parser_ts_data_queue);
                 Thread ts_parser_t = new Thread(_ts_parsers[c].worker_thread);
                 ts_parser_t.IsBackground = true;

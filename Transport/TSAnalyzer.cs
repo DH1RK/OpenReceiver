@@ -222,6 +222,11 @@ namespace opentuner
             return result;
         }
 
+        // what the last PMT says about a PID (parser thread only)
+        internal bool IsVideo(uint pid) => _pid_class[pid] == Video;
+        internal bool IsAudio(uint pid) => _pid_class[pid] == Audio;
+        internal bool PmtHasAudio { get; private set; }
+
         // One TS packet (188 bytes, sync byte checked, PID already extracted). Called by the parser thread for every packet.
         public void AddPacket(byte[] packet, uint pid)
         {
@@ -235,6 +240,7 @@ namespace opentuner
                 {
                     _forget_requested = false;
                     Array.Clear(_pid_class, 0, _pid_class.Length);
+                    PmtHasAudio = false;
                     Array.Clear(_pmt_pid, 0, _pmt_pid.Length);
                     Array.Clear(_av1_candidate, 0, _av1_candidate.Length);
                     Array.Clear(_av1_unlabeled, 0, _av1_unlabeled.Length);
@@ -385,6 +391,7 @@ namespace opentuner
             int p = start + 12 + program_info_length;
             bool pcr_in_stream = false;
             int av1_label = 0;
+            bool has_audio = false;
             var signature = new System.Text.StringBuilder("program " + program + ", PCR 0x" + pcr_pid.ToString("X4") + ":");
 
             while (p + 5 <= end)
@@ -406,6 +413,7 @@ namespace opentuner
                     stream_class = Video;
 
                 _pid_class[pid] = stream_class;
+                has_audio |= stream_class == Audio;
 
                 string language = TSTableDecoder.EsLanguage(packet, p + 5, descriptors_end);
                 pcr_in_stream |= pid == pcr_pid;
@@ -426,6 +434,8 @@ namespace opentuner
 
                 p += 5 + es_info_length;
             }
+
+            PmtHasAudio = has_audio;
 
             lock (_lock)
                 _pub_av1_label = av1_label;

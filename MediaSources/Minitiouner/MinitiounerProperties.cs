@@ -677,6 +677,10 @@ namespace opentuner.MediaSources.Minitiouner
                 data.ts_tei_errors = h.Transport;
                 data.ts_sync_losses = h.Sync;
                 data.ts_scrambled = h.Scrambled;
+                data.ts_audio_cc_errors = h.AudioContinuity;
+                data.ts_audio_pts_jumps = h.AudioPtsJumps;
+                data.ts_audio_gaps = h.AudioGaps;
+                data.ts_audio_state = h.AudioState;
                 data.video_codec_label = parser.Analyzer.Av1Label;
             }
 

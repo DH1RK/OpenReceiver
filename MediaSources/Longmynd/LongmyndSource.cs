@@ -474,7 +474,7 @@ namespace opentuner.MediaSources.Longmynd
             // test mode: read the service name and the stream types from the TS, they go to the log
             if (_settings.TestMode)
             {
-                _testModeParser = new TSParserThread(TestModeServiceCallback);
+                _testModeParser = new TSParserThread(TestModeServiceCallback, "Longmynd");
                 ts_thread.RegisterTSConsumer(_testModeParser.parser_ts_data_queue);
                 Thread test_mode_parser_t = new Thread(_testModeParser.worker_thread);
                 test_mode_parser_t.IsBackground = true;
@@ -483,7 +483,7 @@ namespace opentuner.MediaSources.Longmynd
             else
             {
                 // TS parser for the TS Info tab (the service name itself also comes from the Longmynd status)
-                _tsParser = new TSParserThread(TsParserServiceCallback);
+                _tsParser = new TSParserThread(TsParserServiceCallback, "Longmynd");
                 ts_thread.RegisterTSConsumer(_tsParser.parser_ts_data_queue);
                 Thread ts_parser_t = new Thread(_tsParser.worker_thread);
                 ts_parser_t.IsBackground = true;

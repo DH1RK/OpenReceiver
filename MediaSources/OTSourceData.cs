@@ -30,6 +30,10 @@
         public uint ts_tei_errors = 0;
         public uint ts_sync_losses = 0;
         public uint ts_scrambled = 0;
+        public uint ts_audio_cc_errors = 0;     // audio faults (#384)
+        public uint ts_audio_pts_jumps = 0;
+        public uint ts_audio_gaps = 0;
+        public string ts_audio_state = "";
         public uint ts_buffer_overflows = 0;
 
         // for the curves over time (#340), NaN where a source does not report it
