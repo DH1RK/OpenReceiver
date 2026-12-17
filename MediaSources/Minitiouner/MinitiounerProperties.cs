@@ -1106,7 +1106,7 @@ namespace opentuner.MediaSources.Minitiouner
             source_data.modcode = modcod_text;
             source_data.video_codec = last_video_codec_0;
             source_data.audio_codec = last_audio_codec_0;
-            source_data.fec_manual = Pick(_settings.FecManual, 0, false);
+            source_data.fec_manual = Pick(_settings.FecManual, 0, false) || dvb_mode[0] != 0;
             source_data.pid_manual = !Pick(_settings.PidAuto, 0, true);
 
             if (_ts_recorders != null && _ts_recorders.Count > 0)
@@ -1252,7 +1252,7 @@ namespace opentuner.MediaSources.Minitiouner
                 source_data_2.modcode = modcod_text;
                 source_data_2.video_codec = last_video_codec_1;
                 source_data_2.audio_codec = last_audio_codec_1;
-                source_data_2.fec_manual = Pick(_settings.FecManual, 1, false);
+                source_data_2.fec_manual = Pick(_settings.FecManual, 1, false) || dvb_mode[1] != 0;
                 source_data_2.pid_manual = !Pick(_settings.PidAuto, 1, true);
 
                 FillTsHealth(source_data_2, ts_parser_thread2, ts_thread2);
