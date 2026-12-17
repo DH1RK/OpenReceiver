@@ -45,6 +45,10 @@ namespace opentuner
 
         public override int Read(IntPtr buf, uint len)
         {
+            // a stopped player takes nothing more from the queue, the next one may already read it (#395)
+            if (end)
+                return 0;
+
             if (_av1 != null)
             {
                 byte[] converted = new byte[len];
