@@ -81,6 +81,9 @@ namespace opentuner.MediaSources.WbSdr
             if (_special_panel != null)
                 tabs.Add(new KeyValuePair<string, Control>("Special", _special_panel));
 
+            if (_monitor_panel != null)
+                tabs.Add(new KeyValuePair<string, Control>("Monitor", _monitor_panel));
+
             return tabs;
         }
 
@@ -308,24 +311,7 @@ namespace opentuner.MediaSources.WbSdr
             ShowPidMemories();
             ArrangeShownTuners();
 
-            // the SDR has one line here, everything else is in the live window (right click, or WB SDR Live in the menu): more room for the tuners
-            _source_properties = new DynamicPropertyGroup("SDR", _parent);
-            _source_properties.setID(99);
-            var sdrMenu = new ContextMenuStrip();
-            AddMenuItem(sdrMenu, "SDR Live...", ShowLive);
-            _source_properties.AddItem("sdr_line", "SDR Input", sdrMenu);
-            _details_open = Minitiouner.ExpertTunerView.OpenSections.Contains(DetailsKey);
-            _source_properties.AddFold("Details", _details_open, ToggleDetails);
-            _source_properties.AddItem("sdr_rate", "Sample Rate");
-            _source_properties.AddItem("sdr_data", "Data Rate");
-            _source_properties.AddItem("sdr_lost", "Lost / Clipped");
-            _source_properties.AddItem("sdr_temp", "Temperature");
-            _source_properties.AddItem("sdr_cpu", "PC Load");
-            _source_properties.AddItem("sdr_model", "Device");
-            _source_properties.AddItem("sdr_firmware", "Firmware");
-            _source_properties.AddItem("sdr_lnb", "LNB Supply");
-            _source_properties.UseCompactTitles(_tuner_properties[0]);     // values in one column with the tuners below
-
+            BuildMonitorTab();
             ShowTunerPair(0);
 
             _tuner_forms = new List<TunerControlForm>();
@@ -831,7 +817,8 @@ namespace opentuner.MediaSources.WbSdr
             else if (trouble.Length > 0)
                 line += " | 16 bit";
             _source_properties.UpdateValue("sdr_line", line);
-            UpdateDetails(radio);
+            MeasureSampleRate(radio);
+            UpdateMonitor(radio);
             _source_properties.UpdateColor("sdr_line", !receiving || overload || missing ? Color.PaleVioletRed : high || trouble.Length > 0 ? Color.Orange : Color.PaleGreen);
 
             if (_live_form != null && !_live_form.IsDisposed)
@@ -857,90 +844,27 @@ namespace opentuner.MediaSources.WbSdr
             }
         }
 
-        // the foldable details under "SDR Input" (#340); the box is only asked while they are open
-        private const string DetailsKey = "SDR: Details";
-        private const int BoxIntervalMs = 5000;
-        private bool _details_open;
-        private SdrBoxInfo _box;
-        private int _box_reading;                       // 1 while a background read runs
-        private long _box_next;
-        private volatile SdrBoxInfo.Values _box_values;
         private ulong _rate_samples;                    // start of the measurement of the sample rate
         private long _rate_since;
         private double _rate_msps = double.NaN;
         private string _last_trouble = "";
-        private TimeSpan _cpu_time;
 
-        private void ToggleDetails(bool open)
+        // the rate the samples really arrive with, over 2 s
+        private void MeasureSampleRate(OtSdrNative.RadioStatus radio)
         {
-            _details_open = open;
-            Minitiouner.ExpertTunerView.OpenSections.Remove(DetailsKey);
-            if (open)
-                Minitiouner.ExpertTunerView.OpenSections.Add(DetailsKey);
-            _box_next = 0;
-        }
-
-        private void UpdateDetails(OtSdrNative.RadioStatus radio)
-        {
-            // sample rate and PC load over 2 s, also while closed, so that opening shows values at once
             long now = Environment.TickCount64;
-            if (now - _rate_since >= 2000)
-            {
-                TimeSpan cpu;
-                using (var process = System.Diagnostics.Process.GetCurrentProcess())
-                    cpu = process.TotalProcessorTime;
+            if (now - _rate_since < 2000)
+                return;
 
-                if (_rate_since > 0 && radio.samples >= _rate_samples)
-                {
-                    double seconds = (now - _rate_since) / 1000.0;
-                    _rate_msps = (radio.samples - _rate_samples) / seconds / 1e6;
-                    double cores = (cpu - _cpu_time).TotalSeconds / seconds;
-                    _source_properties.UpdateValue("sdr_cpu", "CPU " + (cores * 100 / Environment.ProcessorCount).ToString("0") + " % (" + cores.ToString("0.0") + " cores)");
-                }
-
-                _rate_since = now;
-                _rate_samples = radio.samples;
-                _cpu_time = cpu;
-            }
-
-            bool measured = !double.IsNaN(_rate_msps);
-            _source_properties.UpdateValue("sdr_rate", measured ? _rate_msps.ToString("0.00") + " MS/s, " + radio.sample_bits + " bit" : "-");
-            // I and Q of every sample
-            _source_properties.UpdateValue("sdr_data", measured ? (_rate_msps * 2 * radio.sample_bits).ToString("0") + " Mbit/s" : "-");
-            _source_properties.UpdateValue("sdr_lost", radio.lost_samples.ToString("N0") + " / " + radio.clipped_samples.ToString("N0"));
-
-            SdrBoxInfo.Values box = _box_values;
-            _source_properties.UpdateValue("sdr_temp", box == null || (double.IsNaN(box.RadioTemperature) && double.IsNaN(box.FpgaTemperature)) ? "-"
-                : "RF " + Degrees(box.RadioTemperature) + " | FPGA " + Degrees(box.FpgaTemperature));
-            // a Pluto tells its model and firmware over libiio; the other radios give their name and the tuner chip through the receiver library
-            string device = OtSdrNative.Text(radio.device), detail = OtSdrNative.Text(radio.detail);
-            _source_properties.UpdateValue("sdr_model", box != null && box.Model.Length > 0 ? box.Model.Split('(')[0].Trim() : device.Length > 0 ? device : "-");
-            _source_properties.UpdateValue("sdr_firmware", box != null && box.Firmware.Length > 0 ? box.Firmware : detail.Length > 0 ? detail : "-");
-            _source_properties.UpdateValue("sdr_lnb", LnbSupplyText);
-
-            if (_details_open && _settings.GetProfile().HasBoxInfo && now >= _box_next && System.Threading.Interlocked.CompareExchange(ref _box_reading, 1, 0) == 0)
-            {
-                _box_next = now + BoxIntervalMs;
-                SdrBoxInfo reader = _box ?? (_box = new SdrBoxInfo(_settings.SdrAddress));
-                System.Threading.Tasks.Task.Run(() =>
-                {
-                    try { _box_values = reader.Read(); }
-                    catch (Exception ex) { Log.Warning(ex, "WB SDR: SDR details"); }
-                    finally { System.Threading.Interlocked.Exchange(ref _box_reading, 0); }
-                });
-            }
-        }
-
-        private static string Degrees(double value)
-        {
-            return double.IsNaN(value) ? "-" : value.ToString("0") + " °C";
+            if (_rate_since > 0 && radio.samples >= _rate_samples)
+                _rate_msps = (radio.samples - _rate_samples) / ((now - _rate_since) / 1000.0) / 1e6;
+            _rate_since = now;
+            _rate_samples = radio.samples;
         }
 
         private void CloseDetails()
         {
-            _box?.Dispose();
-            _box = null;
-            _box_values = null;
+            CloseMonitor();
             _rate_since = 0;
             _rate_msps = double.NaN;
         }
@@ -1032,6 +956,9 @@ namespace opentuner.MediaSources.WbSdr
                 status.state = 0;
                 RestartSearch(c, status.carrier_offset_hz);
             }
+
+            _locked_now[c] = locked;
+            _on_gpu[c] = status.on_gpu != 0;
 
             if (locked)
             {

@@ -46,6 +46,36 @@ namespace opentuner.Utilities
             set { _db_margin = value; Invalidate(); }
         }
 
+        // A foldable group: an arrow before the title (orange while closed, as on the Expert tab), a click on the title
+        // folds it. null = not foldable.
+        private bool? _fold_open;
+        private int _title_width;
+
+        public event Action TitleClicked;
+
+        [System.ComponentModel.DesignerSerializationVisibility(System.ComponentModel.DesignerSerializationVisibility.Hidden)]
+        public bool? FoldOpen
+        {
+            get { return _fold_open; }
+            set { _fold_open = value; Invalidate(); }
+        }
+
+        private bool OnTitle(Point at) => _fold_open.HasValue && at.Y < Font.Height + 2 && at.X >= 6 && at.X <= _title_width;
+
+        protected override void OnMouseMove(MouseEventArgs e)
+        {
+            base.OnMouseMove(e);
+            if (_fold_open.HasValue)
+                Cursor = OnTitle(e.Location) ? Cursors.Hand : Cursors.Default;
+        }
+
+        protected override void OnMouseDown(MouseEventArgs e)
+        {
+            base.OnMouseDown(e);
+            if (e.Button == MouseButtons.Left && OnTitle(e.Location))
+                TitleClicked?.Invoke();
+        }
+
         protected override void OnPaint(PaintEventArgs e)
         {
 
@@ -74,11 +104,15 @@ namespace opentuner.Utilities
                     c, 2, ButtonBorderStyle.Dashed, c, 2, ButtonBorderStyle.Dashed);
             }
 
-            Rectangle textBounds = new Rectangle(10, 0, (int)textSize.Width + 6, (int)textSize.Height);
+            int arrow = _fold_open.HasValue ? 18 : 0;
+            _title_width = 10 + arrow + (int)textSize.Width + 6;
+            Rectangle textBounds = new Rectangle(10, 0, (int)textSize.Width + 6 + arrow, (int)textSize.Height);
 
             g.FillRectangle(new SolidBrush(this.BackColor), textBounds);
 
-            TextRenderer.DrawText(g, this.Text, textFont, new Point(10, 0), textColor);
+            if (_fold_open.HasValue)
+                TextRenderer.DrawText(g, _fold_open.Value ? "\u25BC" : "\u25B6", textFont, new Point(10, 0), _fold_open.Value ? Color.White : Color.Orange);
+            TextRenderer.DrawText(g, this.Text, textFont, new Point(10 + arrow, 0), textColor);
 
             if (_db_margin.Length > 1)
             {

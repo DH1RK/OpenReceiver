@@ -160,6 +160,35 @@ namespace opentuner.Utilities
                 slider.SetCompactTitleWidth(widest + 4);
         }
 
+        // The whole group folds away by a click on its title; "toggled" gets the new state.
+        public void MakeFoldable(bool open, Action<bool> toggled)
+        {
+            _groupBox.AutoSizeMode = AutoSizeMode.GrowAndShrink;
+            _groupBox.FoldOpen = open;
+            foreach (Control control in _groupBox.Controls)
+                control.Visible = open;
+            _groupBox.TitleClicked += () =>
+            {
+                bool now = _groupBox.FoldOpen != true;
+                _groupBox.FoldOpen = now;
+                foreach (Control control in _groupBox.Controls)
+                    control.Visible = now;
+                toggled?.Invoke(now);
+            };
+        }
+
+        // an own control below the items, as wide as the group
+        public void AddControl(Control control)
+        {
+            int bottom = 22;
+            foreach (Control other in _groupBox.Controls)
+                bottom = Math.Max(bottom, other.Bottom);
+            control.Location = new System.Drawing.Point(5, bottom + 2);
+            control.Width = Math.Max(60, _groupBox.Width - 10);
+            control.Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right;
+            _groupBox.Controls.Add(control);
+        }
+
         // A foldable block: what is added after this belongs to it and is hidden while it is closed (orange arrow, as on
         // the Expert tab). Only as the last block of a group.
         public void AddFold(string Title, bool Open, Action<bool> Toggled)
