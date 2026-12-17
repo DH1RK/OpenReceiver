@@ -269,7 +269,7 @@ namespace opentuner.MediaSources.WbSdr
                 {
                     _tsinfo_views[tuner]?.SetService(ts_status.ServiceName, ts_status.ServiceProvider);
                     _null_percent[tuner] = (int)ts_status.NullPacketsPerc;
-                });
+                }, "tuner " + (tuner + 1));
                 _ts_threads[c].RegisterTSConsumer(_ts_parsers[c].parser_ts_data_queue);
                 new Thread(_ts_parsers[c].worker_thread) { IsBackground = true }.Start();
             }

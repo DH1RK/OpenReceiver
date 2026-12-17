@@ -6,8 +6,8 @@ using opentuner.MediaSources;
 namespace opentuner.Utilities
 {
     // The state of the stream at the top right of its video (#385): "OK" in green, else the TS errors of the last seconds in
-    // yellow (lost packets, scrambled) or red (bad packets, lost sync, overflow). Only while the tuner is locked, in the size of the settings.
-    // A small opaque field, so Windows draws the text as sharp as in the info line; mouse clicks go through to the video.
+    // yellow (lost packets, scrambled, audio PTS jumps) or red (bad packets, lost sync, overflow, audio missing or off). Only while the tuner is locked, in the size of the settings.
+    // A small opaque field, so Windows draws the text as sharp as in the info line; mouse clicks go through to the video while it says "OK".
     public sealed class VideoStateOverlay : Control
     {
         private const int Margin_ = 3;
@@ -17,6 +17,8 @@ namespace opentuner.Utilities
         private readonly Control _video;
         private readonly MainSettings _settings;
         private string _text = "";
+        private string _explanation = "";
+        private readonly ToolTip _tips = new ToolTip { ShowAlways = true, AutoPopDelay = 30000 };
         private Color _color = Color.LimeGreen;
         private int _font_size;
 
@@ -47,25 +49,38 @@ namespace opentuner.Utilities
         public void UpdateData(OTSourceData data)
         {
             string text = "";
+            string explanation = "";
             Color color = Color.LimeGreen;
 
             if (data.demod_locked)
             {
-                text = TSHealth.Describe(new TSHealthCounts
+                var counts = new TSHealthCounts
                 {
                     Continuity = data.ts_cc_errors,
                     Transport = data.ts_tei_errors,
                     Sync = data.ts_sync_losses,
                     Overflow = data.ts_buffer_overflows,
-                    Scrambled = data.ts_scrambled
-                });
+                    Scrambled = data.ts_scrambled,
+                    AudioContinuity = data.ts_audio_cc_errors,
+                    AudioPtsJumps = data.ts_audio_pts_jumps,
+                    AudioGaps = data.ts_audio_gaps,
+                    AudioState = data.ts_audio_state
+                };
+                text = TSHealth.Describe(counts);
+                explanation = TSHealth.Explain(counts);
 
-                if (data.ts_tei_errors > 0 || data.ts_sync_losses > 0 || data.ts_buffer_overflows > 0)
+                if (data.ts_tei_errors > 0 || data.ts_sync_losses > 0 || data.ts_buffer_overflows > 0 || !string.IsNullOrEmpty(data.ts_audio_state))
                     color = Color.OrangeRed;
                 else if (text.Length > 0)
                     color = Color.Gold;
                 else
                     text = "OK";
+            }
+
+            if (explanation != _explanation)
+            {
+                _explanation = explanation;
+                _tips.SetToolTip(this, explanation);
             }
 
             int font_size = Math.Max(8, Math.Min(24, _settings.video_state_font));
@@ -111,7 +126,7 @@ namespace opentuner.Utilities
 
         protected override void WndProc(ref Message m)
         {
-            if (m.Msg == WM_NCHITTEST)
+            if (m.Msg == WM_NCHITTEST && _explanation.Length == 0)     // with errors the mouse stays here for the hover text
             {
                 m.Result = HTTRANSPARENT;
                 return;

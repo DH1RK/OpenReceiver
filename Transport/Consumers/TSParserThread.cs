@@ -46,6 +46,8 @@ namespace opentuner
         private readonly EitReader _guide = new EitReader();
         public GuideText Guide { get { return _guide.Current; } }
 
+        private readonly AudioWatch _audio;     // faults of the sound (#384)
+
         // Last continuity counter seen per PID, -1 = none yet.
         private readonly sbyte[] _last_cc = CreateLastCc();
 
@@ -71,7 +73,7 @@ namespace opentuner
                 return;
             }
 
-            Log.Warning("TS continuity error: PID 0x" + pid.ToString("X4") + " expected " + expected + " got " + found +
+            Log.Warning(Analyzer.LogName + ": TS continuity error, PID 0x" + pid.ToString("X4") + " expected " + expected + " got " + found +
                         (_cc_log_suppressed > 0 ? " (+" + _cc_log_suppressed + " more since the last line)" : ""));
             _last_cc_log_ms = now;
             _cc_log_suppressed = 0;
@@ -95,6 +97,7 @@ namespace opentuner
             if (!discontinuity && last >= 0 && cc != last && cc != ((last + 1) & 0x0F))
             {
                 Health.AddContinuityError();
+                _audio.OnContinuityError(pid);
                 _start_diag.OnContinuityError();
                 LogContinuityError(pid, (last + 1) & 0x0F, cc);
             }
@@ -113,6 +116,7 @@ namespace opentuner
             ts_data_callback = _ts_data_callback;
             Analyzer.LogName = diag_name;
             _start_diag = new TsStartDiag(diag_name, Analyzer);
+            _audio = new AudioWatch(Health, Analyzer);
         }
 
         public void worker_thread()
@@ -187,6 +191,7 @@ namespace opentuner
                             }
 
                             Analyzer.AddPacket(ts_packet, ts_pid);   // "TS Info" tab: packets by category
+                            _audio.OnPacket(ts_packet, ts_pid);
 
                             UInt32 ts_adaption_field_flag = (UInt32)(ts_packet[3] & 0x20) >> 5;
 
@@ -300,6 +305,7 @@ namespace opentuner
                                     prevServiceProvider = service_provider;
 
                                     Health.Reset();
+                                    _audio.Reset();
                                     _guide.Reset();
                                     Analyzer.ForgetServices();
                                     Analyzer.ResetStats();

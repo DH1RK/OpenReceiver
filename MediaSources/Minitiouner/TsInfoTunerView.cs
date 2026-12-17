@@ -19,6 +19,10 @@ namespace opentuner.MediaSources.Minitiouner
         private readonly Timer _timer = new Timer();
 
         private readonly FlowLayoutPanel _service_row = new FlowLayoutPanel();
+        private const string ErrorHelp = "TS errors of the last 10 s. CC = TS packets lost (ACC = of these in the audio), TEI = packet flagged uncorrectable, SYNC = TS sync lost, BUF = a consumer was too slow, ENC = scrambled. " +
+                                         "Audio: AN = no audio, AL = audio late, AD = audio drift, AG = audio gaps, AP = audio PTS jumps";
+        private readonly ToolTip _error_tips = new ToolTip();
+        private string _error_explanation = "";
         private readonly Label _service_value = new Label();    // the callsign, bold
         private readonly Label _provider_value = new Label();
         private readonly BitrateChartControl _chart = new BitrateChartControl();
@@ -62,12 +66,12 @@ namespace opentuner.MediaSources.Minitiouner
             _group.Font = new Font("Segoe UI Semibold", 10F, FontStyle.Regular, GraphicsUnit.Point, (byte)0);
             _group.Padding = new Padding(8, 7, 8, 8);
 
-            var tips = new ToolTip();
+            var tips = _error_tips;
             tips.ShowAlways = true;
 
             // Docking is evaluated last-added first, so the controls are added bottom to top.
             ConfigureValueLabel(_error_label, DockStyle.Top, "TS err:  -");
-            tips.SetToolTip(_error_label, "TS errors of the last 10 s: CC = continuity counter jumped (packets lost), TEI = packet flagged uncorrectable by the demodulator, SYNC = TS sync lost, BUF = a consumer was too slow and bytes were dropped, ENC = scrambled packets");
+            tips.SetToolTip(_error_label, ErrorHelp);
             _group.Controls.Add(_error_label);
 
             _group.Controls.Add(TitleLabel("TS err"));
@@ -476,7 +480,14 @@ namespace opentuner.MediaSources.Minitiouner
 
             _chip_label.Text = "chip TS bitrate:  " + Kbps(_chip_kbps);
 
-            string errors = TSHealth.Describe(parser.Health.Get());
+            TSHealthCounts counts = parser.Health.Get();
+            string errors = TSHealth.Describe(counts);
+            string explanation = TSHealth.Explain(counts);
+            if (explanation != _error_explanation)
+            {
+                _error_explanation = explanation;
+                _error_tips.SetToolTip(_error_label, explanation.Length > 0 ? explanation : ErrorHelp);
+            }
             _error_label.Text = "TS err:  " + (errors == "" ? "none" : errors);
         }
     }
