@@ -42,8 +42,11 @@ namespace opentuner.ExtraFeatures.BATCSpectrum
         const double UnitsPerDb = 65536.0 * 0.052778;
         private double vertical_gain = 1.0;
 
-        private void SetRangeDb(double range_db)
+        private bool range_fixed;       // "Fixed height" of the source (#348), else the height follows the strongest signal
+
+        private void SetRangeDb(double range_db, bool fixed_height)
         {
+            range_fixed = fixed_height;
             double full_range_db = (255.0 * 255.0 - FloorUnits) / UnitsPerDb;       // what the display showed before (15.6 dB)
             vertical_gain = range_db >= 1 ? full_range_db / range_db : 1.0;
             shown_gain = vertical_gain;
@@ -59,7 +62,7 @@ namespace opentuner.ExtraFeatures.BATCSpectrum
 
         private void FollowPeak(UInt16[] fft_data, int spectrum_h)
         {
-            if (height <= 0 || spectrum_h <= 0)
+            if (range_fixed || height <= 0 || spectrum_h <= 0)
             {
                 shown_gain = vertical_gain;
                 shown_floor = 0;
@@ -75,6 +78,40 @@ namespace opentuner.ExtraFeatures.BATCSpectrum
             shown_floor = spectrum_h * FloorAt;
             double peak_y = Math.Max(spectrum_h * PeakAt, TopRowCentre + TunerMarker.NumberDiameter / 2f + 4);
             shown_gain = Math.Max(spectrum_h * 0.2, shown_floor - peak_y) / (HeightScale * Math.Max(1.0, (peak_units - FloorUnits) / 255.0));
+        }
+
+        // The horizontal grid in dB relative to the beacon (#348): a line at every step above and below it, labelled at the right
+        // edge. False without a beacon level or for a source that shows no dBb: then the plain grid is drawn.
+        private bool DrawBeaconGrid(Pen grid_pen, float spectrum_w)
+        {
+            int beacon = sigs.beacon_strength;
+            if (!setup.ShowDbb || beacon <= 0)
+                return false;
+
+            float pixels_per_db = YOf(beacon / 255.0) - YOf((beacon + UnitsPerDb) / 255.0);
+            if (pixels_per_db <= 0)
+                return false;
+            int step = new[] { 1, 2, 3, 5 }.FirstOrDefault(s => s * pixels_per_db >= 20);
+            if (step == 0)
+                step = 10;
+
+            float bottom = height - bandplan_height - 6;
+            using (var beacon_pen = new Pen(Color.FromArgb(120, 190, 220, 240)))
+            using (var font = new Font("Segoe UI", 8))
+            using (var format = new StringFormat { Alignment = StringAlignment.Far, LineAlignment = StringAlignment.Far })
+            {
+                for (int db = -60; db <= 60; db += 1)
+                {
+                    if (db % step != 0)
+                        continue;
+                    float y = YOf((beacon + db * UnitsPerDb) / 255.0);
+                    if (y < 30 || y > bottom)       // the frequencies and the icon at the top, the bandplan at the bottom
+                        continue;
+                    tmp.DrawLine(db == 0 ? beacon_pen : grid_pen, 0, y, spectrum_w, y);
+                    tmp.DrawString(db == 0 ? "0 dBb" : db.ToString("+0;-0"), font, Brushes.LightGray, new PointF(spectrum_w - 3, y + 1), format);
+                }
+            }
+            return true;
         }
 
         // y position of a spectrum value (given in units / 255, 0 to 255)
@@ -249,7 +286,7 @@ namespace opentuner.ExtraFeatures.BATCSpectrum
             start_setup_setting = spectrumSettings.spectrumSetup;
             setup = MakeSetup(EffectiveSetup(start_setup_setting));
             FallbackSetup = MakeFallback();
-            SetRangeDb(spectrumSettings.RangeFor(setup.Mode));
+            SetRangeDb(spectrumSettings.RangeFor(setup.Mode), spectrumSettings.RangeFixedFor(setup.Mode));
             web_socket = setup.CreateFeed();
 
             sigs = new signal(list_lock);
@@ -826,7 +863,7 @@ namespace opentuner.ExtraFeatures.BATCSpectrum
 
             bool same_source = setup.SameSourceAs(new_setup);
             setup = new_setup;
-            SetRangeDb(spectrumSettings.RangeFor(setup.Mode));      // the range of the source that is shown (#241)
+            SetRangeDb(spectrumSettings.RangeFor(setup.Mode), spectrumSettings.RangeFixedFor(setup.Mode));      // the range of the source that is shown (#241)
             if (sigs != null)
             {
                 sigs.ExternalSource = setup.External;
@@ -1040,8 +1077,9 @@ namespace opentuner.ExtraFeatures.BATCSpectrum
                     }
                 }
 
-                for (int row = 1; row < 8; row++)
-                    tmp.DrawLine(grid_pen, 0, height * row / 8f, spectrum_w, height * row / 8f);
+                if (!DrawBeaconGrid(grid_pen, spectrum_w))
+                    for (int row = 1; row < 8; row++)
+                        tmp.DrawLine(grid_pen, 0, height * row / 8f, spectrum_w, height * row / 8f);
             }
 
             //tmp.DrawPolygon(greenpen, points);
