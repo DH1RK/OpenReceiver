@@ -1593,7 +1593,7 @@ namespace opentuner
                         menu.Items.Add(new ToolStripSeparator());
 
                     if (videoSource.TryGetLastTune(video_nr, out _, out _))
-                        menu.Items.Add(new ToolStripMenuItem("Retune", null, (s, ev) => RetuneTuner(video_nr)));
+                        menu.Items.Add(new ToolStripMenuItem("Retune", null, (s, ev) => RetuneTuner(video_nr)) { ShortcutKeyDisplayString = "R" });
                     var mute_item = new ToolStripMenuItem(muted.Value ? "Unmute this stream" : "Mute this stream", null, (s, ev) => ToggleMuteAndShow(video_nr));
                     mute_item.ShortcutKeyDisplayString = "M";
                     menu.Items.Add(mute_item);
@@ -1602,14 +1602,16 @@ namespace opentuner
                     // (greyed out when the player can't pan, VLC)
                     int balance = videoSource.GetBalance(video_nr);
                     bool can_balance = videoSource.SupportsBalance(video_nr);
-                    menu.Items.Add(new ToolStripMenuItem("Audio left", null, (s, ev) => SetVideoBalance(video_nr, AudioBalance.Left)) { ShortcutKeyDisplayString = "L", Checked = can_balance && balance == AudioBalance.Left, Enabled = can_balance });
-                    menu.Items.Add(new ToolStripMenuItem("Audio centre", null, (s, ev) => SetVideoBalance(video_nr, AudioBalance.Centre)) { ShortcutKeyDisplayString = "C", Checked = can_balance && balance == AudioBalance.Centre, Enabled = can_balance });
-                    menu.Items.Add(new ToolStripMenuItem("Audio right", null, (s, ev) => SetVideoBalance(video_nr, AudioBalance.Right)) { ShortcutKeyDisplayString = "R", Checked = can_balance && balance == AudioBalance.Right, Enabled = can_balance });
+                    menu.Items.Add(new ToolStripMenuItem("Audio left", null, (s, ev) => SetVideoBalance(video_nr, AudioBalance.Left)) { ShortcutKeyDisplayString = "\u2190", Checked = can_balance && balance == AudioBalance.Left, Enabled = can_balance });
+                    menu.Items.Add(new ToolStripMenuItem("Audio centre", null, (s, ev) => SetVideoBalance(video_nr, AudioBalance.Centre)) { ShortcutKeyDisplayString = "\u2193", Checked = can_balance && balance == AudioBalance.Centre, Enabled = can_balance });
+                    menu.Items.Add(new ToolStripMenuItem("Audio right", null, (s, ev) => SetVideoBalance(video_nr, AudioBalance.Right)) { ShortcutKeyDisplayString = "\u2192", Checked = can_balance && balance == AudioBalance.Right, Enabled = can_balance });
 
                     if (videoSource.GetVideoSourceCount() > 1)
                     {
                         menu.Items.Add("Audio only this stream", null, (s, ev) => SetAudioOnly(video_nr));
                         menu.Items.Add("Mute all streams", null, (s, ev) => SetAudioOnly(-1));
+                        menu.Items.Add("Audio centre on all streams", null, (s, ev) => CentreAllAudio());
+                        menu.Items.Add(new ToolStripMenuItem("Volume " + _settings.audio_all_volume + " % on all streams (AUD)", null, (s, ev) => SetAllVolumes(_settings.audio_all_volume)) { ShortcutKeyDisplayString = "\u2191" });
                     }
                 }
 
@@ -1761,6 +1763,9 @@ namespace opentuner
                 case InfoLineItem.Mute:
                     VideoKey(Keys.M, video_nr);
                     break;
+                case InfoLineItem.Balance:
+                    SetVideoBalance(video_nr, AudioBalance.Centre);
+                    break;
                 case InfoLineItem.Text:
                     ToggleStationText(video_nr);
                     break;
@@ -1828,14 +1833,15 @@ namespace opentuner
         }
 
         // The keys of a video: U = UDP stream, Shift+U = steady stream, Shift+R = recording, M = mute, S = stop decoder (same as the buttons of the Properties group),
-        // L / C / R = audio left / centre / right (#257, the balance of this tuner), T = the station's text on / off (#341),
+        // R = retune, the arrow keys left / down / right = audio left / centre / right (#257, the balance of this tuner),
+        // arrow up = the volume "All tuners" of the AUD window on every tuner, muted ones stay muted, T = the station's text on / off (#341),
         // N = notch the channel of this tuner (the spectrum leaves it out and its tuners stop, #337).
         private static bool IsVideoKey(Keys key)
         {
             switch (key)
             {
                 case Keys.U: case Keys.U | Keys.Shift: case Keys.R | Keys.Shift: case Keys.M: case Keys.S:
-                case Keys.L: case Keys.C: case Keys.R: case Keys.T: case Keys.N:
+                case Keys.Up: case Keys.Left: case Keys.Down: case Keys.Right: case Keys.R: case Keys.T: case Keys.N:
                     return true;
             }
 
@@ -1852,9 +1858,11 @@ namespace opentuner
                 case Keys.S: StopDecoder(video_nr); break;
                 case Keys.N: batc_spectrum?.ToggleNotchOfTuner(video_nr); break;
                 case Keys.T: ToggleStationText(video_nr); break;
-                case Keys.L: SetVideoBalance(video_nr, AudioBalance.Left); break;
-                case Keys.C: SetVideoBalance(video_nr, AudioBalance.Centre); break;
-                case Keys.R: SetVideoBalance(video_nr, AudioBalance.Right); break;
+                case Keys.Up: SetAllVolumes(_settings.audio_all_volume); break;
+                case Keys.Left: SetVideoBalance(video_nr, AudioBalance.Left); break;
+                case Keys.Down: SetVideoBalance(video_nr, AudioBalance.Centre); break;
+                case Keys.Right: SetVideoBalance(video_nr, AudioBalance.Right); break;
+                case Keys.R: RetuneTuner(video_nr); break;
                 case Keys.M:
                     if (videoSource != null && videoSource.IsMuted(video_nr).HasValue)
                         ToggleMuteAndShow(video_nr);
@@ -1864,7 +1872,17 @@ namespace opentuner
             }
         }
 
-        // The audio balance of this video's tuner: the key L / C / R, the right click menu (#257). The slider of the Properties follows.
+        // every tuner that is off centre back to the centre (players that can't pan stay as they are)
+        private void CentreAllAudio()
+        {
+            for (int device = 0; device < videoSource.GetVideoSourceCount(); device++)
+            {
+                if (videoSource.SupportsBalance(device) && videoSource.GetBalance(device) != AudioBalance.Centre)
+                    SetVideoBalance(device, AudioBalance.Centre);
+            }
+        }
+
+        // The audio balance of this video's tuner: the arrow keys, the right click menu (#257). The slider of the Properties follows.
         private void SetVideoBalance(int video_nr, int balance)
         {
             if (videoSource == null || video_nr < 0 || video_nr >= videoSource.GetVideoSourceCount())
@@ -1884,7 +1902,7 @@ namespace opentuner
                 info_display[video_nr].SetBalance(videoSource.GetBalance(video_nr));
         }
 
-        // U, Shift+U, Shift+R, M, S, L, C or R with the mouse over a video act on that video (not while typing in a text field).
+        // U, Shift+U, Shift+R, M, S, R or an arrow key with the mouse over a video act on that video (not while typing in a text field).
         // The layout keys: B = show that video large with the others below, X = only that video (X-large), G = all videos (grid, the sizes as they were), Shift+G = grid reset (equal sizes).
         protected override bool ProcessCmdKey(ref Message msg, Keys keyData)
         {
