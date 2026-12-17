@@ -49,9 +49,29 @@ namespace opentuner
 
         public static float NumberDiameter => BaseNumberDiameter * Scale;
 
+        // Behind the number of a hardware tuner among the tuners of an SDR (mixed tuners, #408): a dark grey square
+        public static readonly Color HardwareSquare = Color.FromArgb(105, 105, 105);
+
+        // The number of a tuner on the coloured stripe of its tile (tuner bar, tuner picker): a hardware tuner has a dark grey
+        // stripe with a circle in its colour
+        public static void DrawStripe(Graphics g, Rectangle stripe, Color colour, bool hardware)
+        {
+            using (var back = new SolidBrush(hardware ? HardwareSquare : colour))
+                g.FillRectangle(back, stripe);
+            if (!hardware)
+                return;
+
+            SmoothingMode old_smoothing = g.SmoothingMode;
+            g.SmoothingMode = SmoothingMode.AntiAlias;
+            int diameter = Math.Min(stripe.Width - 2, stripe.Height - 2);
+            using (var disc = new SolidBrush(colour))
+                g.FillEllipse(disc, stripe.X + (stripe.Width - diameter) / 2f, stripe.Y + (stripe.Height - diameter) / 2f, diameter, diameter);
+            g.SmoothingMode = old_smoothing;
+        }
+
         // the number of the receiver in a framed circle around this point (the place is worked out by the spectrum: in the lower third
         // below the text of the signals, receivers on the same signal side by side)
-        public static void DrawNumber(Graphics g, int tuner, PointF centre, bool emphasised = true, Color? instead = null)
+        public static void DrawNumber(Graphics g, int tuner, PointF centre, bool emphasised = true, Color? instead = null, bool hardware = false)
         {
             Color colour = instead ?? ColorOf(tuner);     // orange while the automatic waits for the lock
             SmoothingMode old_smoothing = g.SmoothingMode;
@@ -66,6 +86,12 @@ namespace opentuner
                 using (var font = new Font("Segoe UI Semibold", 11f * Scale, FontStyle.Bold, GraphicsUnit.Pixel))
                 using (var digits = new GraphicsPath())
                 {
+                    if (hardware)
+                    {
+                        RectangleF square = RectangleF.Inflate(circle, 3f * Scale, 3f * Scale);
+                        using (var back = new SolidBrush(HardwareSquare))
+                            g.FillRectangle(back, square);
+                    }
                     g.FillEllipse(disc, circle);
                     if (emphasised)         // the light frame only while the mouse is over the mark (#291)
                         g.DrawEllipse(frame, circle);

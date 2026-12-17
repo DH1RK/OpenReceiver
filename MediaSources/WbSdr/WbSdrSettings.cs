@@ -31,6 +31,9 @@ namespace opentuner.MediaSources.WbSdr
         public int TunerCount = 4;                  // 1 .. 12 tuners (#337), from the next connect on
         // ticked: a chosen number of video fields stays, the automatics take no more tuners than that
         public bool LockVideoGrid = false;
+        // MiniTiouner / PicoTuner tuners in the places of tuners of the SDR (#408), from the next connect on
+        public int HardwareTuners = 0;              // 0 none, 1 they get the first tuner numbers, 2 the last ones
+        public int HardwareTunerCount = 2;          // how many places they take at most
 
         // the lists below have a place for every possible tuner (Normalize() fills up those of an older file)
         public const int MaxTuners = 12;
@@ -88,6 +91,9 @@ namespace opentuner.MediaSources.WbSdr
             if (TunerCount < 1 || TunerCount > MaxTuners)
                 TunerCount = 4;
             TunerCount = Math.Min(TunerCount, profile.MaxTuners);   // what fits into the window of the radio
+            if (HardwareTuners < 0 || HardwareTuners > 2)
+                HardwareTuners = 0;
+            HardwareTunerCount = Math.Max(1, Math.Min(MaxTuners - 1, HardwareTunerCount));
             SampleRateMsps = Math.Min(SampleRateMsps, profile.MaxRate);
             if (Gain < 0 && !profile.AllowAutomaticGain)
                 Gain = profile.DefaultGain;

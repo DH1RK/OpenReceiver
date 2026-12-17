@@ -47,7 +47,7 @@ namespace opentuner.MediaSources.WbSdr
         private bool _synced;       // the controls were set from the state of the receiver once
         private int _opening_gain;  // what Cancel goes back to (-1 = automatic)
 
-        public WbSdrLiveForm(Func<int, bool> setGain, int tuners, bool allowAutomaticGain = true)
+        public WbSdrLiveForm(Func<int, bool> setGain, int first_number, int tuners, bool allowAutomaticGain = true)
         {
             _setGain = setGain;
 
@@ -97,7 +97,7 @@ namespace opentuner.MediaSources.WbSdr
             _merTuner.DropDownStyle = ComboBoxStyle.DropDownList;
             _merTuner.Width = 120;
             for (int tuner = 1; tuner <= tuners; tuner++)
-                _merTuner.Items.Add("Tuner " + tuner);
+                _merTuner.Items.Add("Tuner " + (first_number + tuner));
             _merTuner.SelectedIndex = 0;
             _merTuner.SelectedIndexChanged += (sender, e) => ResetMer();
             var buttonReset = new Button { Text = "Reset", AutoSize = true, Anchor = AnchorStyles.Top | AnchorStyles.Right };

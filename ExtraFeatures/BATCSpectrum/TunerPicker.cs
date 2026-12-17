@@ -13,6 +13,7 @@ namespace opentuner.ExtraFeatures.BATCSpectrum
         public struct Tile
         {
             public bool Free, Locked, Selected;
+            public bool Hardware;    // mixed tuners (#408): MiniTiouner / PicoTuner
             public string Line1, Line2;
             public string Mark;      // "H" tuned by hand, "S" scanning
         }
@@ -113,8 +114,7 @@ namespace opentuner.ExtraFeatures.BATCSpectrum
 
                 using (var back = new SolidBrush(i == _hover ? Color.FromArgb(95, 105, 115) : Color.FromArgb(63, 70, 76)))
                     g.FillRectangle(back, area);
-                using (var stripe = new SolidBrush(tile.Free ? Color.Gray : color))
-                    g.FillRectangle(stripe, area.X, area.Y, 24, area.Height);
+                TunerMarker.DrawStripe(g, new Rectangle(area.X, area.Y, 24, area.Height), tile.Free ? Color.Gray : color, tile.Hardware);
                 if (tile.Selected)
                 {
                     using (var frame = new Pen(Color.White, 2f))
