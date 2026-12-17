@@ -177,6 +177,7 @@ namespace opentuner.MediaSources.Minitiouner
             bitrate_header.Controls.Add(bitrate_title);
             bitrate_title.BringToFront();
             _group.Controls.Add(bitrate_header);
+            MakeFoldable(title + ": TS bitrate chart", bitrate_title, new Control[] { show_row, _chart, _scale_label }, reset_ts);
 
             _service_row.Dock = DockStyle.Top;
             _service_row.Height = 26;
@@ -238,12 +239,51 @@ namespace opentuner.MediaSources.Minitiouner
             label.TextAlign = ContentAlignment.MiddleLeft;
         }
 
+        private readonly System.Collections.Generic.HashSet<Control> _folded = new System.Collections.Generic.HashSet<Control>();
+
+        // The header gets an arrow and folds what belongs to it away, as on the Expert tab (#414). Open is the normal state,
+        // so the saved list (the one of the Expert tab) has the closed ones.
+        private void MakeFoldable(string key, Label header, Control[] content, Control button)
+        {
+            bool open = !ExpertTunerView.OpenSections.Contains(key);
+
+            void Apply()
+            {
+                foreach (Control control in content)
+                {
+                    control.Visible = open;
+                    if (open)
+                        _folded.Remove(control);
+                    else
+                        _folded.Add(control);
+                }
+                button.Visible = open;
+                header.Invalidate();
+                FitHeight();
+            }
+
+            // the arrow is painted, so that it keeps its colour: orange while something is folded away
+            header.Padding = new Padding(18, 0, 0, 0);
+            header.Paint += (s, e) => TextRenderer.DrawText(e.Graphics, open ? "\u25BC" : "\u25B6", header.Font,
+                new Rectangle(0, 0, 18, header.Height), open ? Color.White : Color.Orange, TextFormatFlags.Left | TextFormatFlags.Bottom);
+            header.Cursor = Cursors.Hand;
+            header.Click += (s, e) =>
+            {
+                open = !open;
+                ExpertTunerView.OpenSections.Remove(key);
+                if (!open)
+                    ExpertTunerView.OpenSections.Add(key);
+                Apply();
+            };
+            Apply();
+        }
+
         private void FitHeight()
         {
             int height = _group.Padding.Vertical + 24;
             foreach (Control child in _group.Controls)
             {
-                if (child.Dock == DockStyle.Top)
+                if (child.Dock == DockStyle.Top && !_folded.Contains(child))     // not Visible: false while the tab is hidden
                     height += child.Height;
             }
 
