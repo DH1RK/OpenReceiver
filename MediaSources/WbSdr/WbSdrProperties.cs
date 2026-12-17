@@ -1160,6 +1160,9 @@ namespace opentuner.MediaSources.WbSdr
             source_data.frequency = _frequency[c];
             source_data.symbol_rate = (int)_symbol_rate[c];
             source_data.demod_locked = locked;
+            // the red "M" and "P" of the info line: the "Special" tab of the tuner is not on its defaults
+            source_data.fec_manual = _settings.DvbMode != null && _settings.DvbMode.Length > c && (_settings.DvbMode[c] == 1 || _settings.DvbMode[c] == 2);
+            source_data.pid_manual = _settings.PidAuto != null && _settings.PidAuto.Length > c && !_settings.PidAuto[c];
             source_data.demode_state = state;
             source_data.mer = mer;
             source_data.db_margin = margin;
