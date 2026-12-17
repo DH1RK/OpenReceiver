@@ -132,7 +132,7 @@ namespace opentuner.Utilities
             _UDPStreamButton = MakeButton("UDP", "Start/stop UDP stream (key U with the mouse over the video)", 2, top);
             _UDPStreamButton.Click += _UDPStreamButton_Click;
 
-            _RecordButton = MakeButton("REC", "Start/stop recording the TS stream (key R with the mouse over the video)", 1, top);
+            _RecordButton = MakeButton("REC", "Start/stop recording the TS stream (key Shift+R with the mouse over the video)", 1, top);
             _RecordButton.Click += _RecordButton_Click;
 
             if (_showStopTS)
