@@ -78,6 +78,8 @@ namespace opentuner
         public bool[] mediaplayer_windowed = { false, false, false, false };
         public string[] streamer_udp_hosts = { "127.0.0.1", "127.0.0.1", "127.0.0.1", "127.0.0.1" };
         public int[] streamer_udp_ports = { 5000, 5001, 5002, 5003 };
+        // one output for all tuners (#386): every tuner has the same target and only one streams at a time, the last one switched on
+        public bool streamer_udp_exclusive = false;
 
         // Steady UDP stream per player: the stream is on from the start and stays on when the signal is lost or the
         // tuner is stopped (Stop TS); data is sent only while a signal is received. Switch it off by hand with the UDP

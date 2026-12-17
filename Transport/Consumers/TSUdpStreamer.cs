@@ -39,8 +39,8 @@ namespace opentuner
 
         bool streaming = false;
 
-        string udp_address = "";
-        int udp_port = 0;
+        // where the stream goes; can be changed while running (Main Settings)
+        private volatile IPEndPoint _target;
 
         private bool _running = false;
         private Thread _StreamThread = null;
@@ -52,9 +52,8 @@ namespace opentuner
 
         public TSUdpStreamer(string udp_address, int udp_port, int Id, OTSource TSSource)
         {
-            this.udp_address = udp_address;
-            this.udp_port = udp_port;
             this._id = Id;
+            SetTarget(udp_address, udp_port);
 
             // register for TS Stream
             TSSource.RegisterTSConsumer(Id, ts_data_queue);
@@ -64,6 +63,14 @@ namespace opentuner
             _StreamThread = new Thread(worker_thread);
             _StreamThread.IsBackground = true;
             _StreamThread.Start();
+        }
+
+        public void SetTarget(string udp_address, int udp_port)
+        {
+            if (IPAddress.TryParse(udp_address, out IPAddress address) && udp_port > 0 && udp_port <= 65535)
+                _target = new IPEndPoint(address, udp_port);
+            else
+                Log.Warning("UDP stream " + (_id + 1) + ": not a usable target: " + udp_address + ":" + udp_port);
         }
 
         public void Close()
@@ -79,10 +86,6 @@ namespace opentuner
             _running = true;
             // Create a UDP client to send data to VLC
             UdpClient udpClient = new UdpClient();
-
-            // Set the destination IP address and port of VLC
-            IPAddress vlcIpAddress = IPAddress.Parse(udp_address); // replace with the actual IP address of VLC
-            int vlcPort = udp_port;
 
             bool ts_sync = false;
 
@@ -151,7 +154,9 @@ namespace opentuner
                             }
                         }
 
-                        udpClient.Send(dt, count, new IPEndPoint(vlcIpAddress, vlcPort));
+                        IPEndPoint target = _target;
+                        if (target != null)
+                            udpClient.Send(dt, count, target);
                     }
                     else  // streaming but not enough data yet
                     {
