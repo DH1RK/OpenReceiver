@@ -39,9 +39,38 @@ namespace opentuner.MediaPlayers.VLC
             videoView = VideoView;
         }
 
+        // The warnings and errors of LibVLC in our log (#412): a message that repeats (only its numbers differ) is written once
+        // in 10 s, with the number of the ones left out.
+        private readonly Dictionary<string, (DateTime Written, int Skipped)> _vlc_messages = new Dictionary<string, (DateTime, int)>();
+
         private void LibVLC_Log(object sender, LogEventArgs e)
         {
-            //Log.Information("VLCMediaPlayer: " + e.FormattedLog);
+            if (e.Level != LogLevel.Warning && e.Level != LogLevel.Error)
+                return;
+
+            string text = e.Module + ": " + e.Message;
+            string key = System.Text.RegularExpressions.Regex.Replace(text, "[0-9]+", "#");
+            int skipped = 0;
+            lock (_vlc_messages)        // called by the threads of LibVLC
+            {
+                DateTime now = DateTime.UtcNow;
+                if (_vlc_messages.TryGetValue(key, out var seen))
+                {
+                    if ((now - seen.Written).TotalSeconds < 10)
+                    {
+                        _vlc_messages[key] = (seen.Written, seen.Skipped + 1);
+                        return;
+                    }
+                    skipped = seen.Skipped;
+                }
+                else if (_vlc_messages.Count >= 200)
+                    _vlc_messages.Clear();
+
+                _vlc_messages[key] = (now, 0);
+            }
+
+            Log.Information("VLC: tuner " + (_id + 1) + " " + (e.Level == LogLevel.Error ? "error " : "warning ") + text
+                + (skipped > 0 ? " (" + skipped + " more like it before)" : ""));
         }
 
         public override string GetName()

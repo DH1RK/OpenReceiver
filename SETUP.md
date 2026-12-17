@@ -10,6 +10,9 @@ That is all for the players FFMPEG (FlyleafLib, the default), VLC and MPV: the z
 the FFmpeg shared libraries (folder `ffmpeg\` next to `OpenReceiver.exe`), the VLC libraries
 (folder `libvlc\`) and `libmpv-2.dll` (next to `OpenReceiver.exe`). Nothing else has to be downloaded.
 
+For **AV1** stations take MPV or FFMPEG (Main Settings, per tuner group): with VLC the picture can freeze and the
+player can hang when it is stopped.
+
 If OpenReceiver shows the playback setup dialog at the first start (the default paths point to folders
 that only exist on the developer's PC), choose "Skip for now": the files of the zip are used then.
 
