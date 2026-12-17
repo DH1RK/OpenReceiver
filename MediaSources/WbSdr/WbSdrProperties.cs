@@ -990,6 +990,29 @@ namespace opentuner.MediaSources.WbSdr
             UpdateRadio();
         }
 
+        // The receiver searches the carrier beyond the channel: when the signal of a tuner ends (or on an empty channel) it can lock
+        // on the next one, seen 500 kHz away with 333 kS. Normal offsets are a few kHz; narrow signals get 50 kHz for the LNB drift.
+        private bool IsNeighbourLock(int c, double carrier_offset_hz) =>
+            _symbol_rate[c] > 0 && Math.Abs(carrier_offset_hz) > Math.Max(_symbol_rate[c] * 1000.0 / 2, 50000);
+
+        private readonly DateTime[] _search_restarted = new DateTime[MaxTuners];
+        private readonly DateTime[] _neighbour_logged = new DateTime[MaxTuners];
+
+        private void RestartSearch(int c, double carrier_offset_hz)
+        {
+            SignalLost(c);      // no picture of the neighbour
+            DateTime now = DateTime.UtcNow;
+            if (_refused[c] != null || (now - _search_restarted[c]).TotalSeconds < 2)
+                return;
+            _search_restarted[c] = now;
+            if ((now - _neighbour_logged[c]).TotalSeconds >= 60)
+            {
+                _neighbour_logged[c] = now;
+                Log.Information("WB SDR: tuner " + (c + 1) + " locked " + (carrier_offset_hz / 1000.0).ToString("N0") + " kHz off " + _frequency[c] + " kHz (a neighbouring signal), searching again");
+            }
+            SetChannel(c);      // a new channel in the receiver: the search starts at the tuned frequency
+        }
+
         private void UpdateTuner(int c)
         {
             if (!_videoPlayersReady || _receiver == IntPtr.Zero)
@@ -1001,6 +1024,14 @@ namespace opentuner.MediaSources.WbSdr
 
             bool active = status.active != 0;
             bool locked = active && status.state == 2;
+
+            // a lock far off the tuned frequency is the signal of a neighbouring channel (#388): no lock, and the search starts anew
+            if (locked && IsNeighbourLock(c, status.carrier_offset_hz))
+            {
+                locked = false;
+                status.state = 0;
+                RestartSearch(c, status.carrier_offset_hz);
+            }
 
             if (locked)
             {
