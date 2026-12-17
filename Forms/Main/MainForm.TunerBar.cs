@@ -23,8 +23,8 @@ namespace opentuner
         private void BuildTunerBar()
         {
             _tuner_bar = new TunerBar();
-            _tuner_bar.TunerClicked += TunerBarClicked;
-            _tuner_bar.AutoClicked += TunerBarAutoClicked;
+            _tuner_bar.TunerClicked += (tuner, button, at) => TunerBarClicked(_tuner_bar, tuner, button, at);
+            _tuner_bar.AutoClicked += at => TunerBarAutoClicked(_tuner_bar, at);
             _tuner_bar.GridClicked += fields => { SetGridFields(fields); UpdateTunerBar(); };
             _tuner_bar.LayoutClicked += TunerBarLayoutClicked;
             _tuner_bar.BlacklistClicked += TunerBarBlacklistClicked;
@@ -34,8 +34,8 @@ namespace opentuner
             menuStrip1.Items.Add(_tuner_bar_item);
 
             _tuner_bar_row = new TunerBar();
-            _tuner_bar_row.TunerClicked += TunerBarClicked;
-            _tuner_bar_row.AutoClicked += TunerBarAutoClicked;
+            _tuner_bar_row.TunerClicked += (tuner, button, at) => TunerBarClicked(_tuner_bar_row, tuner, button, at);
+            _tuner_bar_row.AutoClicked += at => TunerBarAutoClicked(_tuner_bar_row, at);
             _tuner_bar_row.GridClicked += fields => { SetGridFields(fields); UpdateTunerBar(); };
             _tuner_bar_row.LayoutClicked += TunerBarLayoutClicked;
             _tuner_bar_row.BlacklistClicked += TunerBarBlacklistClicked;
@@ -149,7 +149,8 @@ namespace opentuner
             }
         }
 
-        private void TunerBarClicked(int tuner, MouseButtons button, Point at)
+        // bar: the one that was clicked (menu bar or second row); a menu opens there, the other one is hidden (#426)
+        private void TunerBarClicked(TunerBar bar, int tuner, MouseButtons button, Point at)
         {
             if (batc_spectrum == null)
                 return;
@@ -159,7 +160,7 @@ namespace opentuner
 
             SelectTuner(tuner);
             if (button == MouseButtons.Right || batc_spectrum.TunerFree(tuner))
-                batc_spectrum.ShowSignalMenu(tuner, _tuner_bar, at);
+                batc_spectrum.ShowSignalMenu(tuner, bar, at);
             UpdateTunerBar();
         }
 
@@ -242,10 +243,10 @@ namespace opentuner
             UpdateTunerBar();
         }
 
-        private void TunerBarAutoClicked(Point at)
+        private void TunerBarAutoClicked(TunerBar bar, Point at)
         {
             if (batc_spectrum != null)
-                ExtraFeatures.BATCSpectrum.AutoMenu.Show(batc_spectrum, _tuner_bar, at);
+                ExtraFeatures.BATCSpectrum.AutoMenu.Show(batc_spectrum, bar, at);
         }
     }
 
