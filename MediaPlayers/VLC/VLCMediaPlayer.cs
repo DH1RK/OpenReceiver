@@ -22,6 +22,7 @@ namespace opentuner.MediaPlayers.VLC
         MediaPlayer _mediaplayer;
 
         int player_volume;
+        private Task _stopping = Task.CompletedTask;    // the players being stopped in the background
 
         public override event EventHandler<MediaStatus> onVideoOut;
 
@@ -224,6 +225,13 @@ namespace opentuner.MediaPlayers.VLC
 
         public override void Close()
         {
+            // a player still stopping reads from the input: then both stay until the process ends
+            if (!_stopping.Wait(3000))
+            {
+                Log.Warning("VLC: tuner " + (_id + 1) + " is still stopping");
+                return;
+            }
+
             if (media_input != null)
                 media_input.Dispose();
             if (media != null)
@@ -236,13 +244,41 @@ namespace opentuner.MediaPlayers.VLC
 
             Log.Information("VLC: Stop Command");
 
-            if (_mediaplayer != null)
-                _mediaplayer.Dispose();
+            MediaPlayer player = _mediaplayer;
             _mediaplayer = null;
-            GC.Collect();
-            GC.Collect();
 
+            // first away from the video view, then stopped on a thread of its own (#395): stopping waits for the video output of
+            // LibVLC, which needs the UI thread; with Stop on the UI thread both waited for each other for ever
             updateVideoPlayer(null, false);
+
+            if (player == null)
+                return;
+
+            player.Stopped -= MediaPlayer_Stopped;
+            player.Playing -= MediaPlayer_Playing;
+            player.EncounteredError -= MediaPlayer_EncounteredError;
+            player.Vout -= MediaPlayer_Vout;
+
+            Media old_media = media;
+            TSStreamMediaInput old_input = media_input;
+            Task previous = _stopping;
+            _stopping = Task.Run(async () =>
+            {
+                await previous;
+                try
+                {
+                    var watch = Stopwatch.StartNew();
+                    player.Stop();
+                    player.Dispose();
+                    Log.Information("VLC: stopped and released after " + watch.ElapsedMilliseconds + " ms");
+                }
+                catch (Exception ex)
+                {
+                    Log.Warning(ex, "VLC: releasing the player failed");
+                }
+                GC.KeepAlive(old_media);        // in use until the player is gone
+                GC.KeepAlive(old_input);
+            });
         }
 
         public override void Play()
