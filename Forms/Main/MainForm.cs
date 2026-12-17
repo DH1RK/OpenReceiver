@@ -1194,7 +1194,27 @@ namespace opentuner
         private void LoadSeperateWindow(Control VideoControl, string Title, int Nr, Control[] extraControls)
         {
             var external_video_form = new VideoViewForm(VideoControl, Title, Nr, videoSource, extraControls);
+            external_video_form.FormClosing += (s, e) =>
+            {
+                // closed by hand: the video goes back into its field of the main window (not when OpenReceiver ends)
+                if (e.CloseReason == CloseReason.UserClosing)
+                    ReturnVideo(Nr, VideoControl, extraControls);
+            };
+            external_video_form.KeepPlace(_settings);
             external_video_form.Show();
+        }
+
+        private void ReturnVideo(int video_nr, Control video_control, Control[] extra_controls)
+        {
+            if (video_nr >= video_panels.Length || video_panels[video_nr] == null || video_nr >= _video_parts.Count)
+                return;
+
+            // the player first: in front, so it is laid out last and gets what the info line leaves
+            var parts = new[] { video_control }.Concat(extra_controls).ToArray();
+            PlaceVideo(video_panels[video_nr], parts);
+            _video_parts[video_nr] = parts;      // now a stream like the others for "Show large" and the grid
+            FitLargeVideo();
+            Log.Information("Own window of video " + (video_nr + 1) + " closed, back in the main window");
         }
 
         private OTMediaPlayer ConfigureVideoPlayer(int nr, int preference, bool seperate_window)

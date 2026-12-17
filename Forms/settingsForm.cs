@@ -30,10 +30,6 @@ namespace opentuner
             checkLockWindow.Checked = _settings.gui_window_locked;
             checkStreamDeck.Checked = _settings.streamdeck_enabled;
             txtStreamDeckPort.Text = _settings.streamdeck_port.ToString();
-            comboMediaPlayer1.SelectedIndex = _settings.mediaplayer_preferences[0];
-            comboMediaPlayer2.SelectedIndex = _settings.mediaplayer_preferences[1];
-            comboMediaPlayer3.SelectedIndex = _settings.mediaplayer_preferences[2];
-            comboMediaPlayer4.SelectedIndex = _settings.mediaplayer_preferences[3];
 
             comboFfmpegLatency.SelectedIndex = Math.Max(0, Math.Min(2, _settings.ffmpeg_latency));
             sliderFfmpegMinBuffer.Minimum = 1;      // in tenths of a second: 0.1 to 5 s
@@ -57,10 +53,6 @@ namespace opentuner
                 "Low: buffer of 0.3 s and small frame queues. Less delay, but a weak signal with lost packets can stutter.\n" +
                 "Custom: like Low, but with the buffer from the slider below (0.1 to 5 s).");
 
-            checkWindowed1.Checked = _settings.mediaplayer_windowed[0];
-            checkWindowed2.Checked = _settings.mediaplayer_windowed[1];
-            checkWindowed3.Checked = _settings.mediaplayer_windowed[2];
-            checkWindowed4.Checked = _settings.mediaplayer_windowed[3];
 
             txtStreaming1IP.Text = _settings.streamer_udp_hosts[0];
             txtStreaming2IP.Text = _settings.streamer_udp_hosts[1];
@@ -94,6 +86,8 @@ namespace opentuner
 
             txtFfmpegPath.Text = _settings.ffmpeg_path;
             txtLibmpvPath.Text = _settings.libmpv_path;
+
+            BuildPlayerChoice();
         }
 
         private FlexCheckBox checkConnectAtStart;
@@ -247,15 +241,7 @@ namespace opentuner
             _settings.streamer_udp_steady[2] = checkSteadyUdp3.Checked;
             _settings.streamer_udp_steady[3] = checkSteadyUdp4.Checked;
 
-            _settings.mediaplayer_preferences[0] = comboMediaPlayer1.SelectedIndex;
-            _settings.mediaplayer_preferences[1] = comboMediaPlayer2.SelectedIndex;
-            _settings.mediaplayer_preferences[2] = comboMediaPlayer3.SelectedIndex;
-            _settings.mediaplayer_preferences[3] = comboMediaPlayer4.SelectedIndex;
-
-            _settings.mediaplayer_windowed[0] = checkWindowed1.Checked;
-            _settings.mediaplayer_windowed[1] = checkWindowed2.Checked;
-            _settings.mediaplayer_windowed[2] = checkWindowed3.Checked;
-            _settings.mediaplayer_windowed[3] = checkWindowed4.Checked;
+            SavePlayerChoice();
 
             _settings.ffmpeg_latency = comboFfmpegLatency.SelectedIndex;
             _settings.ffmpeg_min_buffer_s = _custom_buffer_tenths / 10.0;     // 0.1 to 5 s in steps of 0.1 s
@@ -282,6 +268,7 @@ namespace opentuner
             // early_settings, before Engine.Start()/first libmpv P/Invoke call).
             _settings.ffmpeg_path = txtFfmpegPath.Text;
             _settings.libmpv_path = txtLibmpvPath.Text;
+            Program.UseLibmpvPath(_settings.libmpv_path);     // for an MPV player of the next connect
 
             this.DialogResult = DialogResult.OK;
             Close();
