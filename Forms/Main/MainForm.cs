@@ -1358,6 +1358,8 @@ namespace opentuner
             if (video_control != null && video_info_display != null)
             {
                 var state_overlay = new VideoStateOverlay(video_control, _settings);
+                OTMediaPlayer state_player = player;
+                state_overlay.PlayerFault = () => state_player?.Fault ?? "";
                 video_info_display.DataUpdated += state_overlay.UpdateData;
             }
             if (text_overlay != null && video_info_display != null)

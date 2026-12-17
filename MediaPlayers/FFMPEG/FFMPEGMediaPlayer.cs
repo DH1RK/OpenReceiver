@@ -108,7 +108,61 @@ namespace opentuner.MediaPlayers.FFMPEG
 
         private void Player_PlaybackStopped(object sender, PlaybackStoppedArgs e)
         {
-            Log.Information("FFMPEG : Playback Stopped");
+            MediaStream stream = media_stream;
+            // our own Stop: the stream has its end mark already
+            if (_stopped || stream == null || stream.end)
+            {
+                Log.Information("FFMPEG : Playback Stopped");
+                return;
+            }
+
+            string reason = e.Success ? "end of the stream" : e.Error;
+            Log.Warning("FFMPEG : tuner " + (_id + 1) + " ended the playback on its own: " + reason);
+            Recover(stream, reason);
+        }
+
+        // The playback ended although the tuner still delivers (#410): play again, a few times at most, else nothing reads the
+        // queue of the tuner any more and it only overflows.
+        private const int MaxRestarts = 3;
+        private const int StableSeconds = 60;       // after this long the playback counts as good again
+        private int _restarts;
+        private DateTime _started = DateTime.MinValue;
+        private volatile string _fault = "";
+
+        public override string Fault { get { return _fault; } }
+
+        private void Recover(MediaStream stream, string reason)
+        {
+            Task.Delay(1000).ContinueWith(_ =>
+            {
+                if (media_player.IsDisposed || !media_player.IsHandleCreated)
+                    return;
+
+                media_player.BeginInvoke(new Action(() =>
+                {
+                    lock (_lifecycleLock)
+                    {
+                        // stopped or started again meanwhile
+                        if (_stopped || stream.end || !ReferenceEquals(stream, media_stream) || player.IsPlaying)
+                            return;
+
+                        if ((DateTime.UtcNow - _started).TotalSeconds > StableSeconds)
+                            _restarts = 0;
+
+                        if (_restarts >= MaxRestarts)
+                        {
+                            _fault = "The FFMPEG player gave up after " + MaxRestarts + " restarts: " + reason
+                                + "\nPress R over the video to try again, or use a tuner with another player.";
+                            Log.Warning("FFMPEG : tuner " + (_id + 1) + " is not restarted any more: " + reason);
+                            return;
+                        }
+
+                        _restarts++;
+                        Log.Warning("FFMPEG : tuner " + (_id + 1) + " restarts the player (" + _restarts + " of " + MaxRestarts + ")");
+                        PlayLocked();
+                    }
+                }));
+            });
         }
 
         private void Player_OpenCompleted(object sender, OpenCompletedArgs e)
@@ -118,6 +172,15 @@ namespace opentuner.MediaPlayers.FFMPEG
             if (!e.Success || media_stream == null || media_stream.end
                 || (e.IOStream != null && !ReferenceEquals(e.IOStream, media_stream)))
             {
+                // the open of the current stream failed
+                MediaStream current = media_stream;
+                if (!e.Success && !_stopped && current != null && !current.end && (e.IOStream == null || ReferenceEquals(e.IOStream, current)))
+                {
+                    Log.Warning("FFMPEG : tuner " + (_id + 1) + " could not open the stream: " + e.Error);
+                    Recover(current, e.Error);
+                    return;
+                }
+
                 Log.Information("FFMPEG : Open Completed of a stopped or old stream, ignored");
                 return;
             }
@@ -231,18 +294,26 @@ namespace opentuner.MediaPlayers.FFMPEG
         {
             lock (_lifecycleLock)
             {
-                Log.Information("FFMPEG: Playing");
-
-                StopLocked();
-
-                ts_data_queue.Clear();
-
-                media_stream = new MediaStream(ts_data_queue);
-                Log.Information("FFMPEG Play");
-                _stopped = false;
-                player.OpenAsync(media_stream);
-                player.Play();
+                _restarts = 0;
+                _fault = "";
+                PlayLocked();
             }
+        }
+
+        private void PlayLocked()
+        {
+            Log.Information("FFMPEG: Playing");
+
+            StopLocked();
+
+            ts_data_queue.Clear();
+
+            media_stream = new MediaStream(ts_data_queue);
+            Log.Information("FFMPEG Play");
+            _stopped = false;
+            _started = DateTime.UtcNow;
+            player.OpenAsync(media_stream);
+            player.Play();
         }
 
         public override void Stop()
@@ -250,6 +321,7 @@ namespace opentuner.MediaPlayers.FFMPEG
             lock (_lifecycleLock)
             {
                 Log.Information("FFMPEG Stop");
+                _fault = "";
                 StopLocked();
             }
         }

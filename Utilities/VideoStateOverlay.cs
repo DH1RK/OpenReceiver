@@ -48,6 +48,8 @@ namespace opentuner.Utilities
             Place();
         }
 
+        public Func<string> PlayerFault;     // why the player shows nothing any more (#410), "" while all is well
+
         // the data of the tuner, several times a second (UI thread)
         public void UpdateData(OTSourceData data)
         {
@@ -78,6 +80,14 @@ namespace opentuner.Utilities
                     color = Color.Gold;
                 else
                     text = "OK";
+
+                string fault = PlayerFault?.Invoke();
+                if (!string.IsNullOrEmpty(fault))
+                {
+                    text = text == "OK" ? "PLAYER" : "PLAYER " + text;
+                    explanation = explanation.Length > 0 ? fault + "\n" + explanation : fault;
+                    color = Color.OrangeRed;
+                }
             }
 
             // a fault stays readable after the field says "OK" again, until the tuner loses its lock
