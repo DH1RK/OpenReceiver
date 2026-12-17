@@ -98,6 +98,13 @@ namespace opentuner
         public int gui_main_splitter_position = 520;
         // where the spectrum is: 0 below the videos, 1 left under the properties, 2 in a window of its own (arrow at its top right)
         public int spectrum_place = 0;
+        // list of the stations heard last (#417): 1 bottom of the Properties, 2 right of the spectrum, 3 own window
+        public int last_heard_place = 1;
+        public bool last_heard_collapsed = false;   // below the Properties only the title is shown
+        public int last_heard_window_x = -1;
+        public int last_heard_window_y = -1;
+        public int last_heard_window_width = 0;
+        public int last_heard_window_height = 0;
         public int spectrum_left_height = 280;
         // the window of its own: where it was and how large (-1 = not placed yet), 0 normal / 2 maximised
         public int spectrum_window_x = -1;
