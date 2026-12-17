@@ -61,6 +61,7 @@ namespace opentuner
             checkStationText.Checked = _settings.station_text_auto;
             txtStationTextSeconds.Text = _settings.station_text_seconds.ToString();
             txtStationTextFont.Text = _settings.station_text_font.ToString();
+            txtVideoStateFont.Text = _settings.video_state_font.ToString();
 
             txtFfmpegPath.Text = _settings.ffmpeg_path;
             txtLibmpvPath.Text = _settings.libmpv_path;
@@ -77,6 +78,7 @@ namespace opentuner
         private FlexCheckBox checkStationText;
         private TextBox txtStationTextSeconds;
         private TextBox txtStationTextFont;
+        private TextBox txtVideoStateFont;
 
         // "Main Settings": everything about how OpenReceiver starts and what it keeps, in one frame at the top (the frame "Media
         // Source" with the default source and the frame "Open Tuner Settings" are merged into it).
@@ -84,7 +86,7 @@ namespace opentuner
         {
             groupBox2.Text = "Main Settings (Mute: after restart; a command line option wins over these)";
             groupBox2.Location = new Point(16, 15);
-            groupBox2.Size = new Size(892, 184);
+            groupBox2.Size = new Size(892, 220);
 
             label18.Text = "Default source:";
             label18.Location = new Point(24, 40);
@@ -117,8 +119,13 @@ namespace opentuner
             groupBox2.Controls.Add(new Label { Text = "text size (8 to 24):", AutoSize = true, Location = new Point(636, 147) });
             groupBox2.Controls.Add(txtStationTextFont);
 
+            txtVideoStateFont = new TextBox { Location = new Point(475, 180), Width = 40, MaxLength = 2 };
+            groupBox2.Controls.Add(new Label { Text = "Stream state at the top right of the video (OK / TS errors), text size (8 to 24):", AutoSize = true, Location = new Point(24, 183) });
+            groupBox2.Controls.Add(txtVideoStateFont);
+            txtVideoStateFont.Left = 640;
+
             // these fields are added after DarkTheme.ApplyDialog, so they get the dark style here
-            foreach (TextBox box in new[] { txtStreamDeckPort, txtStationTextSeconds, txtStationTextFont })
+            foreach (TextBox box in new[] { txtStreamDeckPort, txtStationTextSeconds, txtStationTextFont, txtVideoStateFont })
             {
                 box.BackColor = DarkTheme.Input;
                 box.ForeColor = Color.White;
@@ -201,6 +208,8 @@ namespace opentuner
                 _settings.station_text_seconds = text_seconds;
             if (int.TryParse(txtStationTextFont.Text, out int text_font) && text_font >= 8 && text_font <= 24)
                 _settings.station_text_font = text_font;
+            if (int.TryParse(txtVideoStateFont.Text, out int state_font) && state_font >= 8 && state_font <= 24)
+                _settings.video_state_font = state_font;
 
             // Both also only take effect on the next app start (see Program.cs - read once via
             // early_settings, before Engine.Start()/first libmpv P/Invoke call).

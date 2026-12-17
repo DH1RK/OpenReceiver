@@ -49,6 +49,9 @@ namespace opentuner
         public int station_text_seconds = 10;
         public int station_text_font = 11;
 
+        // the size of the letters of the stream state at the top right of every video (#385)
+        public int video_state_font = 11;
+
         // set by the command line option --autoconnect for this start only
         public bool auto_connect = false;
 

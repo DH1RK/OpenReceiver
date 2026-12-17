@@ -1,0 +1,122 @@
+using System;
+using System.Drawing;
+using System.Windows.Forms;
+using opentuner.MediaSources;
+
+namespace opentuner.Utilities
+{
+    // The state of the stream at the top right of its video (#385): "OK" in green, else the TS errors of the last seconds in
+    // yellow (lost packets, scrambled) or red (bad packets, lost sync, overflow). Only while the tuner is locked, in the size of the settings.
+    // A small opaque field, so Windows draws the text as sharp as in the info line; mouse clicks go through to the video.
+    public sealed class VideoStateOverlay : Control
+    {
+        private const int Margin_ = 3;
+        private const int WM_NCHITTEST = 0x0084;
+        private static readonly IntPtr HTTRANSPARENT = new IntPtr(-1);
+
+        private readonly Control _video;
+        private readonly MainSettings _settings;
+        private string _text = "";
+        private Color _color = Color.LimeGreen;
+        private int _font_size;
+
+        public VideoStateOverlay(Control video, MainSettings settings)
+        {
+            _video = video;
+            _settings = settings;
+            SetStyle(ControlStyles.OptimizedDoubleBuffer | ControlStyles.AllPaintingInWmPaint | ControlStyles.UserPaint, true);
+            SetStyle(ControlStyles.Selectable, false);
+            BackColor = Color.Black;
+            Visible = false;
+
+            _video.SizeChanged += (s, e) => Place();
+            _video.LocationChanged += (s, e) => Place();
+            _video.VisibleChanged += (s, e) => Place();
+            // full screen, large view, own window: the views move the video, the state goes with it
+            _video.ParentChanged += (s, e) => Attach();
+            Attach();
+        }
+
+        private void Attach()
+        {
+            Parent = _video.Parent;
+            Place();
+        }
+
+        // the data of the tuner, several times a second (UI thread)
+        public void UpdateData(OTSourceData data)
+        {
+            string text = "";
+            Color color = Color.LimeGreen;
+
+            if (data.demod_locked)
+            {
+                text = TSHealth.Describe(new TSHealthCounts
+                {
+                    Continuity = data.ts_cc_errors,
+                    Transport = data.ts_tei_errors,
+                    Sync = data.ts_sync_losses,
+                    Overflow = data.ts_buffer_overflows,
+                    Scrambled = data.ts_scrambled
+                });
+
+                if (data.ts_tei_errors > 0 || data.ts_sync_losses > 0 || data.ts_buffer_overflows > 0)
+                    color = Color.OrangeRed;
+                else if (text.Length > 0)
+                    color = Color.Gold;
+                else
+                    text = "OK";
+            }
+
+            int font_size = Math.Max(8, Math.Min(24, _settings.video_state_font));
+            if (text == _text && color == _color && font_size == _font_size)
+                return;
+
+            _text = text;
+            _color = color;
+            _font_size = font_size;
+            Place();
+        }
+
+        private Font TextFont() => new Font("Segoe UI Semibold", _font_size);
+
+        private void Place()
+        {
+            bool show = _text.Length > 0 && _video.Visible;
+            Size size = Size.Empty;
+            if (show)
+            {
+                using (Font font = TextFont())
+                    size = TextRenderer.MeasureText(_text, font);
+                show = _video.Width > 2 * size.Width && _video.Height > 3 * size.Height;
+            }
+
+            if (show)
+                Bounds = new Rectangle(_video.Right - size.Width - Margin_, _video.Top + Margin_, size.Width, size.Height);
+            if (Visible != show)
+                Visible = show;
+            if (show)
+            {
+                BringToFront();
+                Invalidate();
+            }
+        }
+
+        protected override void OnPaint(PaintEventArgs e)
+        {
+            using (Font font = TextFont())
+                TextRenderer.DrawText(e.Graphics, _text, font, ClientRectangle, _color, BackColor,
+                    TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter);
+        }
+
+        protected override void WndProc(ref Message m)
+        {
+            if (m.Msg == WM_NCHITTEST)
+            {
+                m.Result = HTTRANSPARENT;
+                return;
+            }
+            base.WndProc(ref m);
+        }
+    }
+}
