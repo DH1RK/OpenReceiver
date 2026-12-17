@@ -21,15 +21,24 @@ namespace opentuner
         // against - if that folder doesn't exist on a given machine, Program.cs falls back to
         // the bundled "ffmpeg\" folder and points at SETUP.md. Read once at startup (see
         // Program.cs) - changing it via Settings only takes effect on the next app start.
-        public string ffmpeg_path = @"D:\Video\ffmpeg-9.0.2-full_build-shared\bin\";
+        public string ffmpeg_path = "";
 
-        // Folder containing libmpv-2.dll (used by the MPV player option), added to the DLL search
-        // path via SetDllDirectory() at startup. Not NuGet-managed, so this has to point at a
-        // manually obtained build. Defaults to the setup this migration was built/tested against
-        // - if that folder doesn't exist on a given machine, Program.cs falls back to the default
-        // DLL search order and points at SETUP.md. Read once at startup (see Program.cs) -
+        // Folder of another libmpv-2.dll (used by the MPV player option). Empty (the default) or a
+        // folder without it: the one next to OpenReceiver.exe. Read once at startup (see Program.cs) -
         // changing it via Settings only takes effect on the next app start.
-        public string libmpv_path = @"D:\Video\mpv-dev-x86_64-20260903\";
+        public string libmpv_path = "";
+
+        // settings of older releases (#424): the former default folders of the development PC become empty, and the
+        // folders for snapshots and videos are stored relative to the program
+        public void Upgrade()
+        {
+            if (ffmpeg_path == @"D:\Video\ffmpeg-9.0.1-full_build-shared\bin\" || ffmpeg_path == @"D:\Video\ffmpeg-9.0.2-full_build-shared\bin\")
+                ffmpeg_path = "";
+            if (libmpv_path == @"D:\Video\mpv-dev-x86_64-20260903\")
+                libmpv_path = "";
+            media_path = MediaFolders.Store(media_path, "Screenshots");
+            media_video_path = MediaFolders.Store(media_video_path, "Videos");
+        }
 
         [Group("Settings 2")]
         public bool enable_spectrum_checkbox = true;

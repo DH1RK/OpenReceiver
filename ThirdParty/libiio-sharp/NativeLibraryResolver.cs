@@ -61,6 +61,10 @@ namespace iio
         private static IntPtr Resolve(string libraryName, Assembly assembly,
                                       DllImportSearchPath? searchPath)
         {
+            // OpenReceiver: the libmpv of the user's own folder goes through here too (#424)
+            if (libraryName == "libmpv-2.dll")
+                return opentuner.Program.ResolveLibmpv(libraryName);
+
             // Windows uses IioLib.dllname as-is, and any other name belongs to
             // someone else; returning zero leaves the default probing alone.
             if (libraryName != IioLib.dllname ||

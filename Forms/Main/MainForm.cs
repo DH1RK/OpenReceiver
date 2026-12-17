@@ -387,6 +387,7 @@ namespace opentuner
 
             _settingsManager = new SettingsManager<MainSettings>(opentuner.MediaSources.Minitiouner.BoardTable.MainSettingsName());
             _settings = (_settingsManager.LoadSettings(_settings));
+            _settings.Upgrade();
             _settings.FillVideoLists();
             ExpertTunerView.OpenSections = _settings.expert_open_status;     // the views change it, saved with the settings
 
@@ -503,12 +504,12 @@ namespace opentuner
                         _mediaPlayers[i].onVideoOut += (s, status) => VideoSizeReported(video_nr, status);
                 }
             });
-            videoSource.ConfigureMediaPath(_settings.media_path);
+            videoSource.ConfigureMediaPath(MediaFolders.Full(_settings.media_path, "Screenshots"));
 
             // set recorders
             DiagnosticsHelper.Measure("Connect: TS recorders and streamers", () =>
             {
-                _ts_recorders = ConfigureTSRecorders(videoSource, _settings.media_video_path);
+                _ts_recorders = ConfigureTSRecorders(videoSource, MediaFolders.Full(_settings.media_video_path, "Videos"));
                 videoSource.ConfigureTSRecorders(_ts_recorders);
 
                 // set udp streamers
@@ -830,41 +831,18 @@ namespace opentuner
         {
             _uiWatchdog = new opentuner.Utilities.UiWatchdog();
 
-            if (_settings.media_path.Length == 0 || _settings.media_path == AppDomain.CurrentDomain.BaseDirectory)
+            foreach (string folder in new[] { MediaFolders.Full(_settings.media_path, "Screenshots"), MediaFolders.Full(_settings.media_video_path, "Videos") })
             {
-                _settings.media_path = AppDomain.CurrentDomain.BaseDirectory + "Screenshots\\";
-            }
-
-            if (!Directory.Exists(_settings.media_path))
-            {
+                if (Directory.Exists(folder))
+                    continue;
                 try
                 {
-                    DirectoryInfo di;
-                    di = Directory.CreateDirectory(_settings.media_path);
-                    Log.Information("directory " + _settings.media_path + " created");
+                    Directory.CreateDirectory(folder);
+                    Log.Information("directory " + folder + " created");
                 }
                 catch
                 {
-                    Log.Error("Can not create directory: " + _settings.media_path);
-                }
-            }
-
-            if (_settings.media_video_path.Length == 0 || _settings.media_video_path == AppDomain.CurrentDomain.BaseDirectory)
-            {
-                _settings.media_video_path = AppDomain.CurrentDomain.BaseDirectory + "Videos\\";
-            }
-
-            if (!Directory.Exists(_settings.media_video_path))
-            {
-                try
-                {
-                    DirectoryInfo di;
-                    di = Directory.CreateDirectory(_settings.media_video_path);
-                    Log.Information("directory " + _settings.media_video_path + " created");
-                }
-                catch
-                {
-                    Log.Error("Can not create directory: " + _settings.media_video_path);
+                    Log.Error("Can not create directory: " + folder);
                 }
             }
 

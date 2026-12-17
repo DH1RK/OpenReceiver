@@ -30,9 +30,9 @@ namespace opentuner
                 _libmpv_folder = path;
         }
 
-        // asked only when the normal search of Windows (next to OpenReceiver.exe) found nothing. An event, not
-        // SetDllImportResolver: there is one resolver per assembly only, and libiio takes it.
-        private static IntPtr ResolveLibmpv(Assembly assembly, string name)
+        // the libmpv of the configured folder, before the one next to OpenReceiver.exe. Called by the resolver of libiio
+        // (there is one per assembly only), which .NET asks before its own search.
+        internal static IntPtr ResolveLibmpv(string name)
         {
             if (name == "libmpv-2.dll" && _libmpv_folder != null && NativeLibrary.TryLoad(Path.Combine(_libmpv_folder, name), out IntPtr library))
                 return library;
@@ -130,6 +130,7 @@ namespace opentuner
             // Loaded once, this early: needed for the player paths below, before the first use of the libraries
             var settingsManager = new SettingsManager<MainSettings>(opentuner.MediaSources.Minitiouner.BoardTable.MainSettingsName());
             MainSettings early_settings = settingsManager.LoadSettings(new MainSettings());
+            early_settings.Upgrade();
 
             // First-run guidance: ffmpeg is needed unconditionally (Engine.Start below always
             // loads it, regardless of which player any tuner is set to), libmpv only if MPV is
@@ -154,7 +155,6 @@ namespace opentuner
             }
 
             // before the first use of libmpv-2.dll (MPVMediaPlayer is only created on demand)
-            AssemblyLoadContext.Default.ResolvingUnmanagedDll += ResolveLibmpv;
             UseLibmpvPath(early_settings.libmpv_path);
 
             Log.Logger = new LoggerConfiguration()
@@ -209,9 +209,7 @@ namespace opentuner
                 // package version. The first-run setup dialog above already asked for this if it
                 // was missing; falls back to the bundled "ffmpeg\" folder if still not set/found
                 // (e.g. the dialog was skipped). (early_settings was already loaded above.)
-                string ffmpeg_path = !string.IsNullOrWhiteSpace(early_settings.ffmpeg_path) && Directory.Exists(early_settings.ffmpeg_path)
-                    ? early_settings.ffmpeg_path
-                    : @"ffmpeg\";
+                string ffmpeg_path = PlaybackPathsSetupForm.FfmpegFolder(early_settings.ffmpeg_path);
 
                 Engine.Start(new EngineConfig()
                 {

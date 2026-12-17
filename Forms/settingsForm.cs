@@ -55,8 +55,8 @@ namespace opentuner
                 "Custom: like Low, but with the buffer from the slider below (0.1 to 5 s).");
 
 
-            txtSnapshotPath.Text = _settings.media_path;
-            txtVideoPath.Text = _settings.media_video_path;
+            txtSnapshotPath.Text = MediaFolders.Full(_settings.media_path, "Screenshots");
+            txtVideoPath.Text = MediaFolders.Full(_settings.media_video_path, "Videos");
 
             checkBoxMuted.Checked = _settings.mute_at_startup;
             checkStationText.Checked = _settings.station_text_auto;
@@ -200,8 +200,8 @@ namespace opentuner
             _settings.ffmpeg_latency = comboFfmpegLatency.SelectedIndex;
             _settings.ffmpeg_min_buffer_s = _custom_buffer_tenths / 10.0;     // 0.1 to 5 s in steps of 0.1 s
 
-            _settings.media_path = txtSnapshotPath.Text;
-            _settings.media_video_path = txtVideoPath.Text;
+            _settings.media_path = MediaFolders.Store(txtSnapshotPath.Text, "Screenshots");
+            _settings.media_video_path = MediaFolders.Store(txtVideoPath.Text, "Videos");
 
             _settings.default_source = comboDefaultSource.SelectedIndex;
             _settings.connect_at_start = checkConnectAtStart.Checked;
