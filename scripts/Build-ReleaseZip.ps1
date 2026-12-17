@@ -227,6 +227,12 @@ if (-not (Test-Path $libvlcX64)) {
 }
 Write-Host "Verified: libvlc\win-x64\libvlc.dll present."
 
+# libmpv-2.dll (MPV player) is not copied by the build, it was put into the output folder by hand (#424)
+if (-not (Test-Path (Join-Path $staging "libmpv-2.dll"))) {
+    throw "libmpv-2.dll is missing in the zip root. Copy it from the libmpv build named in SETUP.md into bin\$Configuration. Do NOT zip this."
+}
+Write-Host "Verified: libmpv-2.dll (MPV player) present."
+
 # The native libiio 1.0 for the spectrum source "ADI Pluto": OpenReceiver.csproj copies it to libiio\ only when LibiioNativePath is set
 # (LibiioNative.local.props or -p:LibiioNativePath=..., not versioned). A zip without it would only fail when a user chooses that source.
 $libiioDir = Join-Path $staging "libiio"

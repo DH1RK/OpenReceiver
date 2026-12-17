@@ -725,7 +725,6 @@
             this.txtFfmpegPath.Location = new System.Drawing.Point(171, 26);
             this.txtFfmpegPath.Margin = new System.Windows.Forms.Padding(4);
             this.txtFfmpegPath.Name = "txtFfmpegPath";
-            this.txtFfmpegPath.ReadOnly = true;
             this.txtFfmpegPath.Size = new System.Drawing.Size(650, 22);
             this.txtFfmpegPath.TabIndex = 1;
             //
@@ -755,7 +754,6 @@
             this.txtLibmpvPath.Location = new System.Drawing.Point(171, 62);
             this.txtLibmpvPath.Margin = new System.Windows.Forms.Padding(4);
             this.txtLibmpvPath.Name = "txtLibmpvPath";
-            this.txtLibmpvPath.ReadOnly = true;
             this.txtLibmpvPath.Size = new System.Drawing.Size(650, 22);
             this.txtLibmpvPath.TabIndex = 4;
             //

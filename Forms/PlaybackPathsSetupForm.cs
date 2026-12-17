@@ -122,18 +122,27 @@ namespace opentuner.Utilities
             return y + 70;
         }
 
-        // Effective ffmpeg dir either way (configured, or the bundled fallback next to the exe) actually
-        // has the DLLs FlyleafLib loads - Directory.Exists alone would pass on an empty leftover folder.
+        // The configured folder if it holds the FFmpeg libraries, else the bundled "ffmpeg\" next to the program.
+        public static string FfmpegFolder(string path)
+        {
+            return HasFfmpeg(path) ? path : Path.Combine(AppDomain.CurrentDomain.BaseDirectory, @"ffmpeg\");
+        }
+
+        private static bool HasFfmpeg(string path)
+        {
+            return !string.IsNullOrWhiteSpace(path) && Directory.Exists(path) && Directory.EnumerateFiles(path, "avcodec-*.dll").GetEnumerator().MoveNext();
+        }
+
+        // false only when neither the configured nor the bundled libraries are there: then the setup dialog is shown
         public static bool FfmpegPathValid(string path)
         {
-            string effective = string.IsNullOrWhiteSpace(path) ? @"ffmpeg\" : path;
-            return Directory.Exists(effective) && Directory.EnumerateFiles(effective, "avcodec-*.dll").GetEnumerator().MoveNext();
+            return HasFfmpeg(FfmpegFolder(path));
         }
 
         public static bool LibmpvPathValid(string path)
         {
-            string effective = string.IsNullOrWhiteSpace(path) ? AppDomain.CurrentDomain.BaseDirectory : path;
-            return File.Exists(Path.Combine(effective, "libmpv-2.dll"));
+            return (!string.IsNullOrWhiteSpace(path) && File.Exists(Path.Combine(path, "libmpv-2.dll")))
+                || File.Exists(Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "libmpv-2.dll"));
         }
     }
 }

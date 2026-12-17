@@ -13,8 +13,7 @@ the FFmpeg shared libraries (folder `ffmpeg\` next to `OpenReceiver.exe`), the V
 For **AV1** stations take MPV or FFMPEG (Main Settings, per tuner group): with VLC the picture can freeze and the
 player can hang when it is stopped.
 
-If OpenReceiver shows the playback setup dialog at the first start (the default paths point to folders
-that only exist on the developer's PC), choose "Skip for now": the files of the zip are used then.
+**Settings > Playback Paths** stays empty. It is only for your own FFmpeg or libmpv build (see below).
 
 ## First start, also of a new version
 
@@ -27,8 +26,8 @@ there is no disconnect.
    once: switch it off in **Main Settings**, close and start again.
 3. On the start page choose the source and tick the **Extra Features** you use (spectrum, chat, ...); their settings can
    only be opened when they are ticked.
-4. Check **Main Settings**. With copied settings, the paths for snapshots and videos may still point into the old folder:
-   empty them to use `Screenshots\` and `Videos\` of the new folder (from the next start on).
+4. Check **Main Settings**. The folders for snapshots and videos follow the program: the standard folders `Screenshots\`
+   and `Videos\` next to `OpenReceiver.exe` are used, also with copied settings. A folder of your own elsewhere is kept.
 5. Source *Minitiouner Variant*, only if you want to set the order of the tuners, the instance of a device or the aux
    chip of a MiniTiouner Pro: plug in all devices, close other OpenReceiver instances, set the table in **Hardware Info**
    and press **Save table**. Without an entry a device is used as `auto`.
@@ -64,7 +63,7 @@ With several instances of OpenReceiver on one PC, give each its own ports (for e
 ## Optional: another libmpv build
 
 The MPV player uses the `libmpv-2.dll` next to `OpenReceiver.exe` (it is in the zip) as long as
-**Settings > Playback Paths > libmpv Path** is empty or does not point at an existing folder.
+**Settings > Playback Paths > libmpv Path** is empty or its folder has no `libmpv-2.dll`.
 To use a different (e.g. newer) 64-bit build, take one from
 https://sourceforge.net/projects/mpv-player-windows/files/libmpv/
 The project publishes new builds regularly and removes old ones, so take the newest file
@@ -77,12 +76,8 @@ The project publishes new builds regularly and removes old ones, so take the new
    containing `libmpv-2.dll`
 3. Restart OpenReceiver (this setting is only read at startup)
 
-If left empty, OpenReceiver falls back to the default DLL search order, i.e. to the `libmpv-2.dll`
-next to `OpenReceiver.exe`.
-
-If a library is missing at startup, OpenReceiver shows a one-time setup dialog with a download
-link and a folder picker; "Skip for now" falls back to the bundled `ffmpeg\` folder or the
-default DLL search order. The dialog writes into **Settings > Playback Paths**, which you can
+If neither your folder nor the file of the zip is there, OpenReceiver shows a setup dialog at startup with a
+download link and a folder picker. The dialog writes into **Settings > Playback Paths**, which you can
 also edit by hand at any time.
 
 ## Optional: another FFmpeg build
