@@ -89,7 +89,7 @@ namespace opentuner
                 if (item == _tuner_bar_item || !item.Available)
                     continue;
                 int w = item.Width + item.Margin.Horizontal;
-                if (menuStrip1.Items.IndexOf(item) < index) before += w; else after += w;
+                if (menuStrip1.Items.IndexOf(item) < index && item.Alignment != ToolStripItemAlignment.Right) before += w; else after += w;
             }
 
             int video_left = VideoLeft();
@@ -251,12 +251,12 @@ namespace opentuner
 
     internal sealed class TunerBar : Control
     {
-        private const int NameLength = 10;
+        private const int NameLength = 9;          // no callsign is longer; the full text is in the hover text
         private const int AudWidth = 48;           // "AUD": the volume scale, right of "BL"
         private const int BlWidth = 48;           // "BL 12": the blacklist, behind "Auto"
         private const int AutoWidth = 100;        // "Auto: New+S4" fits
         private const int GridButtonWidth = 28, GridDynWidth = 36, Gap = 8;
-        private const int MaxTileWidth = 170;
+        private const int MaxTileWidth = 120;      // number, 9 characters and the mark
 
         private static readonly int GridWidth = GridDynWidth + MainForm.GridSizes.Length * GridButtonWidth + 2 * Gap;
         private const int LayoutWidth = 36;
@@ -302,6 +302,26 @@ namespace opentuner
 
         public event Action<int, MouseButtons, Point> TunerClicked;
         public event Action<Point> AutoClicked;
+
+        private readonly ToolTip _name_tip = new ToolTip { ShowAlways = true };
+        private string _name_tip_text = "";
+
+        // the full text of a tile that shows only a part of it
+        protected override void OnMouseMove(MouseEventArgs e)
+        {
+            base.OnMouseMove(e);
+            string text = "";
+            for (int i = 0; i < _tiles.Count; i++)
+            {
+                if (Area(i).Contains(e.Location) && !_tiles[i].Free && _tiles[i].Line1.Length > NameLength)
+                    text = _tiles[i].Line1;
+            }
+            if (text == _name_tip_text)
+                return;
+
+            _name_tip_text = text;
+            _name_tip.SetToolTip(this, text);
+        }
 
         public TunerBar()
         {
@@ -376,7 +396,7 @@ namespace opentuner
                 string name = tile.Free ? "-" : tile.Line1.Length > NameLength ? tile.Line1.Substring(0, NameLength) : tile.Line1;
                 TextRenderer.DrawText(g, tile.Mark, Font, new Rectangle(area.Right - 16, area.Y, 14, area.Height), Color.Orange,
                     TextFormatFlags.Right | TextFormatFlags.VerticalCenter);
-                TextRenderer.DrawText(g, name, Font, new Rectangle(area.X + 22, area.Y, area.Width - 38, area.Height),
+                TextRenderer.DrawText(g, name, Font, new Rectangle(area.X + 21, area.Y, area.Width - (string.IsNullOrEmpty(tile.Mark) ? 22 : 36), area.Height),
                     tile.Free ? Color.Silver : Color.White, TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis);
             }
 
