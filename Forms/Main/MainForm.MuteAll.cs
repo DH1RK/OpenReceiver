@@ -1,3 +1,4 @@
+using opentuner.MediaSources.Minitiouner;
 using Serilog;
 using System;
 using System.Collections.Generic;
@@ -6,7 +7,8 @@ using System.Windows.Forms;
 
 namespace opentuner
 {
-    // "Mute all" at the right end of the menu bar: the first press mutes every tuner that is on and remembers which ones they were,
+    // The global volume at the right end of the menu bar: a loudspeaker ("Mute all") with a slider (#407). The slider is the volume
+    // "All tuners" of the AUD window: every tuner gets it when the slider is let go, muted ones stay muted. The first press of the loudspeaker mutes every tuner that is on and remembers which ones they were,
     // the next press switches on only those again (if none is remembered, all of them). The symbol is the one of the info line (green loudspeaker, red = all muted).
     public partial class MainForm
     {
@@ -15,12 +17,49 @@ namespace opentuner
 
         private ToolStripMenuItem _mute_all_item;
         private System.Windows.Forms.Timer _mute_all_timer;
+        private SpectrumSlider _volume_slider;
+        private readonly ToolTip _volume_tip = new ToolTip { ShowAlways = true };
 
         // the tuners that were on when "Mute all" was pressed
         private readonly List<int> _mute_all_restore = new List<int>();
 
+        private void BuildGlobalVolumeSlider()
+        {
+            _volume_slider = new SpectrumSlider { Minimum = 0, Maximum = 100, Width = 130, TabStop = false };
+            _volume_slider.ValueChanged += (s, e) =>
+            {
+                _settings.audio_all_volume = _volume_slider.Value;
+                _volume_tip.SetToolTip(_volume_slider, "Volume of all tuners: " + _volume_slider.Value + " % (set when let go; muted tuners stay muted)");
+            };
+            _volume_slider.MouseUp += (s, e) =>
+            {
+                if (e.Button == MouseButtons.Left)
+                    SetAllVolumes(_volume_slider.Value);
+            };
+            _volume_slider.MouseWheel += (s, e) =>
+            {
+                if (e is HandledMouseEventArgs handled)
+                    handled.Handled = true;
+                int value = _volume_slider.Value;
+                int next = e.Delta > 0 ? opentuner.Utilities.VolumeSteps.Up(value) : opentuner.Utilities.VolumeSteps.Down(value);
+                _volume_slider.Value = next;
+                SetAllVolumes(_volume_slider.Value);
+            };
+
+            // right aligned items: the first one added is the rightmost, so this is added before the loudspeaker
+            menuStrip1.Items.Add(new ToolStripControlHost(_volume_slider)
+            {
+                Alignment = ToolStripItemAlignment.Right,
+                AutoSize = false,
+                Size = new Size(130, SpectrumSlider.StandardHeight),
+                Margin = new Padding(0, 0, 4, 0)
+            });
+        }
+
         private void BuildMuteAllButton()
         {
+            BuildGlobalVolumeSlider();
+
             _mute_all_item = new ToolStripMenuItem
             {
                 Alignment = ToolStripItemAlignment.Right,
@@ -117,6 +156,10 @@ namespace opentuner
         {
             if (_mute_all_item == null)
                 return;
+
+            // the value is also changed in the AUD window
+            if (_settings != null && _volume_slider != null && !_volume_slider.Capture && _volume_slider.Value != _settings.audio_all_volume)
+                _volume_slider.Value = _settings.audio_all_volume;
 
             bool muted = AllMuted();
             _mute_all_item.Enabled = videoSource != null;
