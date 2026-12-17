@@ -24,6 +24,10 @@ namespace opentuner.MediaPlayers.VLC
         int player_volume;
         private Task _stopping = Task.CompletedTask;    // the players being stopped in the background
 
+        // Every player draws into a field of its own inside the video view (#402): LibVLC can hang in Stop() and then keeps
+        // its windows with the last picture. Hiding the field takes them off the screen, a new player gets a new one.
+        private System.Windows.Forms.Panel _surface;
+
         public override event EventHandler<MediaStatus> onVideoOut;
 
         int _id = 0;
@@ -62,6 +66,12 @@ namespace opentuner.MediaPlayers.VLC
 
                 if (play)
                 {
+                    // disabled, so that the mouse goes through to the video view
+                    _surface = new System.Windows.Forms.Panel { Dock = System.Windows.Forms.DockStyle.Fill, BackColor = System.Drawing.Color.Black, Enabled = false };
+                    videoView.Controls.Add(_surface);
+                    _surface.BringToFront();
+                    videoView.MediaPlayer.Hwnd = _surface.Handle;
+
                     Thread.Sleep(10);
                     Log.Information("HWND: " + videoView.MediaPlayer.Hwnd.ToString());
                     videoView.MediaPlayer.Play(media);
@@ -238,6 +248,32 @@ namespace opentuner.MediaPlayers.VLC
                 media.Dispose();
         }
 
+        private System.Windows.Forms.Panel HideSurface()
+        {
+            if (videoView.InvokeRequired)
+                return (System.Windows.Forms.Panel)videoView.Invoke(new Func<System.Windows.Forms.Panel>(HideSurface));
+
+            System.Windows.Forms.Panel surface = _surface;
+            _surface = null;
+            if (surface != null)
+                surface.Visible = false;
+            return surface;
+        }
+
+        // only once its player is released: the windows of LibVLC in it belong to that player
+        private void DisposeSurface(System.Windows.Forms.Panel surface)
+        {
+            if (surface == null || videoView.IsDisposed || !videoView.IsHandleCreated)
+                return;
+            videoView.BeginInvoke(new Action(surface.Dispose));
+        }
+
+        private async void WarnWhenStuck(Task stopping)
+        {
+            if (await Task.WhenAny(stopping, Task.Delay(5000)) != stopping)
+                Log.Warning("VLC: tuner " + (_id + 1) + " does not stop, the player of LibVLC hangs (its picture is hidden)");
+        }
+
         public override void Stop()
         {
             media_input.end = true;
@@ -250,6 +286,8 @@ namespace opentuner.MediaPlayers.VLC
             // first away from the video view, then stopped on a thread of its own (#395): stopping waits for the video output of
             // LibVLC, which needs the UI thread; with Stop on the UI thread both waited for each other for ever
             updateVideoPlayer(null, false);
+
+            System.Windows.Forms.Panel surface = HideSurface();
 
             if (player == null)
                 return;
@@ -264,13 +302,14 @@ namespace opentuner.MediaPlayers.VLC
             Task previous = _stopping;
             _stopping = Task.Run(async () =>
             {
-                await previous;
+                await Task.WhenAny(previous, Task.Delay(3000));     // one that hangs must not hold up all later ones
                 try
                 {
                     var watch = Stopwatch.StartNew();
                     player.Stop();
                     player.Dispose();
                     Log.Information("VLC: stopped and released after " + watch.ElapsedMilliseconds + " ms");
+                    DisposeSurface(surface);
                 }
                 catch (Exception ex)
                 {
@@ -279,6 +318,7 @@ namespace opentuner.MediaPlayers.VLC
                 GC.KeepAlive(old_media);        // in use until the player is gone
                 GC.KeepAlive(old_input);
             });
+            WarnWhenStuck(_stopping);
         }
 
         public override void Play()
