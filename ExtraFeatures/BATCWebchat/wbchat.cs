@@ -1002,7 +1002,8 @@ namespace opentuner
 
         private void wbchat_FormClosing(object sender, FormClosingEventArgs e)
         {
-            if (e.CloseReason == CloseReason.UserClosing && !_shutdown)
+            // Also a close from outside (WM_CLOSE from a task tool) only hides it: a disposed window could not be shown again
+            if ((e.CloseReason == CloseReason.UserClosing || e.CloseReason == CloseReason.TaskManagerClosing) && !_shutdown)
             {
                 e.Cancel = true;
                 Hide();
