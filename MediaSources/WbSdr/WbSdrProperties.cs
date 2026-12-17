@@ -203,7 +203,7 @@ namespace opentuner.MediaSources.WbSdr
 
             for (int c = Tuners - 1; c >= 0; c--)
             {
-                var group = new DynamicPropertyGroup("Tuner " + (c + 1), _property_pages[PageOf(c)]);
+                var group = new DynamicPropertyGroup("Tuner " + (FirstNumber + c + 1), _property_pages[PageOf(c)]);
                 _tuner_properties[c] = group;
                 group.setID(c);     // set this before creating any items
                 group.OnSlidersChanged += OnSlidersChanged;
@@ -252,7 +252,7 @@ namespace opentuner.MediaSources.WbSdr
             for (int c = 0; c < Tuners; c++)
             {
                 int tuner = c;
-                _tsinfo_views[c] = new TsInfoTunerView("Tuner " + (c + 1), _tsinfo_pages[PageOf(c)], () => _ts_parsers[tuner]);
+                _tsinfo_views[c] = new TsInfoTunerView("Tuner " + (FirstNumber + c + 1), _tsinfo_pages[PageOf(c)], () => _ts_parsers[tuner]);
             }
 
             // "Expert" tab, built like the TS Info tab (the views stack by the order of creation: the first tuner on top)
@@ -265,7 +265,7 @@ namespace opentuner.MediaSources.WbSdr
             }
             for (int c = 0; c < Tuners; c++)
             {
-                _expert_views[c] = new ExpertTunerView("Tuner " + (c + 1), _expert_pages[PageOf(c)], false, true) { HistoryTuner = c };
+                _expert_views[c] = new ExpertTunerView("Tuner " + (FirstNumber + c + 1), _expert_pages[PageOf(c)], false, true) { HistoryTuner = FirstNumber + c };
                 _expert_views[c].AddStatusLeds(
                     ("LOCK", "Locked and decoding"),
                     ("HEADER", "Partly locked: the signal is found, not decoding yet"),
@@ -290,7 +290,7 @@ namespace opentuner.MediaSources.WbSdr
             for (int c = 0; c < Tuners; c++)      // the view stacks itself by the order of creation: first tuner on top
             {
                 int tuner = c;
-                var view = new FrequencyTunerView("Tuner " + (c + 1), _special_pages[PageOf(c)], false, true, true, true, false, true);
+                var view = new FrequencyTunerView("Tuner " + (FirstNumber + c + 1), _special_pages[PageOf(c)], false, true, true, true, false, true);
                 view.FrequencySelected += frequency => TuneByDigits(tuner, frequency, 0);
                 view.SymbolRateSelected += rate => TuneByDigits(tuner, 0, rate);
                 view.MemoryRecall += slot => RecallMemory(tuner, slot);
@@ -334,7 +334,7 @@ namespace opentuner.MediaSources.WbSdr
                 return;
 
             SetFrequency(tuner, satellite, rate, true);
-            RaiseTunedByUser(tuner, satellite, rate);
+            RaiseTunedByUser(FirstNumber + tuner, satellite, rate);
         }
 
         private static bool active_level(OtSdrNative.ChannelStatus status)
@@ -412,7 +412,7 @@ namespace opentuner.MediaSources.WbSdr
 
             _settings.DvbMode[tuner] = mode;
             _settingsManager.SaveSettings(_settings);
-            Log.Information("WB SDR: DVB mode tuner " + (tuner + 1) + ": " + (mode == 1 ? "DVB-S" : mode == 2 ? "DVB-S2" : "Auto"));
+            Log.Information("WB SDR: DVB mode tuner " + (FirstNumber + tuner + 1) + ": " + (mode == 1 ? "DVB-S" : mode == 2 ? "DVB-S2" : "Auto"));
 
             // the channel is set up again with it
             if (_symbol_rate[tuner] > 0)
@@ -472,7 +472,7 @@ namespace opentuner.MediaSources.WbSdr
             _settings.PidAuto[tuner] = auto;
             _settings.VideoPid[tuner] = video_pid;
             _settings.AudioPid[tuner] = audio_pid;
-            Log.Information("WB SDR: PID choice tuner " + (tuner + 1) + ": " + (auto ? "automatic" : "video " + video_pid + ", audio " + audio_pid) + (changes_stream ? "" : " (the stream stays as it is)"));
+            Log.Information("WB SDR: PID choice tuner " + (FirstNumber + tuner + 1) + ": " + (auto ? "automatic" : "video " + video_pid + ", audio " + audio_pid) + (changes_stream ? "" : " (the stream stays as it is)"));
             _settingsManager.SaveSettings(_settings);
             ApplyPidFilter(tuner);
             return changes_stream;
@@ -545,7 +545,7 @@ namespace opentuner.MediaSources.WbSdr
             if (memory == null)
                 return false;
 
-            Log.Information("WB SDR: PID memory P" + (slot + 1) + " recalled to tuner " + (tuner + 1) + ": " + PidMemoryText(slot));
+            Log.Information("WB SDR: PID memory P" + (slot + 1) + " recalled to tuner " + (FirstNumber + tuner + 1) + ": " + PidMemoryText(slot));
             bool changes_stream = SetPidChoice(tuner, false, memory.VideoPid, memory.AudioPid);
             ShowPidChoices();
             return changes_stream;
@@ -641,7 +641,7 @@ namespace opentuner.MediaSources.WbSdr
                 SymbolRate = _symbol_rate[tuner]
             };
 
-            Log.Information("WB SDR: memory M" + (slot + 1) + " stored from tuner " + (tuner + 1) + ": " + MemoryText(slot));
+            Log.Information("WB SDR: memory M" + (slot + 1) + " stored from tuner " + (FirstNumber + tuner + 1) + ": " + MemoryText(slot));
             _settingsManager.SaveSettings(_settings);
             ShowMemories();
         }
@@ -653,10 +653,10 @@ namespace opentuner.MediaSources.WbSdr
             if (memory == null || !memory.Used)
                 return;
 
-            Log.Information("WB SDR: memory M" + (slot + 1) + " recalled to tuner " + (tuner + 1) + ": " + MemoryText(slot));
+            Log.Information("WB SDR: memory M" + (slot + 1) + " recalled to tuner " + (FirstNumber + tuner + 1) + ": " + MemoryText(slot));
             uint satellite = memory.Frequency + memory.Offset;
             SetFrequency(tuner, satellite, memory.SymbolRate, true);
-            RaiseTunedByUser(tuner, satellite, memory.SymbolRate);
+            RaiseTunedByUser(FirstNumber + tuner, satellite, memory.SymbolRate);
         }
 
         // frequency without the LNB oscillator, from the Tuner Control window
@@ -665,7 +665,7 @@ namespace opentuner.MediaSources.WbSdr
             // an unused tuner has no symbol rate yet
             uint symbol_rate = _symbol_rate[id] > 0 ? _symbol_rate[id] : 333;
             SetFrequency(id, frequency, symbol_rate, false);
-            RaiseTunedByUser(id, frequency + _settings.LnbOffset, symbol_rate);
+            RaiseTunedByUser(FirstNumber + id, frequency + _settings.LnbOffset, symbol_rate);
         }
 
         private void contextMenu_Opening(object sender, System.ComponentModel.CancelEventArgs e)
@@ -683,7 +683,7 @@ namespace opentuner.MediaSources.WbSdr
                         AddMenuItem(menu, rate.ToString(), () =>
                         {
                             Tune(tuner, _frequency[tuner], new_rate);
-                            RaiseTunedByUser(tuner, _frequency[tuner], new_rate);
+                            RaiseTunedByUser(FirstNumber + tuner, _frequency[tuner], new_rate);
                         });
                     }
                     break;
@@ -702,7 +702,7 @@ namespace opentuner.MediaSources.WbSdr
                             AddMenuItem(menu, chosen.Name + " (" + chosen.Frequency + ")", () =>
                             {
                                 Tune(tuner, chosen.Frequency, chosen.SymbolRate);
-                                RaiseTunedByUser(tuner, chosen.Frequency, chosen.SymbolRate);
+                                RaiseTunedByUser(FirstNumber + tuner, chosen.Frequency, chosen.SymbolRate);
                             });
                         }
                     }
@@ -901,7 +901,7 @@ namespace opentuner.MediaSources.WbSdr
                 return;
             }
 
-            _live_form = new WbSdrLiveForm(SetGain, Tuners, _settings.GetProfile().AllowAutomaticGain);
+            _live_form = new WbSdrLiveForm(SetGain, FirstNumber, Tuners, _settings.GetProfile().AllowAutomaticGain);
             _live_form.FormClosed += (sender, e) => _live_form = null;
             _live_form.FormClosing += (sender, e) =>
             {
@@ -932,7 +932,7 @@ namespace opentuner.MediaSources.WbSdr
             if ((now - _neighbour_logged[c]).TotalSeconds >= 60)
             {
                 _neighbour_logged[c] = now;
-                Log.Information("WB SDR: tuner " + (c + 1) + " locked " + (carrier_offset_hz / 1000.0).ToString("N0") + " kHz off " + _frequency[c] + " kHz (a neighbouring signal), searching again");
+                Log.Information("WB SDR: tuner " + (FirstNumber + c + 1) + " locked " + (carrier_offset_hz / 1000.0).ToString("N0") + " kHz off " + _frequency[c] + " kHz (a neighbouring signal), searching again");
             }
             SetChannel(c);      // a new channel in the receiver: the search starts at the tuned frequency
         }
@@ -965,7 +965,7 @@ namespace opentuner.MediaSources.WbSdr
                 _unlocked_polls[c] = 0;
                 if (!_playing[c])
                 {
-                    Log.Information("WB SDR: playing tuner " + (c + 1));
+                    Log.Information("WB SDR: playing tuner " + (FirstNumber + c + 1));
                     _playing[c] = true;
                     _videoChangeCB?.Invoke(c + 1, true);
                 }
@@ -1007,7 +1007,7 @@ namespace opentuner.MediaSources.WbSdr
             {
                 // for the calibration of the frequency (#325): where the carrier is, in Hz
                 _offset_logged[c] = DateTime.UtcNow;
-                Log.Debug("WB SDR: tuner " + (c + 1) + " carrier offset " + status.carrier_offset_hz.ToString("N0") + " Hz at " + _frequency[c] + " kHz, " + _symbol_rate[c] + " kS, MER " + mer.ToString("N1") + " dB, measured SR (raw) " + status.measured_symbol_rate.ToString("N1"));
+                Log.Debug("WB SDR: tuner " + (FirstNumber + c + 1) + " carrier offset " + status.carrier_offset_hz.ToString("N0") + " Hz at " + _frequency[c] + " kHz, " + _symbol_rate[c] + " kS, MER " + mer.ToString("N1") + " dB, measured SR (raw) " + status.measured_symbol_rate.ToString("N1"));
             }
             group.UpdateValue("symbol_rate", _symbol_rate[c] > 0 ? _symbol_rate[c] + " KS" : "-");
             // measured by the receiver from the spectrum of the signal (#336), only while locked
@@ -1115,7 +1115,7 @@ namespace opentuner.MediaSources.WbSdr
                 source_data.balance = _media_player[c].GetBalance();
             }
 
-            OnSourceData?.Invoke(c, source_data, "Tuner " + (c + 1));
+            OnSourceData?.Invoke(c, source_data, "Tuner " + (FirstNumber + c + 1));
         }
 
         // Frame and carrier details in one line, only what applies to the signal (#336). "?" behind the roll-off: assumed, not measured.
@@ -1148,7 +1148,7 @@ namespace opentuner.MediaSources.WbSdr
             if (!_playing[c])
                 return;
 
-            Log.Information("WB SDR: stopping tuner " + (c + 1));
+            Log.Information("WB SDR: stopping tuner " + (FirstNumber + c + 1));
 
             _playing[c] = false;
             _videoChangeCB?.Invoke(c + 1, false);
@@ -1194,7 +1194,7 @@ namespace opentuner.MediaSources.WbSdr
         {
             DynamicPropertyGroup group = _tuner_properties[tuner];
 
-            group.UpdateTitle("Tuner " + (tuner + 1) + " - " + _media_player[tuner].GetName());
+            group.UpdateTitle("Tuner " + (FirstNumber + tuner + 1) + " - " + _media_player[tuner].GetName());
             group.UpdateValue("video_codec", MediaStatus.CodecDisplayName(media_status.VideoCodec));
             group.UpdateValueTextColor("video_codec", MediaStatus.VideoCodecColor(_ts_parsers[tuner] != null ? _ts_parsers[tuner].Analyzer.Av1Label : 0));
             group.UpdateValue("video_resolution", media_status.ResolutionText());

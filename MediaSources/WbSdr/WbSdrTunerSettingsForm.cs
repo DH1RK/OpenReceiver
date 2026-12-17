@@ -16,6 +16,8 @@ namespace opentuner.MediaSources.WbSdr
         private readonly WbSdrSettings _settings;
 
         private readonly ComboBox comboTunerCount = new ComboBox();
+        private readonly ComboBox comboHardware = new ComboBox();
+        private readonly ComboBox comboHardwareCount = new ComboBox();
         private readonly CheckBox checkLockGrid = new CheckBox();
         private readonly Control[][] tunerRow = new Control[WbSdrSource.MaxTuners][];
         private readonly NumericUpDown[] numericTunerFrequency = new NumericUpDown[WbSdrSource.MaxTuners];
@@ -56,6 +58,27 @@ namespace opentuner.MediaSources.WbSdr
                 "For more than four tuners. Ticked: a number of video fields chosen in the tuner bar stays, and the automatics\n" +
                 "take no more tuners than that. Not ticked: the grid grows after 5 s when more tuners receive.");
 
+            // MiniTiouner / PicoTuner in the places of SDR tuners (#408)
+            comboHardware.DropDownStyle = ComboBoxStyle.DropDownList;
+            comboHardware.Width = 150;
+            comboHardware.Items.AddRange(new object[] { "none", "first numbers", "last numbers" });
+            comboHardware.SelectedIndex = _settings.HardwareTuners;
+            AddWide(layout, NewLabel("MiniTiouner / PicoTuner get the"), 3);
+            AddWide(layout, comboHardware, 2);
+            comboHardwareCount.DropDownStyle = ComboBoxStyle.DropDownList;
+            comboHardwareCount.Width = 80;
+            for (int count = 1; count < WbSdrSource.MaxTuners; count++)
+                comboHardwareCount.Items.Add(count.ToString());
+            comboHardwareCount.SelectedIndex = _settings.HardwareTunerCount - 1;
+            AddWide(layout, NewLabel("Number of MiniTiouner / PicoTuner tuners"), 3);
+            AddWide(layout, comboHardwareCount, 2);
+            comboHardwareCount.Enabled = comboHardware.SelectedIndex > 0;
+            comboHardware.SelectedIndexChanged += (sender, e) => comboHardwareCount.Enabled = comboHardware.SelectedIndex > 0;
+            new ToolTip { AutoPopDelay = 30000 }.SetToolTip(comboHardware,
+                "The boards of Hardware Info replace SDR tuners (the number of tuners above stays), from the next connect\n" +
+                "on. The automatics fill the tuners in the order of their numbers, tuner 1 first. Only whole boards count:\n" +
+                "what is not connected stays with the SDR. The start frequencies below are those of the SDR tuners.");
+
             Label head = NewLabel("At connect:");
             head.Margin = new Padding(3, 10, 3, 2);
             layout.Controls.Add(head);
@@ -75,7 +98,7 @@ namespace opentuner.MediaSources.WbSdr
                 numericTunerSymbolRate[tuner] = new NumericUpDown { Minimum = 0, Maximum = 8000, Width = 80, Anchor = AnchorStyles.Left };
                 numericTunerSymbolRate[tuner].Value = Limit(numericTunerSymbolRate[tuner], _settings.DefaultSR[tuner]);
 
-                tunerRow[tuner] = new Control[] { NewLabel("Tuner " + (tuner + 1)), numericTunerFrequency[tuner], NewLabel("MHz"),
+                tunerRow[tuner] = new Control[] { NewLabel("SDR tuner " + (tuner + 1)), numericTunerFrequency[tuner], NewLabel("MHz"),
                     numericTunerSymbolRate[tuner], NewLabel("kS") };
                 layout.Controls.AddRange(tunerRow[tuner]);
             }
@@ -150,6 +173,8 @@ namespace opentuner.MediaSources.WbSdr
         {
             _settings.TunerCount = comboTunerCount.SelectedIndex + 1;
             _settings.LockVideoGrid = checkLockGrid.Checked;
+            _settings.HardwareTuners = comboHardware.SelectedIndex;
+            _settings.HardwareTunerCount = comboHardwareCount.SelectedIndex + 1;
 
             for (int tuner = 0; tuner < WbSdrSource.MaxTuners; tuner++)
             {

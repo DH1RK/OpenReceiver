@@ -1354,7 +1354,7 @@ namespace opentuner
             StationTextOverlay text_overlay = video_control != null ? new StationTextOverlay(video_control, _settings) : null;
             _text_overlays.Add(text_overlay);
             if (video_control != null)
-                _number_badges.Add(new TunerNumberBadge(video_control, nr));
+                _number_badges.Add(new TunerNumberBadge(video_control, nr, videoSource?.IsHardwareTuner(nr) == true));
             if (video_control != null && video_info_display != null)
             {
                 var state_overlay = new VideoStateOverlay(video_control, _settings);
@@ -2580,7 +2580,11 @@ namespace opentuner
 
         private bool ConnectSelectedSourceCore()
         {
-            if (!SourceConnect(_availableSources[comboAvailableSources.SelectedIndex]))
+            OTSource selected_source = _availableSources[comboAvailableSources.SelectedIndex];
+            // the WB SDR with hardware tuners in some of its places (#408)
+            if (selected_source is WbSdrSource sdr && sdr.HardwarePosition != 0 && sdr.HardwareWanted > 0)
+                selected_source = new opentuner.MediaSources.Mixed.MixedSource(sdr, _availableSources.OfType<MinitiounerMultiSource>().First());
+            if (!SourceConnect(selected_source))
                 return false;
 
             // the tuner page has its menu bar tidy: the settings go into the menu Main (on the start page they are in the bar)
@@ -2606,6 +2610,7 @@ namespace opentuner
                     batc_spectrum.OnTunerSelected += SelectTuner;
                     batc_spectrum.StopTunerRequested = StopDecoder;
                     batc_spectrum.TunerLimit = GridTunerLimit;
+                    batc_spectrum.HardwareTuner = rx => videoSource?.IsHardwareTuner(rx) == true;
                     batc_spectrum.PopOutRequested = ToggleSpectrumWindow;
                     batc_spectrum.PlaceMenuRequested = ShowSpectrumPlaceMenu;
                     batc_spectrum.TunerPinned = rx => videoSource?.IsRecording(rx) == true || videoSource?.IsUdpStreaming(rx) == true;
@@ -2637,7 +2642,7 @@ namespace opentuner
 
             if (_settings.mute_at_startup)
             {
-                _availableSources[comboAvailableSources.SelectedIndex].OverrideDefaultMuted(_settings.mute_at_startup);
+                videoSource.OverrideDefaultMuted(_settings.mute_at_startup);
             }
 
             // the saved width of the Properties panel, but wide enough for the tabs of all boards in one row
@@ -2744,6 +2749,9 @@ namespace opentuner
         {
             if (!source_connected || videoSource == null)
                 return 0;
+            // mixed tuners: the spectrum is the one of the SDR, a hardware tuner can have another LNB offset
+            if (videoSource is opentuner.MediaSources.Mixed.MixedSource mixed)
+                return mixed.SpectrumLnbLoMHz;
             return (videoSource.GetFrequency(0, true) - videoSource.GetFrequency(0, false)) / 1000.0;
         }
 

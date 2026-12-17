@@ -15,6 +15,8 @@ namespace opentuner.Utilities
         private const int Margin_ = 3;
         private const float DiameterAt96 = 18f;     // the circle
         private const float DigitsAt96 = 10f;       // pixels: smaller than the text of the info line (12 pt)
+        private const float SquareAt96 = 3f;        // how far the square of a hardware tuner stands out around the circle
+        private static readonly Color SquareColor = Color.FromArgb(72, 72, 72);
         private const int WM_NCHITTEST = 0x0084;
         private const int WS_EX_LAYERED = 0x00080000;
         private const int ULW_ALPHA = 2;
@@ -24,6 +26,7 @@ namespace opentuner.Utilities
         private readonly int _tuner;
         private bool _wanted = true;
         private bool _drawn;
+        private readonly bool _hardware;    // mixed tuners (#408): MiniTiouner / PicoTuner
 
         [StructLayout(LayoutKind.Sequential)] private struct POINT { public int X, Y; }
         [StructLayout(LayoutKind.Sequential)] private struct SIZE { public int CX, CY; }
@@ -38,8 +41,9 @@ namespace opentuner.Utilities
         [DllImport("gdi32.dll")] private static extern IntPtr SelectObject(IntPtr hdc, IntPtr obj);
         [DllImport("gdi32.dll")] private static extern bool DeleteObject(IntPtr obj);
 
-        public TunerNumberBadge(Control video, int tuner)
+        public TunerNumberBadge(Control video, int tuner, bool hardware = false)
         {
+            _hardware = hardware;
             _video = video;
             _tuner = tuner;
             SetStyle(ControlStyles.Selectable, false);
@@ -86,7 +90,7 @@ namespace opentuner.Utilities
         private void Place()
         {
             float factor = DeviceDpi / 96f;
-            int size = (int)Math.Ceiling(DiameterAt96 * factor);
+            int size = (int)Math.Ceiling((DiameterAt96 + (_hardware ? 2 * SquareAt96 : 0)) * factor);
             bool show = _wanted && _video.Visible && _video.Width > 3 * size && _video.Height > 3 * size;
 
             if (show)
@@ -145,6 +149,12 @@ namespace opentuner.Utilities
                     g.SmoothingMode = SmoothingMode.AntiAlias;
                     g.TextRenderingHint = System.Drawing.Text.TextRenderingHint.AntiAliasGridFit;
                     var circle = new RectangleF(0, 0, Width, Height);
+                    if (_hardware)
+                    {
+                        using (var square = new SolidBrush(SquareColor))
+                            g.FillRectangle(square, circle);
+                        circle.Inflate(-SquareAt96 * factor, -SquareAt96 * factor);
+                    }
                     using (var disc = new SolidBrush(TunerMarker.ColorOf(_tuner)))
                         g.FillEllipse(disc, circle);
 

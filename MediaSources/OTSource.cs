@@ -90,6 +90,9 @@ namespace opentuner.MediaSources
             TunerStopped?.Invoke(tuner);
         }
 
+        // true: a hardware tuner among the tuners of an SDR (mixed tuners, #408): its number has a dark grey square (video, spectrum, tiles)
+        public virtual bool IsHardwareTuner(int device) { return false; }
+
         // Symbol rate (kS) the tuner is set to, 0 if the source does not know it.
         public virtual uint GetSymbolRate(int device) { return 0; }
 

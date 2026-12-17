@@ -22,6 +22,14 @@ namespace opentuner.MediaSources.WbSdr
         public const int MaxTuners = WbSdrSettings.MaxTuners;
         public int Tuners { get; private set; }       // 1 .. 12: taken from the settings when connecting
 
+        // Mixed tuners (#408, MixedSource): hardware tuners take places of the tuners of the SDR. Both are set before the connect.
+        internal int FirstNumber;               // global number (0 = first) of the first tuner of the SDR
+        internal int HardwarePlaces;            // tuners of the settings which hardware tuners take
+        internal int TunerCountSetting => _settings.TunerCount;
+        internal int HardwarePosition => _settings.HardwareTuners;          // 0 none, 1 the first numbers, 2 the last ones
+        internal int HardwareWanted => Math.Min(_settings.HardwareTunerCount, _settings.TunerCount - 1);
+        internal double LnbLoMHz => _settings.LnbOffset / 1000.0;
+
         internal class CaptureMode
         {
             public string Name;
@@ -217,7 +225,7 @@ namespace opentuner.MediaSources.WbSdr
         {
             _videoChangeCB = VideoChangeCB;
             _parent = Parent;
-            Tuners = _settings.TunerCount;
+            Tuners = _settings.TunerCount - HardwarePlaces;
 
             if (!OtSdrNative.TryLoad(out string why) || !OpenReceiver(out why))
             {
@@ -269,7 +277,7 @@ namespace opentuner.MediaSources.WbSdr
                 {
                     _tsinfo_views[tuner]?.SetService(ts_status.ServiceName, ts_status.ServiceProvider);
                     _null_percent[tuner] = (int)ts_status.NullPacketsPerc;
-                }, "tuner " + (tuner + 1));
+                }, "tuner " + (FirstNumber + tuner + 1));
                 _ts_threads[c].RegisterTSConsumer(_ts_parsers[c].parser_ts_data_queue);
                 new Thread(_ts_parsers[c].worker_thread) { IsBackground = true }.Start();
             }
@@ -391,7 +399,7 @@ namespace opentuner.MediaSources.WbSdr
             if (_receiver == IntPtr.Zero || device < 0 || device >= Tuners)
                 return;
 
-            Log.Information("WB SDR: tuner " + (device + 1) + " to " + frequency + " kHz, " + symbol_rate + " kS");
+            Log.Information("WB SDR: tuner " + (FirstNumber + device + 1) + " to " + frequency + " kHz, " + symbol_rate + " kS");
 
             // the video and the service name still belong to the old signal
             SignalLost(device);
@@ -413,7 +421,7 @@ namespace opentuner.MediaSources.WbSdr
             if (result != OtSdrNative.Ok)
             {
                 _refused[device] = result == OtSdrNative.ErrorWindow ? "Outside the capture" : "Not possible";
-                Log.Warning("WB SDR: tuner " + (device + 1) + " refused (" + result + "): " + _refused[device]);
+                Log.Warning("WB SDR: tuner " + (FirstNumber + device + 1) + " refused (" + result + "): " + _refused[device]);
                 OtSdrNative.ots_set_channel(_receiver, device, 0, 0);   // the old channel would keep running
             }
 
@@ -498,7 +506,7 @@ namespace opentuner.MediaSources.WbSdr
                     // the signal is not inside the window any more: the tuner stops, its picture goes and the mark in the spectrum too
                     _refused[c] = "Outside the capture";
                     SignalLost(c);
-                    SpectrumSetup.ClearTunerMark?.Invoke(c);
+                    SpectrumSetup.ClearTunerMark?.Invoke(FirstNumber + c);
                 }
 
                 UpdateTuner(c);
@@ -534,7 +542,7 @@ namespace opentuner.MediaSources.WbSdr
 
             _tuner_properties[device].FlashStopButton("media_controls_" + device);
             Tune(device, _frequency[device], 0);
-            RaiseTunerStopped(device);
+            RaiseTunerStopped(FirstNumber + device);
         }
 
         public override bool CanStopTuner(int device)
@@ -648,7 +656,7 @@ namespace opentuner.MediaSources.WbSdr
 
         private void WbSdrSource_onVideoOut(object sender, MediaStatus e)
         {
-            int tuner = ((OTMediaPlayer)sender).getID();
+            int tuner = ((OTMediaPlayer)sender).getID() - FirstNumber;
 
             ApplyAudio(tuner);
             UpdateMediaProperties(tuner, e);

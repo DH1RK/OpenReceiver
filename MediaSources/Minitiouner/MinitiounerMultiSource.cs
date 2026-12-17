@@ -19,6 +19,38 @@ namespace opentuner.MediaSources.Minitiouner
     {
         public const int MaxTuners = 12;
 
+        // Used as the hardware part of the mixed tuners (#408): how many tuners it may have, and the global number of its first one
+        public int TunerLimit = MaxTuners;
+        public int FirstNumber = 0;
+
+        // the tuners a connect would get now with this limit, from the boards on USB
+        public static int PlanTuners(int limit) => Within(BoardSelection.Find(), limit).Sum(b => b.TsCount);
+
+        // whole boards only, in the order of the board table
+        private static List<MiniTiounerBoard> Within(List<MiniTiounerBoard> boards, int limit)
+        {
+            var fitting = new List<MiniTiounerBoard>();
+            int tuners = 0;
+            foreach (var board in boards)
+            {
+                if (tuners + board.TsCount > limit)
+                    continue;
+                fitting.Add(board);
+                tuners += board.TsCount;
+            }
+            return fitting;
+        }
+
+        // per connected board: the number of its first tuner (0 = first of this source), its tuners, its own "Properties" page
+        // (null: the page given to Initialize) and its extra tabs
+        public List<(int Offset, int Count, Control Properties, List<KeyValuePair<string, Control>> Tabs)> BoardPages()
+        {
+            var pages = new List<(int, int, Control, List<KeyValuePair<string, Control>>)>();
+            for (int i = 0; i < _boards.Count; i++)
+                pages.Add((_offsets[i], _boards[i].GetVideoSourceCount(), _property_panels[i], _boards[i].GetExtraTabs()));
+            return pages;
+        }
+
         // the connected boards in the order of their tuner numbers (empty before connecting)
         public List<MiniTiounerBoard> ConnectedBoards => _boards.Select(b => b.SelectedBoard).Where(b => b != null).ToList();
 
@@ -56,7 +88,8 @@ namespace opentuner.MediaSources.Minitiouner
                 _property_panels.RemoveAt(_property_panels.Count - 1);
             }
 
-            var selection = BoardSelection.Find();
+            var selection = Within(BoardSelection.Find(), TunerLimit);
+            _primary.TunerNumberOffset = FirstNumber;
 
             int total = -1;
             int first = 0;   // the board of the selection which became the first one
@@ -89,11 +122,11 @@ namespace opentuner.MediaSources.Minitiouner
             foreach (var board in selection.Skip(first + 1))
             {
                 int offset = total;
-                var child = new MinitiounerSource { TunerNumberOffset = offset };
+                var child = new MinitiounerSource { TunerNumberOffset = FirstNumber + offset };
                 child.OnSourceData += (nr, data, description) => OnSourceData?.Invoke(nr + offset, data, description);
                 child.StationTextButtonPressed += nr => RaiseStationTextButton(nr + offset);
 
-                Log.Information("Multi board: connecting " + board.Name + " as tuner " + (offset + 1));
+                Log.Information("Multi board: connecting " + board.Name + " as tuner " + (FirstNumber + offset + 1));
                 var properties_panel = new Panel { Dock = DockStyle.Fill, AutoScroll = true };
                 DarkTheme.DarkScrollBars(properties_panel);
                 int players = child.InitializeForBoard(board, ForBoard(VideoChangeCB, offset), properties_panel);
@@ -180,7 +213,7 @@ namespace opentuner.MediaSources.Minitiouner
         // "1-2" for a board with two tuners, "3" for one with a single tuner
         private string TunerRange(int board_index)
         {
-            int first = _offsets[board_index] + 1;
+            int first = FirstNumber + _offsets[board_index] + 1;
             int count = _boards[board_index].GetVideoSourceCount();
             return count <= 1 ? first.ToString() : first + "-" + (first + count - 1);
         }

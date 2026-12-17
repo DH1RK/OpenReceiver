@@ -714,7 +714,8 @@ namespace opentuner.ExtraFeatures.BATCSpectrum
                         PointF centre = TunerNumberCentre(tuner);
                         if (tuner < _marker_centres.Length)
                             _marker_centres[tuner] = centre;
-                        TunerMarker.DrawNumber(tmp, tuner, centre, tuner == _marker_hover, AutoTuning(tuner) ? Color.Orange : (Color?)null);
+                        TunerMarker.DrawNumber(tmp, tuner, centre, tuner == _marker_hover, AutoTuning(tuner) ? Color.Orange : (Color?)null,
+                            HardwareTuner?.Invoke(tuner) == true);
                     }
                 }
                 DrawNotches();

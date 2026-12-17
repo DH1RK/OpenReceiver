@@ -171,7 +171,8 @@ namespace opentuner.ExtraFeatures.BATCSpectrum
         {
             TunerState state = tuner_state[rx];
             bool free = TunerFree(rx);
-            var tile = new TunerPicker.Tile { Free = free, Locked = TunerLocked(rx), Selected = rx == SelectedTuner, Line1 = "free", Line2 = "" };
+            var tile = new TunerPicker.Tile { Free = free, Locked = TunerLocked(rx), Selected = rx == SelectedTuner, Line1 = "free", Line2 = "",
+                Hardware = HardwareTuner?.Invoke(rx) == true };
             string frequency = state.frequency > 0 ? state.frequency.ToString("0.000", CultureInfo.InvariantCulture) : "";
 
             if (!free)
