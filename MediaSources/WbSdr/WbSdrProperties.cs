@@ -1156,6 +1156,7 @@ namespace opentuner.MediaSources.WbSdr
             _last_margin[c] = double.IsNaN(needed) ? "" : margin.ToString("0.0", CultureInfo.InvariantCulture);
 
             var source_data = new OTSourceData();
+            Minitiouner.MinitiounerSource.FillTsHealth(source_data, _ts_parsers[c], _ts_threads?[c]);
             source_data.video_number = c;
             source_data.frequency = _frequency[c];
             source_data.symbol_rate = (int)_symbol_rate[c];

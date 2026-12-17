@@ -831,6 +831,7 @@ namespace opentuner.MediaSources.WinterHill
                     CultureInfo specific_culture = CultureInfo.CreateSpecificCulture("en-US");
 
                     var source_data = new OTSourceData();
+                    Minitiouner.MinitiounerSource.FillTsHealth(source_data, _ts_parsers[c], ts_threads?[c]);
                     source_data.frequency = GetFrequency(c, true);
                     source_data.video_number = c;
                     double mer_d = 0.0;
