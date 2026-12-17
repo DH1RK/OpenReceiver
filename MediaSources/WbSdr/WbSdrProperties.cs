@@ -980,6 +980,12 @@ namespace opentuner.MediaSources.WbSdr
             string modcod = locked ? (modulation + " " + code_rate).Trim() : "";
             string service = locked ? OtSdrNative.Text(status.service) : "";
             string provider = locked ? OtSdrNative.Text(status.provider) : "";
+            // The library drops both with every PAT when a sender gives PAT and SDT different transport stream ids (#418, #419):
+            // while the tuner stays locked (Tune and a lost lock empty them) the last ones are kept.
+            if (locked && service.Length == 0)
+                service = _last_service_name[c];
+            if (locked && provider.Length == 0)
+                provider = _last_service_provider[c];
             string standard = status.standard == 1 ? "DVB-S" : status.standard == 3 ? "DVB-S2X" : "DVB-S2";
 
             string state;

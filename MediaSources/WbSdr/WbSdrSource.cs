@@ -400,6 +400,7 @@ namespace opentuner.MediaSources.WbSdr
                 return;
 
             Log.Information("WB SDR: tuner " + (FirstNumber + device + 1) + " to " + frequency + " kHz, " + symbol_rate + " kS");
+            _last_service_name[device] = _last_service_provider[device] = "";      // of the station before
 
             // the video and the service name still belong to the old signal
             SignalLost(device);
