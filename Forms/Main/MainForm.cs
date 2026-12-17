@@ -561,7 +561,14 @@ namespace opentuner
                 _tuner_locked[video_nr] = properties.demod_locked;
 
             if (video_nr >= 0)
+            {
                 ReceiverHistory.Shared.Add(video_nr, properties);   // for the curves of the Expert tab (#340)
+                // #417; the provider is part of the signal data only
+                string provider = "";
+                if (properties.demod_locked && !string.IsNullOrEmpty(properties.service_name))
+                    videoSource?.GetSignalData(video_nr)?.TryGetValue("ServiceProvider", out provider);
+                opentuner.ExtraFeatures.LastHeard.LastHeardList.Shared.Add(video_nr, properties, provider);
+            }
 
             if (video_nr < info_display.Count && video_nr >= 0)
             {
@@ -731,6 +738,7 @@ namespace opentuner
 
             if (_settings_save && !_settings.no_save_on_exit)
                 _settingsManager.SaveSettings(_settings);
+            opentuner.ExtraFeatures.LastHeard.LastHeardList.Shared.Save();
 
             try
             {
@@ -1095,6 +1103,7 @@ namespace opentuner
 
                 _settingsManager.SaveSettings(_settings);
                 ApplyUdpSettings();
+                ShowLastHeard();
             }
         }
 
@@ -2649,6 +2658,7 @@ namespace opentuner
             splitContainer1.SplitterDistance = Math.Max(_settings.gui_main_splitter_position, _tab_strip.PreferredWidth + 4);
 
             videoSource.UpdateFrequencyPresets(stored_frequencies);
+            StartLastHeard();
 
             //toolstripConnectToggle.Text = "Disconnect Source";
             toolstripConnectToggle.Visible = false;
@@ -3113,6 +3123,8 @@ namespace opentuner
             _spectrum_place = place;
             _settings.spectrum_place = place;
             batc_spectrum.Place = place;
+            if (_settings.last_heard_place == HeardSpectrum)
+                BeginInvoke((Action)ShowLastHeard);     // the list goes with the spectrum, once that stands at its new place
 
             if (place == 0)
             {

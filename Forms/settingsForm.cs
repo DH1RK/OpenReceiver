@@ -29,6 +29,7 @@ namespace opentuner
             checkNoSave.Checked = _settings.no_save_on_exit;
             checkLockWindow.Checked = _settings.gui_window_locked;
             checkStreamDeck.Checked = _settings.streamdeck_enabled;
+            comboLastHeard.SelectedIndex = Math.Max(0, Math.Min(MainForm.HeardPlaces.Length - 1, _settings.last_heard_place - 1));
             txtStreamDeckPort.Text = _settings.streamdeck_port.ToString();
 
             comboFfmpegLatency.SelectedIndex = Math.Max(0, Math.Min(2, _settings.ffmpeg_latency));
@@ -80,6 +81,8 @@ namespace opentuner
         private TextBox txtStationTextFont;
         private TextBox txtVideoStateFont;
 
+        private FlexComboBox comboLastHeard;    // place of the list of the stations heard last (#417)
+
         // "Main Settings": everything about how OpenReceiver starts and what it keeps, in one frame at the top (the frame "Media
         // Source" with the default source and the frame "Open Tuner Settings" are merged into it).
         private void BuildMainSettings()
@@ -104,6 +107,12 @@ namespace opentuner
             groupBox2.Controls.Add(checkConnectAtStart);
             groupBox2.Controls.Add(checkNoSave);
             groupBox2.Controls.Add(checkLockWindow);
+
+            // under "Keep window size and position"
+            comboLastHeard = new FlexComboBox { DropDownStyle = ComboBoxStyle.DropDownList, Location = new Point(710, 107), Width = 170 };
+            comboLastHeard.Items.AddRange(MainForm.HeardPlaces);
+            groupBox2.Controls.Add(new Label { Text = "Last heard:", AutoSize = true, Location = new Point(620, 111) });
+            groupBox2.Controls.Add(comboLastHeard);
 
             checkStreamDeck = new FlexCheckBox { Text = "Stream Deck plugin (restart needed), port:", AutoSize = true, Location = new Point(24, 110) };
             txtStreamDeckPort = new TextBox { Location = new Point(340, 108), Width = 70, MaxLength = 5 };
@@ -199,6 +208,7 @@ namespace opentuner
             _settings.no_save_on_exit = checkNoSave.Checked;
             _settings.gui_window_locked = checkLockWindow.Checked;
             _settings.streamdeck_enabled = checkStreamDeck.Checked;
+            _settings.last_heard_place = comboLastHeard.SelectedIndex + 1;
             if (int.TryParse(txtStreamDeckPort.Text, out int streamdeck_port) && streamdeck_port >= 1024 && streamdeck_port <= 65535)
                 _settings.streamdeck_port = streamdeck_port;
 
