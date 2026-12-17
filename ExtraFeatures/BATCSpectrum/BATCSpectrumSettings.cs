@@ -93,6 +93,17 @@ namespace opentuner.ExtraFeatures.BATCSpectrum
         public const double RangeBridgeDefaultDb = 17.0;
         public double rangeBridgeDb = RangeBridgeDefaultDb;
 
+        // the spectrum of the WB SDR receiver (0: the value of the ADI Pluto, which it used before)
+        public double rangeRxDb = 0;
+
+        // "Fixed height" per source (#348): off, the height follows the strongest signal and the range has no effect; on, the noise
+        // floor stays at its place and the range sets the height
+        public bool rangeFixed, rangeIioFixed, rangeRxFixed, rangeBridgeFixed;
+
+        public bool RangeFixedFor(int setup_mode) =>
+            setup_mode == SpectrumSetup.IioDevice ? rangeIioFixed : setup_mode == SpectrumSetup.Receiver ? rangeRxFixed
+            : setup_mode == SpectrumSetup.OtherBridge ? rangeBridgeFixed : rangeFixed;
+
         // Whether the ADI Pluto and the other bridge are used (#242): they are offered in the lists of the settings and in the right click menu.
         // null = not set yet (a file from before): used if it is the start or the fallback, or if an address is entered.
         public bool? useIio = null;
@@ -118,6 +129,8 @@ namespace opentuner.ExtraFeatures.BATCSpectrum
         // the range of the source that is shown (0 or a nonsense value in the file: the default of the source)
         public double RangeFor(int setup_mode)
         {
+            if (setup_mode == SpectrumSetup.Receiver && rangeRxDb >= 1)
+                return rangeRxDb;
             if (setup_mode == SpectrumSetup.IioDevice || setup_mode == SpectrumSetup.Receiver)
                 return rangeIioDb >= 1 ? rangeIioDb : RangeIioDefaultDb;
             if (setup_mode == SpectrumSetup.OtherBridge)

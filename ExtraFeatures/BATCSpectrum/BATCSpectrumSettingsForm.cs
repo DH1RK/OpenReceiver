@@ -49,6 +49,12 @@ namespace opentuner.ExtraFeatures.BATCSpectrum
             txtRange.Text = spectrumSettings.rangeDb.ToString("0.#", CultureInfo.InvariantCulture);
             txtRangeIio.Text = spectrumSettings.RangeFor(SpectrumSetup.IioDevice).ToString("0.#", CultureInfo.InvariantCulture);
             txtRangeBridge.Text = spectrumSettings.RangeFor(SpectrumSetup.OtherBridge).ToString("0.#", CultureInfo.InvariantCulture);
+            txtRangeRx.Text = spectrumSettings.RangeFor(SpectrumSetup.Receiver).ToString("0.#", CultureInfo.InvariantCulture);
+            checkFixed.Checked = spectrumSettings.rangeFixed;
+            checkFixedIio.Checked = spectrumSettings.rangeIioFixed;
+            checkFixedRx.Checked = spectrumSettings.rangeRxFixed;
+            checkFixedBridge.Checked = spectrumSettings.rangeBridgeFixed;
+            UpdateSetupSections();
         }
 
         // ---- the source of the spectrum (#215) ----------------------------------------------------------------------
@@ -58,7 +64,9 @@ namespace opentuner.ExtraFeatures.BATCSpectrum
         private Label labelIioUri, labelIioGain, labelIioAverage, labelIioSmooth, labelIioBlocks;
         private FlexComboBox comboSource, comboFallback;
         private FlexCheckBox checkIioDbb, checkUseIio, checkUseBridge;
-        private TextBox txtView, txtLnbLo, txtSpectrumUrl, txtRange, txtRangeIio, txtRangeBridge;
+        private TextBox txtView, txtLnbLo, txtSpectrumUrl, txtRange, txtRangeIio, txtRangeBridge, txtRangeRx;
+        private Label labelRangeRow, labelFixedRow, labelRangeRx;
+        private FlexCheckBox checkFixed, checkFixedIio, checkFixedRx, checkFixedBridge;
         private TextBox txtIioUri, txtIioGain, txtIioAverage, txtIioSmooth, txtIioBlocks;
 
         // The lists offer the BATC server and the sources that are ticked "Use" (#242); the numbers of the setups are 0, 2 and 3 (1 is free, #220)
@@ -133,11 +141,17 @@ namespace opentuner.ExtraFeatures.BATCSpectrum
             bool use_bridge = checkUseBridge.Checked;
 
             foreach (Control c in new Control[] { labelIioUri, txtIioUri, labelIioGain, txtIioGain, checkIioDbb, labelView, txtView, labelLnbLo, txtLnbLo,
-                                                  labelCentreInfo, labelIioAverage, txtIioAverage, labelIioSmooth, txtIioSmooth, labelIioBlocks, txtIioBlocks, labelRangeIio, txtRangeIio })
+                                                  labelCentreInfo, labelIioAverage, txtIioAverage, labelIioSmooth, txtIioSmooth, labelIioBlocks, txtIioBlocks, labelRangeIio, checkFixedIio })
                 c.Enabled = use_iio;
 
-            foreach (Control c in new Control[] { labelUrl, txtSpectrumUrl, labelRangeBridge, txtRangeBridge })
+            foreach (Control c in new Control[] { labelUrl, txtSpectrumUrl, labelRangeBridge, checkFixedBridge })
                 c.Enabled = use_bridge;
+
+            // a range counts only with a fixed height
+            txtRange.Enabled = checkFixed.Checked;
+            txtRangeRx.Enabled = checkFixedRx.Checked;
+            txtRangeIio.Enabled = use_iio && checkFixedIio.Checked;
+            txtRangeBridge.Enabled = use_bridge && checkFixedBridge.Checked;
         }
 
         private void BuildSourceGroup()
@@ -166,11 +180,21 @@ namespace opentuner.ExtraFeatures.BATCSpectrum
                 UpdateSetupSections();
             };
             comboFallback.SelectedIndexChanged += (s, e) => UpdateSetupSections();
-            labelRange = new Label { Text = "Range BATC (dB):", AutoSize = true };
+            labelRangeRow = new Label { Text = "Range (dB):", AutoSize = true };
+            labelFixedRow = new Label { Text = "Fixed height:", AutoSize = true };
+            labelRange = new Label { Text = "BATC", AutoSize = true };
+            labelRangeRx = new Label { Text = "WB SDR", AutoSize = true };
+            txtRangeRx = new TextBox { Width = 50, MaxLength = 5 };
+            checkFixed = new FlexCheckBox { AutoSize = true };
+            checkFixedIio = new FlexCheckBox { AutoSize = true };
+            checkFixedRx = new FlexCheckBox { AutoSize = true };
+            checkFixedBridge = new FlexCheckBox { AutoSize = true };
+            foreach (var check in new[] { checkFixed, checkFixedIio, checkFixedRx, checkFixedBridge })
+                check.CheckedChanged += (s, e) => UpdateSetupSections();
             txtRange = new TextBox { Width = 50, MaxLength = 5 };
-            labelRangeIio = new Label { Text = "ADI Pluto:", AutoSize = true };
+            labelRangeIio = new Label { Text = "ADI Pluto", AutoSize = true };
             txtRangeIio = new TextBox { Width = 50, MaxLength = 5 };
-            labelRangeBridge = new Label { Text = "RPi bridge:", AutoSize = true };
+            labelRangeBridge = new Label { Text = "RPi bridge", AutoSize = true };
             txtRangeBridge = new TextBox { Width = 50, MaxLength = 5 };
 
             // ADI Pluto (libiio)
@@ -201,13 +225,17 @@ namespace opentuner.ExtraFeatures.BATCSpectrum
                                          "the RPi bridge neither.");
             tips.SetToolTip(comboFallback, "The setup OpenReceiver switches to when the first one gives no spectrum for 15 seconds, e.g. the spectrum of the WB SDR receiver or a separate RX if the BATC server is down. " +
                                            "It does not switch back by itself (right click on the source name in the spectrum).");
-            tips.SetToolTip(txtRange, "Vertical range of the spectrum in dB above the noise floor (5 to 60, default 15). A smaller value gives the signals more room, " +
-                                      "the floor stays where it is. This is the value of the BATC server; the other sources have their own.");
-            var other_range_tip = "Range (dB) of this source, like the one of the BATC server. The signals of a source stand at another height (noise floor, " +
+            tips.SetToolTip(txtRange, "With \"Fixed height\": the range of the spectrum in dB above the noise floor (5 to 60, default 15). A larger value makes the signals lower, " +
+                                      "the floor stays where it is. Every source has its own value.");
+            foreach (var check in new[] { checkFixed, checkFixedIio, checkFixedRx, checkFixedBridge })
+                tips.SetToolTip(check, "Off: the height of the spectrum follows the strongest signal (the default). On: the height is fixed by \"Range (dB)\", " +
+                                       "so it does not move when a strong narrow signal comes and goes.");
+            var other_range_tip = "Range (dB) of this source, used with \"Fixed height\". The signals of a source stand at another height (noise floor, " +
                                   "antenna, LNB), so every source has its own value; the one of the source that is shown is used (also after a switch to the fallback). " +
-                                  "Defaults: BATC server 15, ADI Pluto 16.4, RPi bridge 17.";
+                                  "Defaults: BATC server 15, ADI Pluto and WB SDR 16.4, RPi bridge 17.";
             tips.SetToolTip(txtRangeIio, other_range_tip);
             tips.SetToolTip(txtRangeBridge, other_range_tip);
+            tips.SetToolTip(txtRangeRx, other_range_tip);
             tips.SetToolTip(txtView, "QO-100 frequency (RF, MHz, decimals allowed) in the middle of the view of the ADI Pluto: its receiver LO is this value minus the LNB LO. " +
                                      "10496 covers about 10491.6 to 10500 MHz. 0 = 10495.");
             tips.SetToolTip(txtLnbLo, "LNB LO in MHz. 0 = the Freq Offset of tuner 1 in the Source Settings of the connected source (MiniTiouner, Longmynd, WinterHill), " +
@@ -234,6 +262,7 @@ namespace opentuner.ExtraFeatures.BATCSpectrum
 
             foreach (Control c in new Control[] { headingGeneral, headingIio, headingBridge, checkUseIio, checkUseBridge,
                                                   labelSource, comboSource, labelFallback, comboFallback, labelRange, txtRange, labelRangeIio, txtRangeIio, labelRangeBridge, txtRangeBridge,
+                                                  labelRangeRx, txtRangeRx, labelRangeRow, labelFixedRow, checkFixed, checkFixedIio, checkFixedRx, checkFixedBridge,
                                                   labelIioUri, txtIioUri, labelIioGain, txtIioGain, checkIioDbb,
                                                   labelView, txtView, labelLnbLo, txtLnbLo, labelCentreInfo,
                                                   labelIioAverage, txtIioAverage, labelIioSmooth, txtIioSmooth, labelIioBlocks, txtIioBlocks,
@@ -258,7 +287,7 @@ namespace opentuner.ExtraFeatures.BATCSpectrum
             }
 
             int LabelWidth(Label l) => TextRenderer.MeasureText(l.Text, l.Font).Width + 6;
-            int column = 16 + Math.Max(LabelWidth(labelSource), Math.Max(LabelWidth(labelView), Math.Max(LabelWidth(labelIioUri), Math.Max(LabelWidth(labelUrl), Math.Max(LabelWidth(labelRange), LabelWidth(labelIioAverage)))))) + 8;
+            int column = 16 + Math.Max(LabelWidth(labelSource), Math.Max(LabelWidth(labelView), Math.Max(LabelWidth(labelIioUri), Math.Max(LabelWidth(labelUrl), Math.Max(LabelWidth(labelRangeRow), Math.Max(LabelWidth(labelFixedRow), LabelWidth(labelIioAverage))))))) + 8;
             int row_height = txtIioUri.Height + 8;
             int heading_height = headingGeneral.Height + 4;
             int gap = 6;
@@ -280,13 +309,20 @@ namespace opentuner.ExtraFeatures.BATCSpectrum
             labelFallback.Location = new Point(comboSource.Right + 24, y + 3);
             comboFallback.Location = new Point(labelFallback.Left + LabelWidth(labelFallback) + 4, y);
             y += row_height;
-            labelRange.Location = new Point(16, y + 3);
-            txtRange.Location = new Point(column, y);
-            labelRangeIio.Location = new Point(txtRange.Right + 24, y + 3);
-            txtRangeIio.Location = new Point(labelRangeIio.Left + LabelWidth(labelRangeIio) + 4, y);
-            labelRangeBridge.Location = new Point(txtRangeIio.Right + 24, y + 3);
-            txtRangeBridge.Location = new Point(labelRangeBridge.Left + LabelWidth(labelRangeBridge) + 4, y);
-            y += row_height + gap;
+            // the range: a column for every source, its name, the value and "Fixed height"
+            var ranges = new (Label name, TextBox value, FlexCheckBox fix)[] { (labelRange, txtRange, checkFixed),
+                (labelRangeRx, txtRangeRx, checkFixedRx), (labelRangeIio, txtRangeIio, checkFixedIio), (labelRangeBridge, txtRangeBridge, checkFixedBridge) };
+            int name_height = labelRange.Height + 4;
+            labelRangeRow.Location = new Point(16, y + name_height + 3);
+            labelFixedRow.Location = new Point(16, y + name_height + row_height + 1);
+            for (int i = 0; i < ranges.Length; i++)
+            {
+                int x = column + i * 110;
+                ranges[i].name.Location = new Point(x, y);
+                ranges[i].value.Location = new Point(x, y + name_height);
+                ranges[i].fix.Location = new Point(x, y + name_height + row_height);
+            }
+            y += name_height + 2 * row_height + gap;
 
             // ADI Pluto (libiio): the device, the view, the smoothing
             headingIio.Location = new Point(16, y);
@@ -405,6 +441,11 @@ namespace opentuner.ExtraFeatures.BATCSpectrum
                 MessageBox.Show("The range of the ADI Pluto must be between 5 and 60 dB");
                 return;
             }
+            if (!ParseNumber(txtRangeRx.Text, out double range_rx_db) || range_rx_db < 5 || range_rx_db > 60)
+            {
+                MessageBox.Show("The range of the WB SDR spectrum must be between 5 and 60 dB");
+                return;
+            }
             if (!ParseNumber(txtRangeBridge.Text, out double range_bridge_db) || range_bridge_db < 5 || range_bridge_db > 60)
             {
                 MessageBox.Show("The range of the RPi bridge must be between 5 and 60 dB");
@@ -427,6 +468,11 @@ namespace opentuner.ExtraFeatures.BATCSpectrum
             spectrumSettings.rangeDb = range_db;
             spectrumSettings.rangeIioDb = range_iio_db;
             spectrumSettings.rangeBridgeDb = range_bridge_db;
+            spectrumSettings.rangeRxDb = range_rx_db;
+            spectrumSettings.rangeFixed = checkFixed.Checked;
+            spectrumSettings.rangeIioFixed = checkFixedIio.Checked;
+            spectrumSettings.rangeRxFixed = checkFixedRx.Checked;
+            spectrumSettings.rangeBridgeFixed = checkFixedBridge.Checked;
 
             // (the tuning mode of every tuner is not set here any more: the tuners are chosen with Dyn and Auto of the menu bar and the menu of the spectrum)
             spectrumSettings.threshold = Convert.ToSingle(thresholdValue.Value);
