@@ -39,6 +39,25 @@ page and the window position are saved when OpenReceiver closes, unless **Do not
 
 With several instances (`--instance 2` and so on) every instance has its own settings files: check each of them.
 
+## UDP streams to other players
+
+Every tuner can send its transport stream by UDP to another program (VLC, ffplay, vMix, OBS): **U** with the mouse over
+the video or the UDP button, **Shift+U** for a steady stream. The targets are set under **Main Settings > UDP Streaming
+Settings**, in one of three ways:
+
+- **One port per tuner:** one IP address, the port counted up from the first one. Several tuners can stream at once.
+- **One output, the last U wins:** all tuners use the same address and port, only one streams at a time. Switching the
+  stream of another tuner on takes the output over, so the other program needs only one input.
+- **A target for each tuner:** address and port free for every tuner.
+
+The player opens `udp://@:<port>`. With the default settings (127.0.0.1, first port 5000):
+
+| Tuner | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12 |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| Port | 5000 | 5001 | 5002 | 5003 | 5004 | 5005 | 5006 | 5007 | 5008 | 5009 | 5010 | 5011 |
+
+With several instances of OpenReceiver on one PC, give each its own ports (for example first port 5100 for instance 2).
+
 ## Optional: another libmpv build
 
 The MPV player uses the `libmpv-2.dll` next to `OpenReceiver.exe` (it is in the zip) as long as

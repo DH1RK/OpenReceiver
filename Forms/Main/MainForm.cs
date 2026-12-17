@@ -1094,6 +1094,7 @@ namespace opentuner
                 }
 
                 _settingsManager.SaveSettings(_settings);
+                ApplyUdpSettings();
             }
         }
 
@@ -1658,6 +1659,54 @@ namespace opentuner
                 info_display[video_nr].SetStreaming(videoSource.IsUdpStreaming(video_nr) == true, videoSource.IsSteadyStream(video_nr) == true);
         }
 
+        // One output for all tuners (#386): the stream just switched on takes it over, the others are switched off the same way
+        // as by hand (so their buttons and info lines follow). Comes from the thread of the streamer.
+        private void UdpStream_TakeOver(object sender, bool on)
+        {
+            if (!on || !_settings.streamer_udp_exclusive || !IsHandleCreated)
+                return;
+
+            int winner = ((TSUdpStreamer)sender).ID;
+            BeginInvoke(new MethodInvoker(() =>
+            {
+                if (videoSource != null && videoSource.IsUdpStreaming(winner) == true)
+                    SwitchOtherUdpStreamsOff(winner);
+            }));
+        }
+
+        private void SwitchOtherUdpStreamsOff(int winner)
+        {
+            for (int video_nr = 0; video_nr < videoSource.GetVideoSourceCount(); video_nr++)
+                if (video_nr != winner && videoSource.IsUdpStreaming(video_nr) == true)
+                {
+                    Log.Information("UDP stream: one output, video " + winner + " takes it over from video " + video_nr);
+                    ToggleUdpStream(video_nr);
+                }
+        }
+
+        // The UDP settings after "Save" in the Main Settings: they apply at once, without a new connect.
+        private void ApplyUdpSettings()
+        {
+            if (videoSource == null)
+                return;
+
+            for (int c = 0; c < _ts_streamers.Count && c < _settings.streamer_udp_hosts.Length; c++)
+            {
+                _ts_streamers[c].SetTarget(_settings.streamer_udp_hosts[c], _settings.streamer_udp_ports[c]);
+                bool? steady = videoSource.IsSteadyStream(c);
+                if (steady.HasValue && steady.Value != _settings.streamer_udp_steady[c])
+                    videoSource.SetSteadyStream(c, _settings.streamer_udp_steady[c]);
+            }
+
+            if (!_settings.streamer_udp_exclusive)
+                return;
+
+            // several on: the steady one stays, else the first
+            var streaming = Enumerable.Range(0, videoSource.GetVideoSourceCount()).Where(c => videoSource.IsUdpStreaming(c) == true).ToList();
+            if (streaming.Count > 1)
+                SwitchOtherUdpStreamsOff(streaming.OrderByDescending(c => videoSource.IsSteadyStream(c) == true).First());
+        }
+
         // "Steady stream" of this video (Shift+U and the right click menu): the same setting as in the Main Settings, so it is
         // saved there too. Switching it on switches the UDP stream on, switching it off leaves the UDP stream as it is.
         private void ToggleSteadyStream(int video_nr)
@@ -1674,6 +1723,12 @@ namespace opentuner
             if (video_nr >= 0 && video_nr < _settings.streamer_udp_steady.Length)
                 _settings.streamer_udp_steady[video_nr] = on;
             Log.Information("Steady stream of video " + video_nr.ToString() + ": " + (on ? "on" : "off"));
+
+            // one output for all: only one steady stream
+            if (on && _settings.streamer_udp_exclusive)
+                for (int other = 0; other < videoSource.GetVideoSourceCount(); other++)
+                    if (other != video_nr && videoSource.IsSteadyStream(other) == true)
+                        ToggleSteadyStream(other);
 
             if (video_nr >= 0 && video_nr < info_display.Count && info_display[video_nr] != null)
                 info_display[video_nr].SetStreaming(videoSource.IsUdpStreaming(video_nr) == true, videoSource.IsSteadyStream(video_nr) == true);
@@ -2337,8 +2392,12 @@ namespace opentuner
             {
                 var ts_streamer = new TSUdpStreamer(udpHosts[c], udpPorts[c], c, video_source);
 
+                ts_streamer.onStreamStatusChange += UdpStream_TakeOver;     // does nothing without "one output"
+
                 // steady UDP stream (Settings): on from the start, the sources show it on the UDP button
-                if (c < _settings.streamer_udp_steady.Length && _settings.streamer_udp_steady[c])
+                // (one output for all: only one of them)
+                if (c < _settings.streamer_udp_steady.Length && _settings.streamer_udp_steady[c]
+                    && !(_settings.streamer_udp_exclusive && tsStreamers.Any(other => other.steady)))
                 {
                     ts_streamer.steady = true;
                     ts_streamer.stream = true;
