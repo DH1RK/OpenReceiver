@@ -1,4 +1,5 @@
-﻿using opentuner.MediaPlayers;
+﻿using System.Net;
+using opentuner.MediaPlayers;
 using opentuner.MediaSources.WbSdr;
 using opentuner.Utilities;
 using Serilog;
@@ -43,7 +44,7 @@ namespace opentuner.MediaSources.WinterHill
         UDPClient[] udp_clients;
 
         private string _MediaPath;
-        private string _LocalIp;
+        private string _TsAddress = "";      // where the TS shall go: the settings, otherwise detected
 
         private int[] _current_frequency = new int[MaxReceivers];
         private int[] _current_offset = new int[MaxReceivers];
@@ -109,6 +110,28 @@ namespace opentuner.MediaSources.WinterHill
             for (int c = 0; c < MaxReceivers; c++)
                 _current_offset[c] = (int)_settings.DefaultOffset[c];
 
+            // TS address of the websocket variant: the one of the settings, otherwise the first IPv4 address of this PC (#428).
+            // A PicoTuner on Ethernet sends the TS to whoever tuned it, it has no address to set.
+            _TsAddress = defaultInterface == 1 ? (_settings.TS_Address ?? "").Trim() : "";
+            _ts_address_set = _TsAddress.Length > 0;
+
+            if (!_ts_address_set)
+            {
+                List<string> detected_ips = CommonFunctions.determineIP();
+
+                if (detected_ips.Count > 0)
+                    _TsAddress = detected_ips[0];
+
+                if (detected_ips.Count > 1)
+                {
+                    for (int c = 0; c < detected_ips.Count; c++)
+                    {
+                        Log.Warning(detected_ips[c]);
+                    }
+                    Log.Warning("Multiple IP's detected, using " + _TsAddress);
+                }
+            }
+
             // connect interface
             switch (defaultInterface)
             {
@@ -157,7 +180,16 @@ namespace opentuner.MediaSources.WinterHill
                 udp_buffer[c] = new CircularBuffer(GlobalDefines.CircularBufferStartingCapacity);
                 ts_data_queue[c] = new CircularBuffer(GlobalDefines.CircularBufferStartingCapacity);
 
-                udp_clients[c] = new UDPClient(port, c);
+                // a multicast address is joined
+                if (IPAddress.TryParse(_TsAddress, out IPAddress ts_ip) && CommonFunctions.IsMulticast(ts_ip))
+                {
+                    Log.Information("WinterHill: joining multicast group " + _TsAddress);
+                    udp_clients[c] = new UDPClient(port, c, ts_ip);
+                }
+                else
+                {
+                    udp_clients[c] = new UDPClient(port, c);
+                }
                 udp_clients[c].ConnectionStatusChanged += WinterHillSource_ConnectionStatusChanged;
                 udp_clients[c].DataReceived += WinterHillSource_DataReceived;
                 udp_clients[c].Connect();
@@ -183,21 +215,6 @@ namespace opentuner.MediaSources.WinterHill
             BuildSourceProperties();
 
             this.VideoChangeCB = VideoChangeCB;
-
-            // get local ip
-            List<string> detected_ips = CommonFunctions.determineIP();
-
-            if (detected_ips.Count > 0)
-                _LocalIp = detected_ips[0];
-
-            if (detected_ips.Count > 1)
-            {
-                for (int c = 0; c < detected_ips.Count; c++)
-                {
-                    Log.Warning(detected_ips[c]);
-                }
-                Log.Warning("Multiple IP's detected, using " + _LocalIp);
-            }
 
             return ts_devices;
         }

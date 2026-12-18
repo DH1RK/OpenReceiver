@@ -23,6 +23,7 @@ namespace opentuner.MediaSources.WinterHill
             txtWHWSPort.Text = _settings.WinterHillWSPort.ToString();
             txtWHWSBaseUdp.Text = _settings.WinterHillWSUdpBasePort.ToString();
             txtWHWSReceivers.Text = _settings.WinterHillWSReceivers.ToString();
+            txtWHWSTsAddress.Text = _settings.TS_Address;
 
             txtUDPBasePort.Text = _settings.WinterHillUdpBasePort.ToString();
             txtUDPIP.Text = _settings.WinterHillUdpHost.ToString();
@@ -144,6 +145,16 @@ namespace opentuner.MediaSources.WinterHill
                 return;
             }
 
+            string ts_address = txtWHWSTsAddress.Text.Trim();
+            // IPAddress.TryParse also accepts short forms like "10" or "1.2.3", so ask for four parts explicitly
+            if (ts_address.Length > 0 && !(ts_address.Split('.').Length == 4
+                && IPAddress.TryParse(ts_address, out IPAddress ts_ip)
+                && ts_ip.AddressFamily == System.Net.Sockets.AddressFamily.InterNetwork))
+            {
+                MessageBox.Show("Invalid TS Address (empty = Auto, or an IPv4 address like 192.168.0.10 or 230.0.0.10)");
+                return;
+            }
+
             int second_base_port = _settings.WinterHillUdpBasePort2;
 
             // the fields of the second PicoTuner are only checked while it is used
@@ -186,6 +197,7 @@ namespace opentuner.MediaSources.WinterHill
             _settings.WinterHillWSPort = wsport;
             _settings.WinterHillWSUdpBasePort = baseport;
             _settings.WinterHillWSReceivers = receivers;
+            _settings.TS_Address = ts_address;
 
             _settings.WinterHillUdpBasePort = udpbaseport;
             _settings.WinterHillUdpHost = txtUDPIP.Text;
