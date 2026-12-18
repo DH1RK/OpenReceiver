@@ -12,6 +12,7 @@ body:
       label: Release
       description: Which release are you using? The build is shown in the window title.
       options:
+        - D02.01
         - D02.00
         - R01.03
         - R01.02
