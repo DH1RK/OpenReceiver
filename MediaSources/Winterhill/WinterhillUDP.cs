@@ -112,6 +112,7 @@ namespace opentuner.MediaSources.WinterHill
                             case "DVB-S2":
                                 mm.rx[receiver].scanstate = 2;
                                 break;
+                            case "DVB-S":       // the PicoTuner's text for DVB-S (#378)
                             case "DVB-S1":
                                 mm.rx[receiver].scanstate = 3;
                                 break;
