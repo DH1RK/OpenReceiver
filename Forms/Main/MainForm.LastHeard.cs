@@ -49,6 +49,14 @@ namespace opentuner
                 place = HeardProperties;
 
             var view = new LastHeardView { ContextMenuStrip = LastHeardContextMenu() };
+            view.ColumnWidths = _settings.last_heard_columns;
+            view.ColumnWidthsChanged += () =>
+            {
+                _settings.last_heard_columns = view.ColumnWidths;
+                if (view.Dock == DockStyle.Right)
+                    view.Width = view.FullWidth;
+                SaveLastHeardPlace();
+            };
             _heard_view = view;
 
             // right of the spectrum: where the spectrum is; without one the list goes to the Properties
@@ -125,6 +133,11 @@ namespace opentuner
                 menu.Items.Add(item);
             }
             menu.Items.Add(new ToolStripSeparator());
+            menu.Items.Add(new ToolStripMenuItem("Automatic column widths", null, (s, e) =>
+            {
+                _settings.last_heard_columns = null;
+                BeginInvoke((Action)(() => PlaceLastHeard(_settings.last_heard_place)));
+            }));
             menu.Items.Add(new ToolStripMenuItem("Clear the list", null, (s, e) => LastHeardList.Shared.Clear()));
             return menu;
         }
