@@ -167,6 +167,9 @@ namespace opentuner
                 for (int i = 0; i < HistorySeconds; i++)
                 {
                     long second = now - HistorySeconds + i;
+                    if (second < 0)    // the PC runs for less than HistorySeconds: no slot for such a second
+                        continue;
+
                     int slot = (int)(second % HistorySeconds);
                     if (_history_second[slot] == second)
                     {
@@ -176,7 +179,7 @@ namespace opentuner
                     }
                 }
 
-                for (long second = now - StatWindowSeconds; second < now; second++)
+                for (long second = Math.Max(0, now - StatWindowSeconds); second < now; second++)
                 {
                     int slot = (int)(second % HistorySeconds);
                     if (_history_second[slot] != second || second < _stats_since)
@@ -191,7 +194,7 @@ namespace opentuner
 
                 // packets per PID in the same window
                 var sums = new long[TSParserThread.MAX_PID];
-                for (long second = now - StatWindowSeconds; second < now; second++)
+                for (long second = Math.Max(0, now - StatWindowSeconds); second < now; second++)
                 {
                     int slot = (int)(second % PidRing);
                     if (_pid_history_second[slot] != second || second < _stats_since)
