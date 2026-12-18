@@ -65,6 +65,11 @@ namespace opentuner.Utilities
             listenThread.IsBackground = true;
         }
 
+        public UDPClient(int port, int ID, IPAddress multicastGroup) : this(port, multicastGroup)
+        {
+            _id = ID;
+        }
+
         public UDPClient(int port, int ID)
         {
             _id = ID;

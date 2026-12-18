@@ -46,6 +46,8 @@
             this.txtWHWSBaseUdp = new System.Windows.Forms.TextBox();
             this.labelWHWSReceivers = new System.Windows.Forms.Label();
             this.txtWHWSReceivers = new System.Windows.Forms.TextBox();
+            this.labelWHWSTsAddress = new System.Windows.Forms.Label();
+            this.txtWHWSTsAddress = new System.Windows.Forms.TextBox();
             this.label6 = new System.Windows.Forms.Label();
             this.txtUDPBasePort = new System.Windows.Forms.TextBox();
             this.chkSecondPicoTuner = new opentuner.FlexCheckBox();
@@ -74,6 +76,8 @@
             this.groupBox1.Controls.Add(this.txtWHWSBaseUdp);
             this.groupBox1.Controls.Add(this.labelWHWSReceivers);
             this.groupBox1.Controls.Add(this.txtWHWSReceivers);
+            this.groupBox1.Controls.Add(this.labelWHWSTsAddress);
+            this.groupBox1.Controls.Add(this.txtWHWSTsAddress);
             this.groupBox1.Controls.Add(this.label1);
             this.groupBox1.Controls.Add(this.txtWHWSIp);
             this.groupBox1.Controls.Add(this.label2);
@@ -82,7 +86,7 @@
             this.groupBox1.Margin = new System.Windows.Forms.Padding(4);
             this.groupBox1.Name = "groupBox1";
             this.groupBox1.Padding = new System.Windows.Forms.Padding(4);
-            this.groupBox1.Size = new System.Drawing.Size(471, 178);
+            this.groupBox1.Size = new System.Drawing.Size(471, 212);
             this.groupBox1.TabIndex = 6;
             this.groupBox1.TabStop = false;
             this.groupBox1.Text = "WinterHill WS Settings";
@@ -107,7 +111,7 @@
             // 
             // btnSave
             // 
-            this.btnSave.Location = new System.Drawing.Point(387, 608);
+            this.btnSave.Location = new System.Drawing.Point(387, 642);
             this.btnSave.Margin = new System.Windows.Forms.Padding(4);
             this.btnSave.Name = "btnSave";
             this.btnSave.Size = new System.Drawing.Size(100, 28);
@@ -119,7 +123,7 @@
             // btnCancel
             // 
             this.btnCancel.DialogResult = System.Windows.Forms.DialogResult.Cancel;
-            this.btnCancel.Location = new System.Drawing.Point(279, 608);
+            this.btnCancel.Location = new System.Drawing.Point(279, 642);
             this.btnCancel.Margin = new System.Windows.Forms.Padding(4);
             this.btnCancel.Name = "btnCancel";
             this.btnCancel.Size = new System.Drawing.Size(100, 28);
@@ -141,7 +145,7 @@
             // 
             // btnBroadcastListener
             // 
-            this.btnBroadcastListener.Location = new System.Drawing.Point(13, 608);
+            this.btnBroadcastListener.Location = new System.Drawing.Point(13, 642);
             this.btnBroadcastListener.Name = "btnBroadcastListener";
             this.btnBroadcastListener.Size = new System.Drawing.Size(231, 28);
             this.btnBroadcastListener.TabIndex = 2;
@@ -251,7 +255,25 @@
             this.txtWHWSReceivers.Name = "txtWHWSReceivers";
             this.txtWHWSReceivers.Size = new System.Drawing.Size(113, 22);
             this.txtWHWSReceivers.TabIndex = 14;
-            // 
+            //
+            // labelWHWSTsAddress
+            //
+            this.labelWHWSTsAddress.AutoSize = true;
+            this.labelWHWSTsAddress.Location = new System.Drawing.Point(24, 174);
+            this.labelWHWSTsAddress.Margin = new System.Windows.Forms.Padding(4, 0, 4, 0);
+            this.labelWHWSTsAddress.Name = "labelWHWSTsAddress";
+            this.labelWHWSTsAddress.Size = new System.Drawing.Size(150, 16);
+            this.labelWHWSTsAddress.TabIndex = 16;
+            this.labelWHWSTsAddress.Text = "TS Address (empty=Auto):";
+            //
+            // txtWHWSTsAddress
+            //
+            this.txtWHWSTsAddress.Location = new System.Drawing.Point(191, 171);
+            this.txtWHWSTsAddress.Margin = new System.Windows.Forms.Padding(4);
+            this.txtWHWSTsAddress.Name = "txtWHWSTsAddress";
+            this.txtWHWSTsAddress.Size = new System.Drawing.Size(206, 22);
+            this.txtWHWSTsAddress.TabIndex = 17;
+            //
             // txtWHWSBaseUdp
             // 
             this.txtWHWSBaseUdp.Location = new System.Drawing.Point(191, 103);
@@ -331,7 +353,7 @@
             this.groupFreqOffsets.Controls.Add(this.txtTuner3FreqOffset);
             this.groupFreqOffsets.Controls.Add(this.labelTuner4FreqOffset);
             this.groupFreqOffsets.Controls.Add(this.txtTuner4FreqOffset);
-            this.groupFreqOffsets.Location = new System.Drawing.Point(12, 483);
+            this.groupFreqOffsets.Location = new System.Drawing.Point(12, 517);
             this.groupFreqOffsets.Name = "groupFreqOffsets";
             this.groupFreqOffsets.Size = new System.Drawing.Size(471, 105);
             this.groupFreqOffsets.TabIndex = 6;
@@ -408,7 +430,7 @@
             this.AutoScaleMode = System.Windows.Forms.AutoScaleMode.Font;
             this.AutoSize = true;
             this.CancelButton = this.btnCancel;
-            this.ClientSize = new System.Drawing.Size(501, 649);
+            this.ClientSize = new System.Drawing.Size(501, 683);
             this.ControlBox = false;
             this.Controls.Add(this.groupFreqOffsets);
             this.Controls.Add(this.groupBox3);
@@ -455,6 +477,8 @@
         private System.Windows.Forms.TextBox txtWHWSBaseUdp;
         private System.Windows.Forms.Label labelWHWSReceivers;
         private System.Windows.Forms.TextBox txtWHWSReceivers;
+        private System.Windows.Forms.Label labelWHWSTsAddress;
+        private System.Windows.Forms.TextBox txtWHWSTsAddress;
         private System.Windows.Forms.Label label6;
         private System.Windows.Forms.TextBox txtUDPBasePort;
         private opentuner.FlexCheckBox chkSecondPicoTuner;

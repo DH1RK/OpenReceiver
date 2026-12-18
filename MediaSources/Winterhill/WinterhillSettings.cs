@@ -7,6 +7,9 @@
         public int WinterHillWSPort = 8080;
         public int WinterHillWSUdpBasePort = 9900;
 
+        // where the WinterHill (websocket variant) sends the TS: empty = the first IPv4 address of this PC (#428)
+        public string TS_Address = "";
+
         // number of receivers of the websocket variant: 4 for a real WinterHill, up to 12 for a virtual one (#355)
         public int WinterHillWSReceivers = 4;
 

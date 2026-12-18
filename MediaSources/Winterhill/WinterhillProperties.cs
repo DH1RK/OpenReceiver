@@ -297,13 +297,13 @@ namespace opentuner.MediaSources.WinterHill
                 case "ts_addr":
 
                     // get local ip's
-                    if (_LocalIp.Length == 0)
+                    if (_TsAddress.Length == 0)
                     {
                         Log.Error("Warning: No Ip's detected");
                     }
                     else
                     {
-                        contextMenuStrip.Items.Add(ConfigureMenuItem("Update TS to " + _LocalIp, LongmyndPropertyCommands.SETTSLOCAL, new int[] { (int)contextMenuStrip.SourceControl.Tag }));
+                        contextMenuStrip.Items.Add(ConfigureMenuItem("Update TS to " + _TsAddress, LongmyndPropertyCommands.SETTSLOCAL, new int[] { (int)contextMenuStrip.SourceControl.Tag }));
                     }
                     break;
             }
@@ -311,6 +311,33 @@ namespace opentuner.MediaSources.WinterHill
 
         private readonly string[] _ts_addrs = new string[MaxReceivers];
         private readonly string[] _ts_ports = new string[MaxReceivers];
+
+        // a TS address from the settings (#428): a receiver that reports another one is told the right one, at most
+        // TsAddressTries times until it reports that one
+        private const int TsAddressTries = 3;
+        private bool _ts_address_set;
+        private readonly int[] _ts_address_tries = new int[MaxReceivers];
+        private readonly DateTime[] _ts_address_sent = new DateTime[MaxReceivers];
+
+        private void ApplyTsAddress(int receiver, string reported)
+        {
+            if (!_ts_address_set || hw_device != 1 || string.IsNullOrEmpty(reported))
+                return;
+
+            if (reported == _TsAddress)
+            {
+                _ts_address_tries[receiver] = 0;
+                return;
+            }
+
+            if (_ts_address_tries[receiver] >= TsAddressTries || (DateTime.UtcNow - _ts_address_sent[receiver]).TotalSeconds < 5)
+                return;
+
+            _ts_address_tries[receiver]++;
+            _ts_address_sent[receiver] = DateTime.UtcNow;
+            Log.Information("WinterHill: receiver " + (receiver + 1) + " sends the TS to " + reported + ", setting it to " + _TsAddress);
+            WSSetTS(receiver);
+        }
 
         // the load of the machine that runs the virtual WinterHill (#355): orange from 70 %, red from 90 %
         // and its temperature: orange from 70 degrees, red from 80 (a Raspberry Pi slows down there)
@@ -356,7 +383,7 @@ namespace opentuner.MediaSources.WinterHill
         {
             var addresses = _ts_addrs.Take(ts_devices).Where(a => !string.IsNullOrEmpty(a)).Distinct().ToList();
             _source_properties.UpdateValue("ts_addr", string.Join(", ", addresses));
-            _source_properties.UpdateColor("ts_addr", addresses.Any(a => a != _LocalIp) ? Color.PaleVioletRed : Color.Bisque);
+            _source_properties.UpdateColor("ts_addr", addresses.Any(a => a != _TsAddress) ? Color.PaleVioletRed : Color.Bisque);
             _source_properties.UpdateValue("ts_port", FormatPorts(_ts_ports.Take(ts_devices)));
         }
 
@@ -469,14 +496,14 @@ namespace opentuner.MediaSources.WinterHill
 
                 case LongmyndPropertyCommands.SETTSLOCAL:
 
-                    if (_LocalIp.Length > 0)
+                    if (_TsAddress.Length > 0)
                     {
-                        Log.Information("Updating TS Ip to " + _LocalIp);
+                        Log.Information("Updating TS Ip to " + _TsAddress);
 
                         // the TS address is one line for all receivers: every receiver whose TS goes to another address is switched
                         for (int receiver = 0; receiver < ts_devices; receiver++)
                         {
-                            if (_ts_addrs[receiver] == _LocalIp)
+                            if (_ts_addrs[receiver] == _TsAddress)
                                 continue;
 
                             if (hw_device == 1)
@@ -810,6 +837,7 @@ namespace opentuner.MediaSources.WinterHill
                     _tuner_properties[c].UpdateValue("service_name_provider", rx.service_provider_name);
                     _tuner_properties[c].UpdateValue("null_packets", rx.null_percentage);
                     _ts_addrs[c] = rx.ts_addr;
+                    ApplyTsAddress(c, rx.ts_addr);
                     _ts_ports[c] = rx.ts_port;
 
                     if (hw_device == 2)

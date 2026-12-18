@@ -25,7 +25,7 @@ namespace opentuner.MediaSources.WinterHill
 
         private void WSSetTS(int device)
         {
-            string wh_command = ("U" + (device + 1).ToString() + "," + _LocalIp.ToString());
+            string wh_command = ("U" + (device + 1).ToString() + "," + _TsAddress.ToString());
             Log.Debug(wh_command);
             controlWS.Send(wh_command);
         }
