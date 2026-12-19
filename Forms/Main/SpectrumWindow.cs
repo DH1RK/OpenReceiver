@@ -12,7 +12,7 @@ namespace opentuner
         public SpectrumWindow(Control spectrum, MainSettings settings, Icon icon)
         {
             _settings = settings;
-            Text = "OpenReceiver - Spectrum";
+            Text = "OR Spectrum";
             BackColor = Color.Black;
             Icon = icon;
             ShowInTaskbar = true;

@@ -839,7 +839,7 @@ namespace opentuner
 
         private void onViewersCallback(IEventContext response)
         {
-            updateTitle(this, "QO-100 Wideband Chat - Viewers: " + response.GetValue<System.Text.Json.JsonElement>(0).GetProperty("num").ToString());
+            updateTitle(this, "OR QO-100 WBchat - Viewers: " + response.GetValue<System.Text.Json.JsonElement>(0).GetProperty("num").ToString());
         }
 
         private void onMessageCallback(IEventContext response)

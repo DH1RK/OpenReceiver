@@ -360,7 +360,7 @@
             this.Name = "WebChatForm";
             this.ShowIcon = false;
             this.StartPosition = System.Windows.Forms.FormStartPosition.Manual;
-            this.Text = "QO-100 Wideband Chat";
+            this.Text = "OR QO-100 WBchat";
             this.FormClosing += new System.Windows.Forms.FormClosingEventHandler(this.wbchat_FormClosing);
             this.Load += new System.EventHandler(this.wbchat_Load);
             this.statusStrip1.ResumeLayout(false);
