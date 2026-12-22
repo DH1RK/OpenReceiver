@@ -330,75 +330,61 @@ namespace opentuner.MediaPlayers.MPV
                         ts_sync = true;
                 }
 
-                int timeout = 0;
-
-                while (_videoBuffer.Count < 2000)
+                // until there is something for mpv, or the instance ends
+                while (true)
                 {
-
                     if (stopFlag == true || (long)cookie != Interlocked.Read(ref _generation))
                     {
                         LogStreamEnd((long)cookie, (stopFlag ? "stopped" : "newer instance") + ", while waiting for data");
                         return 0;
                     }
 
-                    if (timeout > 5000)
+                    int timeout = 0;
+
+                    while (_videoBuffer.Count < 2000)
                     {
-                        LogStreamEnd((long)cookie, "read timeout, no data for 5 s, queue " + _videoBuffer.Count);
-                        return 0;
+                        if (stopFlag == true || (long)cookie != Interlocked.Read(ref _generation))
+                        {
+                            LogStreamEnd((long)cookie, (stopFlag ? "stopped" : "newer instance") + ", while waiting for data");
+                            return 0;
+                        }
+
+                        if (timeout > 5000)
+                        {
+                            LogStreamEnd((long)cookie, "read timeout, no data for 5 s, queue " + _videoBuffer.Count);
+                            return 0;
+                        }
+
+                        Thread.Sleep(5);
+                        timeout += 5;
                     }
 
-                    Thread.Sleep(5);
-                    timeout += 5;
-                }
-
-                int queue_count = _videoBuffer.Count;
-
-                if (queue_count > 0)
-                {
-                    //RawTSData raw_ts_data = null;
-                    byte raw_ts_data = 0;
-
-                    Int64 buildLen = numbytes;
-
-                    if (queue_count < buildLen)
-                    {
-                        buildLen = queue_count;
-                    }
-
+                    int buildLen = (int)Math.Min(numbytes, _videoBuffer.Count);
                     byte[] ts_data = new byte[buildLen];
-
                     int counter = 0;
 
-                    while (counter < buildLen)
+                    // takes what is there: a stop or a retune may empty the buffer meanwhile, waiting for the rest in
+                    // here never ended (#444)
+                    for (int taken = 0; taken < buildLen && _videoBuffer.Count > 0; taken++)
                     {
-                        if (_videoBuffer.Count > 0)
-                        {
-                            raw_ts_data = _videoBuffer.Dequeue();
+                        byte raw_ts_data = _videoBuffer.Dequeue();
 
+                        if (ts_sync == false && raw_ts_data != 0x47)
+                            continue;
 
-                            if (ts_sync == false && raw_ts_data != 0x47)
-                            {
-                                buildLen--;
-                                continue;
-                            }
-                            else
-                            {
-                                ts_sync = true;
-                                ts_data[counter++] = raw_ts_data;
-                            }
-                        }
-                        else
-                        {
-                            Log.Information("Warning: Failing to dequeue, nothing to dequeue: TSStream");
-                        }
+                        ts_sync = true;
+                        ts_data[counter++] = raw_ts_data;
                     }
 
-                    if (ts_data.Length > 0)
-                        StreamDiagnostics((long)cookie, ts_data, ts_data.Length);
+                    if (counter == 0)
+                        continue;
 
-                    Marshal.Copy(ts_data.ToArray(), 0, buf, ts_data.Length);
+                    if (counter < ts_data.Length)
+                        Array.Resize(ref ts_data, counter);
+
+                    StreamDiagnostics((long)cookie, ts_data, ts_data.Length);
+                    Marshal.Copy(ts_data, 0, buf, ts_data.Length);
                     return ts_data.Length;
-
                 }
             }
             catch (Exception ex)

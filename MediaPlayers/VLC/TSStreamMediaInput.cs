@@ -64,78 +64,54 @@ namespace opentuner
                     ts_sync = true;
             }
 
-            int timeout = 0;
-
-            // wait for next data
-            while (ts_data_queue.Count < 1010)
+            // until there is something for VLC, or the player stops
+            while (end == false)
             {
-                if (end == true)
+                int timeout = 0;
+
+                // wait for next data
+                while (ts_data_queue.Count < 1010)
                 {
-                    return 0;
-                }
-                //Log.Information("Waiting: " + timeout.ToString());
-                // if we haven't received anything within a few seconds then most likely won't get anything
-                if (timeout > 500000)
-                {
-                    Log.Information("TSStreamMediaInput : Read Timeout");
-                    return 0;
-                }
+                    if (end == true)
+                    {
+                        return 0;
+                    }
+                    //Log.Information("Waiting: " + timeout.ToString());
+                    // if we haven't received anything within a few seconds then most likely won't get anything
+                    if (timeout > 500000)
+                    {
+                        Log.Information("TSStreamMediaInput : Read Timeout");
+                        return 0;
+                    }
 
-                Thread.Sleep(5);
-                timeout += 50;
-            }
-
-            int queue_count = ts_data_queue.Count; 
-
-            if (queue_count > 0)
-            {
-                //RawTSData raw_ts_data = null;
-                byte raw_ts_data = 0;
-
-                uint buildLen = len;
-                if (queue_count < buildLen)
-                {
-                    buildLen = Convert.ToUInt32(queue_count);
+                    Thread.Sleep(5);
+                    timeout += 50;
                 }
 
+                int buildLen = (int)Math.Min(len, (uint)ts_data_queue.Count);
                 byte[] vlc_data = new byte[buildLen];
-
                 int counter = 0;
 
-                while (counter < buildLen)
+                // takes what is there: a stop or a retune may empty the queue meanwhile, waiting for the rest in here
+                // never ended (#444)
+                for (int taken = 0; taken < buildLen && ts_data_queue.Count > 0; taken++)
                 {
-                    //if (ts_data_queue.TryDequeue(out raw_ts_data))
-                    //{
-                    if (ts_data_queue.Count > 0)
-                    {
-                        raw_ts_data = ts_data_queue.Dequeue();
+                    byte raw_ts_data = ts_data_queue.Dequeue();
 
-                        //vlc_data[counter++] = raw_ts_data.rawTSData[0];
+                    if (ts_sync == false && raw_ts_data != 0x47)
+                        continue;
 
-                        if (ts_sync == false && raw_ts_data != 0x47)
-                        {
-                            buildLen--;
-                            continue;
-                        }
-                        else
-                        {
-                            ts_sync = true;
-                            vlc_data[counter++] = raw_ts_data;
-                        }
-                    }
-                    else
-                    {
-                        Log.Information("Warning: Failing to dequeue, nothing to dequeue: TSStream");
-                    }
-                    //}
+                    ts_sync = true;
+                    vlc_data[counter++] = raw_ts_data;
                 }
 
-                Marshal.Copy(vlc_data.ToArray(), 0, buf, vlc_data.Length);
-                return vlc_data.Length;
+                if (counter == 0)
+                    continue;
 
+                Marshal.Copy(vlc_data, 0, buf, counter);
+                return counter;
             }
 
-            Log.Information("TS StreamInput: Shouldn't be here");
             return 0;
         }
 
