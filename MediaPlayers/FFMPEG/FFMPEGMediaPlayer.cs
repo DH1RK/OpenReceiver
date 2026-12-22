@@ -74,15 +74,6 @@ namespace opentuner.MediaPlayers.FFMPEG
 
             //config.Player.KeyBindings.Remove(KeyBindingAction.FullScreen);
 
-            // the dB scale of the volume and the ALC (#357) are audio filters
-            if (AudioCurve.DbScale || AudioAlc.On)
-            {
-                _chain_normaliser = AudioAlc.On && AudioAlc.UseNormaliser;
-                _chain_built = true;
-                _alc_applied = AudioAlc.Signature;
-                config.Audio.Filters = BuildFilters(player_volume);
-            }
-
             player = new Player(config);
             
             media_player.Player = player;
@@ -345,85 +336,11 @@ namespace opentuner.MediaPlayers.FFMPEG
             player.TakeSnapshotToFile(FileName);
         }
 
-        private const string VolumeFilterId = "otvol", NormaliserFilterId = "otnorm", LimiterFilterId = "otlim";
-
-        private static string GainText(int volume) => AudioCurve.Gain(volume).ToString("0.######", System.Globalization.CultureInfo.InvariantCulture);
-
-        // The chain is built once (a rebuild stops the decoder for a moment: the buffers run empty and the audio breaks) and stays;
-        // switching the ALC or the scale off only changes the values: the limit 1.0 and a gain of 1 let everything through.
-        // normaliser (only when it was needed), the volume, limiter
-        private List<FlyleafLib.MediaFramework.MediaDecoder.Filter> BuildFilters(int volume)
-        {
-            var filters = new List<FlyleafLib.MediaFramework.MediaDecoder.Filter>();
-            if (_chain_normaliser)
-                filters.Add(new FlyleafLib.MediaFramework.MediaDecoder.Filter { Id = NormaliserFilterId, Name = "dynaudnorm", Args = AudioAlc.NormaliserArgs });
-            filters.Add(new FlyleafLib.MediaFramework.MediaDecoder.Filter { Id = VolumeFilterId, Name = "volume", Args = "volume=" + GainText(volume) });
-            filters.Add(new FlyleafLib.MediaFramework.MediaDecoder.Filter { Id = LimiterFilterId, Name = "alimiter", Args = AudioAlc.LimiterArgs });
-            return filters;
-        }
-
-        private bool _chain_built;          // the filter chain exists in the player
-        private bool _chain_normaliser;     // and has the normaliser in it
-        private string _alc_applied = "";   // the ALC values the chain has now
-
         public override void SetVolume(int Volume)
         {
             player_volume = Volume;
-            bool wanted = AudioCurve.DbScale || AudioAlc.On;
-            if (!_chain_built && !wanted)
-            {
-                player.Audio.Volume = Volume;
-                return;
-            }
-
-            try
-            {
-                bool need_normaliser = AudioAlc.On && AudioAlc.UseNormaliser;
-                if (!_chain_built || (need_normaliser && !_chain_normaliser))
-                {
-                    _chain_normaliser = _chain_normaliser || need_normaliser;
-                    config.Audio.Filters = BuildFilters(Volume);
-                    config.Audio.ReloadFilters();
-                    _chain_built = true;
-                    _alc_applied = AudioAlc.Signature;
-                    Log.Information("FFMPEG: audio filters built: " + (_chain_normaliser ? "normaliser (" + AudioAlc.NormaliserArgs + "), " : "") + "volume, limiter (" + AudioAlc.LimiterArgs + ")");
-                }
-                else if (_alc_applied != AudioAlc.Signature)
-                {
-                    // the values change while the chain runs (no break); when the filter does not take them the chain is built again
-                    bool ok = config.Audio.UpdateFilter(LimiterFilterId, "limit", AudioAlc.LimiterLimit) == 0;
-                    if (_chain_normaliser)
-                        ok &= config.Audio.UpdateFilter(NormaliserFilterId, "m", AudioAlc.NormaliserGain) == 0
-                            && config.Audio.UpdateFilter(NormaliserFilterId, "p", AudioAlc.NormaliserPeak) == 0;
-                    if (!ok)
-                    {
-                        config.Audio.Filters = BuildFilters(Volume);
-                        config.Audio.ReloadFilters();
-                        Log.Information("FFMPEG: audio filters rebuilt (the values could not be changed while running)");
-                    }
-                    _alc_applied = AudioAlc.Signature;
-                }
-
-                player.Audio.Volume = 100;      // unity: the level comes from the filter
-                int result = config.Audio.UpdateFilter(VolumeFilterId, "volume", GainText(Volume));
-                if (result != 0 && !_filter_failed_logged)
-                {
-                    _filter_failed_logged = true;
-                    Log.Warning("FFMPEG: the volume filter could not be changed (" + result + ")");
-                }
-            }
-            catch (Exception ex)
-            {
-                if (!_filter_failed_logged)
-                {
-                    _filter_failed_logged = true;
-                    Log.Warning(ex, "FFMPEG: the volume filter failed");
-                }
-                player.Audio.Volume = (int)Math.Round(Math.Min(150, AudioCurve.Gain(Volume) * 100));
-            }
+            player.Audio.Volume = Volume;
         }
-
-        private bool _filter_failed_logged;
 
         // Audio balance (#257). FlyleafLib has only a volume, so the output matrix of its XAudio2 source voice is set (the field
         // "sourceVoice" of player.Audio, found by reflection). Flyleaf makes a new voice when it opens a stream or changes the

@@ -5,7 +5,7 @@ using System.Windows.Forms;
 
 namespace opentuner
 {
-    // "Donate" (#407) and "Help" (#449) as small buttons in the title bar, above BL / AUD. The title bar belongs to Windows, so
+    // "Donate" (#407) and "Help" (#449) as small buttons in the title bar, above the right end of the tuner bar. The title bar belongs to Windows, so
     // each button is a window of its own without a frame that lies over it and follows the main window. The support link of the
     // start page opens the same page as the donate button.
     public partial class MainForm
@@ -31,7 +31,7 @@ namespace opentuner
                 _donate_window.Owner = this;
                 _help_window.Owner = this;
                 PlaceDonateButton();
-                var timer = new System.Windows.Forms.Timer { Interval = 500 };     // the tuner bar moves BL and AUD
+                var timer = new System.Windows.Forms.Timer { Interval = 500 };     // the tuner bar moves
                 timer.Tick += (s2, e2) => PlaceDonateButton();
                 timer.Start();
                 FormClosed += (s2, e2) => { timer.Dispose(); _donate_window.Dispose(); _help_window.Dispose(); _help_menu.Dispose(); };
@@ -62,7 +62,7 @@ namespace opentuner
             int top = window.Top + buttons.Top + 3;
             int limit = window.Left + buttons.Left - 8;
 
-            // the right edge of AUD when the tuner bar is there, but never over the caption buttons
+            // the right edge of the tuner bar when it is there, but never over the caption buttons
             TunerBar bar = _tuner_bar_panel != null && _tuner_bar_panel.Visible ? _tuner_bar_row : _tuner_bar;
             int right = limit;
             if (bar != null && bar.Visible && bar.IsHandleCreated)

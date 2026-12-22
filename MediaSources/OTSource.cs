@@ -130,7 +130,7 @@ namespace opentuner.MediaSources
         // Whether that tuner's audio is muted, null if the source can't mute it with ToggleMute (no menu entry then).
         public virtual bool? IsMuted(int device) { return null; }
 
-        // The volume a muted tuner gets on unmute, without switching its sound on (the slider "All tuners" of the AUD window).
+        // The volume a muted tuner gets on unmute, without switching its sound on (the volume slider for all tuners).
         public virtual void SetMutedVolume(int device, int volume) { }
 
         // The last tune of every tuner (frequency in kHz incl. the LNB offset, symbol rate in kS), for Retune().

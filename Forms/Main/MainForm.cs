@@ -415,8 +415,6 @@ namespace opentuner
             // parse command line options
             ParseCommandLineOptions(args);
 
-            MediaPlayers.AudioCurve.Configure(_settings.audio_db_scale, _settings.audio_range_db, _settings.audio_max_level_db);
-            MediaPlayers.AudioAlc.Configure(_settings.audio_alc_on, _settings.audio_alc_target_db, _settings.audio_alc_boost_db, _settings.audio_alc_ceiling_db);
 
             //setup
             _spectrum_natural_height = splitContainer2.Panel2.Height;
@@ -1630,7 +1628,7 @@ namespace opentuner
                         menu.Items.Add("Audio only this stream", null, (s, ev) => SetAudioOnly(video_nr));
                         menu.Items.Add("Mute all streams", null, (s, ev) => SetAudioOnly(-1));
                         menu.Items.Add("Audio centre on all streams", null, (s, ev) => CentreAllAudio());
-                        menu.Items.Add(new ToolStripMenuItem("Volume " + _settings.audio_all_volume + " % on all streams (AUD)", null, (s, ev) => SetAllVolumes(_settings.audio_all_volume)) { ShortcutKeyDisplayString = "\u2191" });
+                        menu.Items.Add(new ToolStripMenuItem("Volume " + _settings.audio_all_volume + " % on all streams", null, (s, ev) => SetAllVolumes(_settings.audio_all_volume)) { ShortcutKeyDisplayString = "\u2191" });
                     }
                 }
 
@@ -1853,7 +1851,7 @@ namespace opentuner
 
         // The keys of a video: U = UDP stream, Shift+U = steady stream, Shift+R = recording, M = mute, S = stop decoder (same as the buttons of the Properties group),
         // R = retune, the arrow keys left / down / right = audio left / centre / right (#257, the balance of this tuner),
-        // arrow up = the volume "All tuners" of the AUD window on every tuner, muted ones stay muted, T = the station's text on / off (#341),
+        // arrow up = the volume of the slider beside the loudspeaker on every tuner, muted ones stay muted, T = the station's text on / off (#341),
         // N = notch the channel of this tuner (the spectrum leaves it out and its tuners stop, #337), Q = signal report of this
         // tuner into the WB chat (#437).
         private static bool IsVideoKey(Keys key)
