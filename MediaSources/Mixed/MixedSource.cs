@@ -266,6 +266,12 @@ namespace opentuner.MediaSources.Mixed
             return Resolve(device, out var part, out int local) && part.TryGetLastTune(local, out frequency, out symbol_rate);
         }
 
+        public override bool TryGetStation(int device, out uint frequency, out uint symbol_rate)
+        {
+            frequency = symbol_rate = 0;
+            return Resolve(device, out var part, out int local) && part.TryGetStation(local, out frequency, out symbol_rate);
+        }
+
         public override void Retune(int device)
         {
             if (Resolve(device, out var part, out int local))

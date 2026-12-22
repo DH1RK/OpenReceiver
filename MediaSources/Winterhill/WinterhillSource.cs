@@ -525,6 +525,7 @@ namespace opentuner.MediaSources.WinterHill
 
             Log.Information("Stop receiver: " + device.ToString());
             WSStopReceiver(device);
+            RememberStop(device);
 
             // the mark of the tuner is taken from the BATC spectrum
             RaiseTunerStopped(device);

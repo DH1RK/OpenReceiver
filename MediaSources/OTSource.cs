@@ -139,7 +139,23 @@ namespace opentuner.MediaSources
         protected void RememberTune(int device, uint frequency, uint symbol_rate)
         {
             if (symbol_rate > 0)     // 0 is a stop, the last signal stays
+            {
                 _last_tune[device] = (frequency, symbol_rate);
+                _stopped.Remove(device);
+            }
+            else
+                _stopped.Add(device);
+        }
+
+        // Tuners stopped by the user and not tuned since.
+        private readonly HashSet<int> _stopped = new HashSet<int>();
+
+        protected void RememberStop(int device) => _stopped.Add(device);
+
+        // The station the tuner stands on: its last tune, unless it was stopped since (#438).
+        public virtual bool TryGetStation(int device, out uint frequency, out uint symbol_rate)
+        {
+            return TryGetLastTune(device, out frequency, out symbol_rate) && !_stopped.Contains(device);
         }
 
         public virtual bool TryGetLastTune(int device, out uint frequency, out uint symbol_rate)

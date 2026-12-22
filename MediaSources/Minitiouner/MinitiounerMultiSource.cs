@@ -328,6 +328,12 @@ namespace opentuner.MediaSources.Minitiouner
             return Resolve(device, out var board, out int local) && board.TryGetLastTune(local, out frequency, out symbol_rate);
         }
 
+        public override bool TryGetStation(int device, out uint frequency, out uint symbol_rate)
+        {
+            frequency = symbol_rate = 0;
+            return Resolve(device, out var board, out int local) && board.TryGetStation(local, out frequency, out symbol_rate);
+        }
+
         public override void Retune(int device)
         {
             if (Resolve(device, out var board, out int local))
