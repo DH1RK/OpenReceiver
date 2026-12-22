@@ -45,6 +45,8 @@ namespace opentuner.MediaSources.Minitiouner
         TSParserThread ts_parser_thread;
         TSParserThread ts_parser_thread2;
 
+        public override TSAnalyzer GetTsAnalyzer(int device) => device == 0 ? ts_parser_thread?.Analyzer : device == 1 ? ts_parser_thread2?.Analyzer : null;
+
         Thread ts_parser_t = null;
         Thread ts_parser_2_t = null;
 

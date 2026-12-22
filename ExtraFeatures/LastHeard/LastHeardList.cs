@@ -60,7 +60,7 @@ namespace opentuner.ExtraFeatures.LastHeard
             }
         }
 
-        public void Add(int tuner, OTSourceData data, string provider)
+        public void Add(int tuner, OTSourceData data, string provider, double? dbb, TSAnalyzer ts)
         {
             string name = (data.service_name ?? "").Trim();
             DateTime now = DateTime.Now;
@@ -84,6 +84,9 @@ namespace opentuner.ExtraFeatures.LastHeard
                 }
                 if ((now - first).TotalSeconds < ConfirmSeconds)
                     return;
+
+                // every transmission, for the window "Statistics" (#465)
+                opentuner.ExtraFeatures.Statistics.TransmissionLog.Shared.Add(name, provider, data, dbb, ts, first, now);
 
                 HeardStation station = _stations.FirstOrDefault(s => string.Equals(s.Name, name, StringComparison.OrdinalIgnoreCase));
                 if (station == null)

@@ -25,6 +25,16 @@ namespace opentuner.ExtraFeatures.LastHeard
         // below the Properties the list can be folded to its title (triangle before it)
         private bool _collapsible, _collapsed;
         public event Action CollapsedChanged;
+        public event Action StatisticsRequested;    // the button right in the title (#465)
+
+        private Rectangle StatisticsButton
+        {
+            get
+            {
+                int w = TextRenderer.MeasureText("Statistics", Font).Width + 8;
+                return new Rectangle(Math.Max(0, Width - w - 4), 3, w, RowHeight);
+            }
+        }
 
         [System.ComponentModel.DesignerSerializationVisibility(System.ComponentModel.DesignerSerializationVisibility.Hidden)]
         public bool Collapsed => _collapsible && _collapsed;
@@ -82,6 +92,11 @@ namespace opentuner.ExtraFeatures.LastHeard
                     ColumnWidthsChanged?.Invoke();
                 return;
             }
+            if (e.Button == MouseButtons.Left && StatisticsButton.Contains(e.Location))
+            {
+                StatisticsRequested?.Invoke();
+                return;
+            }
             if (_collapsible && e.Button == MouseButtons.Left && e.Y < 4 + RowHeight)
             {
                 _collapsed = !_collapsed;
@@ -104,7 +119,7 @@ namespace opentuner.ExtraFeatures.LastHeard
                 return;
             }
             Cursor = BorderAt(e.Location) >= 0 ? Cursors.VSplit
-                : _collapsible && e.Y < 4 + RowHeight ? Cursors.Hand : Cursors.Default;
+                : StatisticsButton.Contains(e.Location) || (_collapsible && e.Y < 4 + RowHeight) ? Cursors.Hand : Cursors.Default;
         }
 
         protected override void OnPaint(PaintEventArgs e)
@@ -130,6 +145,10 @@ namespace opentuner.ExtraFeatures.LastHeard
                 title_x = tx + size + 4;
             }
             TextRenderer.DrawText(g, "Last heard", Font, new Rectangle(title_x, 4, Width - title_x - 4, row), Color.Orange, left);
+            Rectangle button = StatisticsButton;
+            using (var back = new SolidBrush(Color.FromArgb(63, 70, 76)))
+                g.FillRectangle(back, button);
+            TextRenderer.DrawText(g, "Statistics", Font, button, Color.White, TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPrefix);
             if (Collapsed)
                 return;
 

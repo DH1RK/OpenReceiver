@@ -189,6 +189,9 @@ namespace opentuner.MediaSources
         // Whether that tuner's TS recording is on, null if the source can't switch it with ToggleRecording (no menu entry then).
         public virtual bool? IsRecording(int device) { return null; }
 
+        // the TS packets of the tuner sorted by kind (for the statistics, #465), null if the source has none
+        public virtual TSAnalyzer GetTsAnalyzer(int device) { return null; }
+
         // Same as the REC button of the tuner's Properties group (right click menu and the Shift+R key of the video).
         public virtual void ToggleRecording(int device) { }
 

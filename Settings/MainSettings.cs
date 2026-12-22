@@ -114,6 +114,11 @@ namespace opentuner
         public int last_heard_window_y = -1;
         public int last_heard_window_width = 0;
         public int last_heard_window_height = 0;
+        // the window "Statistics" (#465)
+        public int statistics_window_x = -1;
+        public int statistics_window_y = -1;
+        public int statistics_window_width = 0;
+        public int statistics_window_height = 0;
         public int[] last_heard_columns = null;     // column widths set by hand (#432), null = automatic
         public int spectrum_left_height = 280;
         // the window of its own: where it was and how large (-1 = not placed yet), 0 normal / 2 maximised

@@ -25,7 +25,11 @@ namespace opentuner
             LastHeardList.Shared.Load();
             _heard_started = true;
             _heard_timer = new Timer { Interval = 5000 };
-            _heard_timer.Tick += (s, e) => LastHeardList.Shared.SaveNowAndThen();
+            _heard_timer.Tick += (s, e) =>
+            {
+                LastHeardList.Shared.SaveNowAndThen();
+                opentuner.ExtraFeatures.Statistics.TransmissionLog.Shared.Save();
+            };
             _heard_timer.Start();
             tabControl1.SelectedIndexChanged += (s, e) => ShowLastHeardOnItsTab();
             ShowLastHeard();
@@ -57,6 +61,7 @@ namespace opentuner
                     view.Width = view.FullWidth;
                 SaveLastHeardPlace();
             };
+            view.StatisticsRequested += ShowStatistics;
             _heard_view = view;
 
             // right of the spectrum: where the spectrum is; without one the list goes to the Properties
@@ -138,6 +143,7 @@ namespace opentuner
                 _settings.last_heard_columns = null;
                 BeginInvoke((Action)(() => PlaceLastHeard(_settings.last_heard_place)));
             }));
+            menu.Items.Add(new ToolStripMenuItem("Statistics...", null, (s, e) => ShowStatistics()));
             menu.Items.Add(new ToolStripMenuItem("Clear the list", null, (s, e) => LastHeardList.Shared.Clear()));
             return menu;
         }

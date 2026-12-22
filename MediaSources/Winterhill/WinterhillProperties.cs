@@ -1096,6 +1096,8 @@ namespace opentuner.MediaSources.WinterHill
             MediaControlsHandler(device, 2);
         }
 
+        public override TSAnalyzer GetTsAnalyzer(int device) => device >= 0 && device < _ts_parsers.Length ? _ts_parsers[device]?.Analyzer : null;
+
         public override bool? IsRecording(int device)
         {
             if (device < 0 || device >= _recorders.Length || _recorders[device] == null)
