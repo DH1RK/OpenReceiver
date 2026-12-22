@@ -8,7 +8,7 @@ using System.Windows.Forms;
 namespace opentuner
 {
     // The global volume at the right end of the menu bar: a loudspeaker ("Mute all") with a slider (#407). The slider is the volume
-    // "All tuners" of the AUD window: every tuner gets it when the slider is let go, muted ones stay muted. The first press of the loudspeaker mutes every tuner that is on and remembers which ones they were,
+    // The volume slider for all tuners: every tuner gets it when the slider is let go, muted ones stay muted. The first press of the loudspeaker mutes every tuner that is on and remembers which ones they were,
     // the next press switches on only those again (if none is remembered, all of them). The symbol is the one of the info line (green loudspeaker, red = all muted).
     public partial class MainForm
     {
@@ -157,7 +157,7 @@ namespace opentuner
             if (_mute_all_item == null)
                 return;
 
-            // the value is also changed in the AUD window
+            // the value may have been set elsewhere (settings loaded)
             if (_settings != null && _volume_slider != null && !_volume_slider.Capture && _volume_slider.Value != _settings.audio_all_volume)
                 _volume_slider.Value = _settings.audio_all_volume;
 

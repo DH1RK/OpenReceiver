@@ -29,7 +29,6 @@ namespace opentuner
             _tuner_bar.LayoutClicked += TunerBarLayoutClicked;
             _tuner_bar.BlacklistClicked += TunerBarBlacklistClicked;
             _tuner_bar.BlacklistToggled += TunerBarBlacklistToggled;
-            _tuner_bar.AudioClicked += TunerBarAudioClicked;
             _tuner_bar_item = new ToolStripControlHost(_tuner_bar) { AutoSize = false, Available = false, Padding = Padding.Empty, Margin = Padding.Empty };
             menuStrip1.Items.Add(_tuner_bar_item);
 
@@ -40,7 +39,6 @@ namespace opentuner
             _tuner_bar_row.LayoutClicked += TunerBarLayoutClicked;
             _tuner_bar_row.BlacklistClicked += TunerBarBlacklistClicked;
             _tuner_bar_row.BlacklistToggled += TunerBarBlacklistToggled;
-            _tuner_bar_row.AudioClicked += TunerBarAudioClicked;
             _tuner_bar_panel = new Panel { Dock = DockStyle.Top, Height = 0, Visible = false, BackColor = Color.FromArgb(48, 48, 48), Padding = Padding.Empty };
             _tuner_bar_row.Location = Point.Empty;
             _tuner_bar_panel.Controls.Add(_tuner_bar_row);
@@ -101,8 +99,6 @@ namespace opentuner
             string auto_text = batc_spectrum.AutoNew && scan >= 0 ? "Auto: New+S" + (scan + 1) : batc_spectrum.AutoNew ? "Auto: New" : scan >= 0 ? "Auto: Scan " + (scan + 1) : "Auto";
             _tuner_bar.AutoText = auto_text;
             _tuner_bar_row.AutoText = auto_text;
-            _tuner_bar.AudioDbScale = _settings.audio_db_scale || _settings.audio_alc_on;
-            _tuner_bar_row.AudioDbScale = _settings.audio_db_scale || _settings.audio_alc_on;
             _tuner_bar.BlacklistCount = batc_spectrum.BlacklistCount;
             _tuner_bar_row.BlacklistCount = batc_spectrum.BlacklistCount;
             _tuner_bar.BlacklistOn = batc_spectrum.BlacklistOn;
@@ -176,24 +172,7 @@ namespace opentuner
             UpdateTunerBar();
         }
 
-        // "AUD": the volume scale of the players; a change is set on every player at once
-        private void TunerBarAudioClicked()
-        {
-            using (var form = new AudioForm(_settings, () =>
-            {
-                if (_mediaPlayers != null)
-                    foreach (var player in _mediaPlayers)
-                        player?.ReapplyVolume();
-            }, SetAllVolumes))
-                form.ShowDialog(this);
-
-            // stored at once, not only when the program ends
-            if (!_settings.no_save_on_exit)
-                _settingsManager.SaveSettings(_settings);
-            UpdateTunerBar();
-        }
-
-        // every tuner's volume slider to one value (the base value of the dB scale): the sources keep it and show it in their slider
+        // every tuner's volume slider to one value : the sources keep it and show it in their slider
         private void SetAllVolumes(int volume)
         {
             if (videoSource == null)
@@ -253,7 +232,6 @@ namespace opentuner
     internal sealed class TunerBar : Control
     {
         private const int NameLength = 9;          // no callsign is longer; the full text is in the hover text
-        private const int AudWidth = 48;           // "AUD": the volume scale, right of "BL"
         private const int BlWidth = 48;           // "BL 12": the blacklist, behind "Auto"
         private const int AutoWidth = 100;        // "Auto: New+S4" fits
         private const int GridButtonWidth = 28, GridDynWidth = 36, Gap = 8;
@@ -274,8 +252,6 @@ namespace opentuner
         public bool BlacklistOn = true;  // the list is used (left click), blue only with names and on
         public event Action BlacklistClicked;    // right click: the list to edit
         public event Action BlacklistToggled;    // left click: on / off
-        public event Action AudioClicked;
-        public bool AudioDbScale;        // the dB scale for the volume or the ALC is on (AUD lights up)
 
         public int GridExtra;           // 1: the spectrum has a field of the grid
 
@@ -296,7 +272,7 @@ namespace opentuner
         public event Action<int> GridClicked;
 
         // the width that shows the tuners (about 100 px each), the sizes of the grid and "Auto"
-        public static int PreferredWidth(int tuners, bool layout_button = false) => tuners * 100 + GridWidth + AutoWidth + BlWidth + AudWidth + (layout_button ? LayoutWidth : 0);
+        public static int PreferredWidth(int tuners, bool layout_button = false) => tuners * 100 + GridWidth + AutoWidth + BlWidth + (layout_button ? LayoutWidth : 0);
 
         private List<ExtraFeatures.BATCSpectrum.TunerPicker.Tile> _tiles = new List<ExtraFeatures.BATCSpectrum.TunerPicker.Tile>();
         private string _shown = "";
@@ -340,7 +316,7 @@ namespace opentuner
             _grid_choice = grid_choice;
             _grid_offer = grid_offer;
             _grid_shown = new HashSet<int>(grid_shown);
-            string shown = AudioDbScale + "|" + BlacklistCount + "|" + BlacklistOn + "|" + AutoText + "|" + GridExtra + "|" + auto_on + "|" + grid_choice + "|" + grid_offer + "|" + string.Join(",", _grid_shown) + "|" + string.Join("|", tiles.Select(t => t.Line1 + t.Free + t.Selected + t.Locked + t.Mark));
+            string shown = BlacklistCount + "|" + BlacklistOn + "|" + AutoText + "|" + GridExtra + "|" + auto_on + "|" + grid_choice + "|" + grid_offer + "|" + string.Join(",", _grid_shown) + "|" + string.Join("|", tiles.Select(t => t.Line1 + t.Free + t.Selected + t.Locked + t.Mark));
             if (shown != _shown)
             {
                 _shown = shown;
@@ -350,21 +326,21 @@ namespace opentuner
 
         private Rectangle Area(int tuner)
         {
-            float width = Math.Min(MaxTileWidth * DeviceDpi / 96f, (Width - AudWidth - BlWidth - AutoWidth - GridWidth - Extra) / (float)Math.Max(1, _tiles.Count));
+            float width = Math.Min(MaxTileWidth * DeviceDpi / 96f, (Width - BlWidth - AutoWidth - GridWidth - Extra) / (float)Math.Max(1, _tiles.Count));
             return new Rectangle((int)(tuner * width), 0, (int)width - 2, Height);
         }
 
         // button 0 is "Dyn", then the sizes
         private Rectangle GridButton(int button)
         {
-            int left = Width - AudWidth - BlWidth - AutoWidth - Extra - GridWidth + Gap;
+            int left = Width - BlWidth - AutoWidth - Extra - GridWidth + Gap;
             return button == 0 ? new Rectangle(left, 0, GridDynWidth - 2, Height)
                 : new Rectangle(left + GridDynWidth + (button - 1) * GridButtonWidth, 0, GridButtonWidth - 2, Height);
         }
 
         private Rectangle LayoutButton()
         {
-            return new Rectangle(Width - AudWidth - BlWidth - AutoWidth - LayoutWidth + 2, 0, LayoutWidth - 4, Height);
+            return new Rectangle(Width - BlWidth - AutoWidth - LayoutWidth + 2, 0, LayoutWidth - 4, Height);
         }
 
         protected override void OnPaint(PaintEventArgs e)
@@ -445,16 +421,12 @@ namespace opentuner
                 }
             }
 
-            var aud = new Rectangle(Width - AudWidth + 2, 0, AudWidth - 3, Height - 1);
-            DrawFlex(g, aud, AudioDbScale, Color.Empty);
-            TextRenderer.DrawText(g, "AUD", Font, aud, Color.White, TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter);
-
-            var black = new Rectangle(Width - AudWidth - BlWidth + 2, 0, BlWidth - 3, Height - 1);
+            var black = new Rectangle(Width - BlWidth + 2, 0, BlWidth - 3, Height - 1);
             DrawFlex(g, black, BlacklistCount > 0 && BlacklistOn, Color.Empty);
             TextRenderer.DrawText(g, BlacklistCount > 0 ? "BL " + BlacklistCount : "BL", Font, black, Color.White,
                 TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter);
 
-            var auto = new Rectangle(Width - AudWidth - BlWidth - AutoWidth, 0, AutoWidth - 1, Height - 1);
+            var auto = new Rectangle(Width - BlWidth - AutoWidth, 0, AutoWidth - 1, Height - 1);
             DrawFlex(g, auto, _auto_on, Color.Empty);
             TextRenderer.DrawText(g, AutoText, Font, auto, Color.White, TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter);
         }
@@ -471,13 +443,7 @@ namespace opentuner
         protected override void OnMouseUp(MouseEventArgs e)
         {
             base.OnMouseUp(e);
-            if (e.X >= Width - AudWidth + 2)
-            {
-                AudioClicked?.Invoke();
-                return;
-            }
-
-            if (e.X >= Width - AudWidth - BlWidth + 2)
+            if (e.X >= Width - BlWidth + 2)
             {
                 if (e.Button == MouseButtons.Right)
                     BlacklistClicked?.Invoke();
@@ -486,9 +452,9 @@ namespace opentuner
                 return;
             }
 
-            if (e.X >= Width - AudWidth - BlWidth - AutoWidth)
+            if (e.X >= Width - BlWidth - AutoWidth)
             {
-                AutoClicked?.Invoke(new Point(Width - AudWidth - BlWidth - AutoWidth, Height));
+                AutoClicked?.Invoke(new Point(Width - BlWidth - AutoWidth, Height));
                 return;
             }
 

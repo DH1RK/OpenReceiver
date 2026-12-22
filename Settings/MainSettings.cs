@@ -154,16 +154,7 @@ namespace opentuner
         // how the video fields lie, a preference (tuner bar button of a source that offers it): 0 automatic, 1 side by side, 2 one below the other
         public int video_layout = 0;
 
-        // the volume scale of the players (AUD button of the tuner bar, #357): off = linear in the amplitude as before, on = the slider runs in dB
-        public bool audio_db_scale = false;
-        public int audio_range_db = 50;             // the dB between 0 % and 100 % of the slider
-        public int audio_max_level_db = 0;          // the level at 100 %
-        public int audio_all_volume = 100;          // the slider "All tuners" of the AUD window
-        // the level control (ALC): normaliser and limiter in the audio filters of the FFMPEG player
-        public bool audio_alc_on = false;
-        public int audio_alc_target_db = -6;
-        public int audio_alc_boost_db = 12;
-        public int audio_alc_ceiling_db = -1;
+        public int audio_all_volume = 100;          // the volume slider for all tuners, beside the loudspeaker
 
         private static T[] Fill<T>(T[] values, System.Func<int, T> missing)
         {
