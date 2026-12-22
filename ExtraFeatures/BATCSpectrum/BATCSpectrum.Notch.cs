@@ -63,7 +63,7 @@ namespace opentuner.ExtraFeatures.BATCSpectrum
             }
             else
             {
-                notch = new BATCSpectrumSettings.Notch { MHz = mhz, WidthMHz = width_mhz, Free = free };
+                notch = new BATCSpectrumSettings.Notch { MHz = mhz, WidthMHz = width_mhz, Free = free, SetMHz = free ? mhz : 0 };
                 spectrumSettings.notches.Add(notch);
                 debug("Spectrum: " + (free ? "signal" : "channel") + " notched at " + notch.MHz.ToString("0.000", CultureInfo.InvariantCulture)
                     + " MHz, " + (notch.WidthMHz * 1000).ToString("0") + " kHz wide");
@@ -124,6 +124,60 @@ namespace opentuner.ExtraFeatures.BATCSpectrum
         // the notch on a signal at this place of the spectrum, null = none (also while the signal is away)
         private BATCSpectrumSettings.Notch FreeNotchAt(double mhz) =>
             spectrumSettings.notches.FirstOrDefault(n => n.Free && Math.Abs(mhz - n.MHz) <= n.WidthMHz / 2);
+
+        // ---- a notch on a signal follows its carrier (#469) ----
+
+        private const int FollowSeconds = 60;           // so often
+        private const double FollowLeastMHz = 0.01;     // less is the noise of the measurement (one value of the spectrum is about 10 kHz)
+        private const int ArrowMinutes = 5;             // without a further move the arrow goes
+
+        private DateTime _followed;
+        // the last move of a notch: its direction (-1 down, 1 up) and when
+        private readonly Dictionary<BATCSpectrumSettings.Notch, (int direction, DateTime moved)> _drift =
+            new Dictionary<BATCSpectrumSettings.Notch, (int, DateTime)>();
+
+        // once a second: every FollowSeconds each notch on a signal moves to the narrow carrier inside it, the nearest one.
+        // Without one, or with a wider station there (NotchCovers), it stays where it is.
+        private void FollowNotchStep(List<signal.Sig> signals)
+        {
+            if ((DateTime.Now - _followed).TotalSeconds < FollowSeconds)
+                return;
+            _followed = DateTime.Now;
+
+            bool moved = false;
+            foreach (BATCSpectrumSettings.Notch notch in spectrumSettings.notches.Where(n => n.Free))
+            {
+                signal.Sig carrier = signals.Where(s => NotchCovers(notch, s.frequency, s.sr))
+                    .OrderBy(s => Math.Abs(s.frequency - notch.MHz)).FirstOrDefault();
+                if (carrier.frequency <= 0 || Math.Abs(carrier.frequency - notch.MHz) <= FollowLeastMHz)
+                    continue;
+
+                if (notch.SetMHz <= 0)
+                    notch.SetMHz = notch.MHz;
+                _drift[notch] = (carrier.frequency > notch.MHz ? 1 : -1, DateTime.Now);
+                debug("Spectrum: notch follows its carrier from " + notch.MHz.ToString("0.000", CultureInfo.InvariantCulture)
+                    + " to " + carrier.frequency.ToString("0.000", CultureInfo.InvariantCulture) + " MHz");
+                notch.MHz = carrier.frequency;
+                moved = true;
+            }
+            if (moved)
+                SaveAutoSettings();
+        }
+
+        // in the veil, above its red edge: the direction of the last move and how far the notch is from where it was set
+        private void DrawDrift(BATCSpectrumSettings.Notch notch, float middle, float bottom)
+        {
+            if (!_drift.TryGetValue(notch, out var drift) || (DateTime.Now - drift.moved).TotalMinutes >= ArrowMinutes)
+                return;
+
+            double khz = (notch.MHz - notch.SetMHz) * 1000.0;
+            string text = (drift.direction > 0 ? "\u25BA " : "\u25C4 ") + khz.ToString("+0;-0;0", CultureInfo.InvariantCulture) + " kHz";
+            using (var font = new Font("Segoe UI Semibold", 8f))
+            {
+                SizeF size = tmp.MeasureString(text, font);
+                tmp.DrawString(text, font, Brushes.White, middle - size.Width / 2, bottom - size.Height);
+            }
+        }
 
         // for the menu and the key N of a video: null = the tuner has no frequency, else whether its channel is notched
         public bool? TunerNotched(int rx)
@@ -363,6 +417,7 @@ namespace opentuner.ExtraFeatures.BATCSpectrum
                     float width = (float)(notch.WidthMHz / (last - first) * 921) * pixels_per_value;
                     tmp.FillRectangle(veil, left, 0, width, _spectrum.Height - bandplan_height);
                     tmp.FillRectangle(edge, left, _spectrum.Height - bandplan_height - 5, width, 5);
+                    DrawDrift(notch, left + width / 2, _spectrum.Height - bandplan_height - 6);
                 }
             }
         }
