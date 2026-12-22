@@ -71,7 +71,7 @@ namespace opentuner.ExtraFeatures.BATCSpectrum
                 {
                     TunerState state = tuner_state[rx];
                     if (!state.stopped && state.frequency > 0 && Notched(state.frequency, state.sr) && TunerPinned?.Invoke(rx) != true)
-                        StopTunerRequested?.Invoke(rx);
+                        StopByProgram(rx);
                 }
             }
             SaveAutoSettings();
@@ -196,7 +196,7 @@ namespace opentuner.ExtraFeatures.BATCSpectrum
             AddToBlacklist(name);
             debug("Spectrum: \"" + name + "\" added to the blacklist");
             if (TunerPinned?.Invoke(rx) != true)
-                StopTunerRequested?.Invoke(rx);
+                StopByProgram(rx);
             CheckBlacklistedName(name, mhz, sr);
         }
 
@@ -269,7 +269,7 @@ namespace opentuner.ExtraFeatures.BATCSpectrum
                 // a tuner that was set by hand stays, so does one that records or streams
                 if (!state.stopped && state.frequency > 0 && Math.Abs(state.frequency - freq_mhz) < Math.Max(width / 2, 0.04)
                     && !_held[rx] && TunerPinned?.Invoke(rx) != true)
-                    StopTunerRequested?.Invoke(rx);
+                    StopByProgram(rx);
             }
         }
 
@@ -323,7 +323,7 @@ namespace opentuner.ExtraFeatures.BATCSpectrum
                     dead.Failures++;
                     debug("Spectrum: tuner " + (rx + 1) + " never locked on " + mhz.ToString("0.000", CultureInfo.InvariantCulture) + " MHz, "
                         + (dead.Failures > 1 ? "given up" : "one more try in " + RetrySeconds + " s"));
-                    StopTunerRequested?.Invoke(rx);
+                    StopByProgram(rx);
                 }
             }
 
