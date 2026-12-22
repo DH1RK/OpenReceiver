@@ -34,6 +34,7 @@ namespace opentuner
 
         public int Mode = Default;
         public string Url = "";             // OtherBridge
+        public bool BridgeShowDbb;          // OtherBridge: dBb and overpower, the user says that the bridge is linear (#441)
         public double ViewMHz = 10496.0;    // IioDevice: QO-100 frequency (RF) in the middle of the view
         public double LnbLoMHz = 9360;      // IioDevice: LNB LO (the receiver LO of the Pluto is ViewMHz - LnbLoMHz)
 
@@ -48,16 +49,17 @@ namespace opentuner
         public double IioBandwidthMHz = 16;
 
         // not the BATC server: the level of the beacon is not reliable (a part of it may be out of view, the receiver is not
-        // linear), so no dBb is shown and no overpower, except for the ADI Pluto (see below)
+        // linear), so no dBb is shown and no overpower, except for the ADI Pluto and a bridge the user trusts (see below)
         public bool External => Mode != Default;
 
         // the level of the signals relative to the beacon (dBb) is shown: with the BATC server, and with the ADI Pluto unless it is switched
-        // off. The other bridge does not show it (its receiver may not be linear and may not see the whole beacon).
-        public bool ShowDbb => Mode == Default || (Mode == IioDevice && IioShowDbb) || Mode == Receiver;
+        // off. The other bridge shows it only when switched on (its receiver may not be linear and may not see the whole beacon).
+        public bool ShowDbb => Mode == Default || (Mode == IioDevice && IioShowDbb) || (Mode == OtherBridge && BridgeShowDbb) || Mode == Receiver;
 
         // overpower (a signal stronger than the beacon minus 0.75 dB) is evaluated with the BATC server and with the ADI Pluto: its
         // receiver is linear, sees the whole beacon and its levels agree with the BATC server within about 0.2 dB
-        public bool Overpower => Mode == Default || Mode == IioDevice || Mode == Receiver;
+        // The other bridge: only together with its dBb.
+        public bool Overpower => Mode == Default || Mode == IioDevice || (Mode == OtherBridge && BridgeShowDbb) || Mode == Receiver;
 
         public string Name
         {
