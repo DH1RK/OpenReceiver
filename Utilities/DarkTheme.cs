@@ -94,6 +94,12 @@ namespace opentuner
             }
         }
 
+        // A menu that is opened from code, in the same dark look.
+        public static void ApplyMenu(ContextMenuStrip menu)
+        {
+            StyleControl(menu);
+        }
+
         // Title bar in the dark grey of the frame; the attributes need a window handle, older Windows versions ignore them.
         public static void ApplyTitleBar(Form form)
         {
