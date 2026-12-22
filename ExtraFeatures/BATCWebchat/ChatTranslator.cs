@@ -103,9 +103,10 @@ namespace opentuner.ExtraFeatures.BATCWebchat
 
         // The fixed part of a signal report ("SigReport: {SN}/{SP} - {DBM} - ({MER}) - {SR} - {VCODEC} - {FREQ} - {TSERR}"): from the
         // start up to the frequency (the first number with a decimal point of three or more digits before it, e.g. 10494.752) and
-        // the optional TS errors ("- TS errors: CC 12 TEI 1 SYNC 3 BUF 2 ENC"). What a station adds behind it is free text.
+        // the optional TS errors ("- TS errors: AD CC 12 ACC 3 TEI 1 SYNC 3 BUF 2 ENC", the codes of TSHealth.Describe). What a
+        // station adds behind it is free text.
         private static readonly Regex SigReportHead = new Regex(
-            @"^\s*SigReport:.*?\b\d{3,5}\.\d{1,4}\b(\s*-\s*TS errors:(\s+(CC \d+|TEI \d+|SYNC \d+|BUF \d+|ENC))*)?",
+            @"^\s*SigReport:.*?\b\d{3,5}\.\d{1,4}\b(\s*-\s*TS errors:(\s+((CC|ACC|AG|AP|TEI|SYNC|BUF) \d+|AN|AL|AD|ENC)\b)*)?",
             RegexOptions.IgnoreCase | RegexOptions.Compiled);
 
         private static readonly char[] SeparatorChars = { ' ', '\t', '-', '–', '—', ':' };

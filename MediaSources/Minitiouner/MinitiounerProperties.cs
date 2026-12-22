@@ -688,16 +688,6 @@ namespace opentuner.MediaSources.Minitiouner
                 data.ts_buffer_overflows = ts_thread.Health.Get().Overflow;
         }
 
-        internal static string TsErrorText(TSParserThread parser, TSThread ts_thread)
-        {
-            TSHealthCounts h = parser != null ? parser.Health.Get() : new TSHealthCounts();
-
-            if (ts_thread != null)
-                h.Overflow = ts_thread.Health.Get().Overflow;
-
-            return TSHealth.Describe(h);
-        }
-
         // A tune was requested (#206): the service name read from the stream still belongs to the old signal. Clear it at once
         // (properties, stored last name, info line, Digole) so that nothing is shown on the new signal - the next SDT of the new
         // stream brings the name back, also for the same station.
@@ -1503,7 +1493,6 @@ namespace opentuner.MediaSources.Minitiouner
                 data.Add("VideoCodec", ReportVideoCodec(last_video_codec_0, ts_parser_thread));
                 data.Add("AudioCodec", last_audio_codec_0);
                 data.Add("Frequency", ((float)(current_frequency_0 + _settings.Offset1) / 1000.0f).ToString("F", nfi));
-                data.Add("TSErrors", TsErrorText(ts_parser_thread, ts_thread));
             }
 
             if (device == 1)
@@ -1516,7 +1505,6 @@ namespace opentuner.MediaSources.Minitiouner
                 data.Add("VideoCodec", ReportVideoCodec(last_video_codec_1, ts_parser_thread2));
                 data.Add("AudioCodec", last_audio_codec_1);
                 data.Add("Frequency", ((float)(current_frequency_1 + _settings.Offset2) / 1000.0f).ToString("F", nfi));
-                data.Add("TSErrors", TsErrorText(ts_parser_thread2, ts_thread2));
             }
 
             return data;

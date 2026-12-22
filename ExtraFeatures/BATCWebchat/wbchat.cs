@@ -33,31 +33,10 @@ namespace opentuner
             // the window frame in the dark grey of the main window
             BackColor = DarkTheme.Frame;
             splitContainer1.BackColor = DarkTheme.Frame;
-            // the four report buttons in two columns that share the width of the frame equally, as high as the buttons in Properties
-            var report_buttons = new[] { btnSigReportTuner1, btnSigReportTuner2, btnSigReportTuner3, btnSigReportTuner4 };
-            foreach (var report_button in report_buttons)
-                report_button.Font = new Font("Segoe UI Semibold", 10f);   // like the values in Properties
-
-            groupBox1.Height = 100;
-            groupBox1.Resize += (s, e) =>
-            {
-                const int margin = 12, gap = 10, top = 24, button_height = 28, row_gap = 8;
-                int button_width = Math.Max(40, (groupBox1.ClientSize.Width - 2 * margin - gap) / 2);
-
-                for (int i = 0; i < report_buttons.Length; i++)
-                {
-                    report_buttons[i].Size = new Size(button_width, button_height);
-                    report_buttons[i].Location = new Point(margin + (i % 2) * (button_width + gap), top + (i / 2) * (button_height + row_gap));
-                }
-            };
-
             btnFilterClear.Font = new Font("Segoe UI Semibold", 10f);
             lblFilter.Font = btnFilterClear.Font;
             checkStayOnTop.Font = btnFilterClear.Font;
             checkTranslate.Font = btnFilterClear.Font;
-
-            // the frame title in the font of the Tuner groups in Properties
-            groupBox1.Font = new Font("Segoe UI Semibold", 10f);
 
             // the footer in the font of the values in Properties (MER ...)
             var footer_font = new Font("Segoe UI Semibold", 10f);
@@ -68,7 +47,7 @@ namespace opentuner
             txtNick.ActiveLinkColor = Color.White;
             txtNick.LinkBehavior = LinkBehavior.HoverUnderline;
 
-            // "Stay On Top" and "Translate" below the frame "Signal Report" (the frame only holds the four report buttons)
+            // "Stay On Top" and "Translate" below the user list
             var options = new Panel { Dock = DockStyle.Bottom, Height = 58 };   // second row: "Keyword alert" below "Translate" (#259)
             options.Resize += (s, e) =>
             {
@@ -95,12 +74,6 @@ namespace opentuner
             splitContainer1.Panel1.Controls.SetChildIndex(options, splitContainer1.Panel1.Controls.GetChildIndex(pnlFilter));
 
             DarkTheme.WhiteLabels(splitContainer1.Panel1);
-            txtMessage.TextChanged += (s, e) =>
-            {
-                // the report button stays blue as long as its report is in the input field
-                if (txtMessage.Text != _sig_report_text)
-                    MarkSigReportButton(null);
-            };
             DarkTheme.ApplyTitleBar(this);
 
             // footer in the dark grey, the frames of the user list, chat and input field all 2 px in the colour of the chat
@@ -304,16 +277,6 @@ namespace opentuner
 
             AddMessage("", "", "Connecting...");
             client.ConnectAsync();
-
-            if (_source.GetVideoSourceCount() > 0)
-                btnSigReportTuner1.Enabled = true;
-            if (_source.GetVideoSourceCount() > 1)
-                btnSigReportTuner2.Enabled = true;
-            if (_source.GetVideoSourceCount() > 2)
-            {
-                btnSigReportTuner3.Enabled = true;
-                btnSigReportTuner4.Enabled = true;
-            }
         }
 
         private void Client_OnDisconnected(object sender, string e)
@@ -1127,80 +1090,53 @@ namespace opentuner
             txtMessage.Text = Clipboard.GetText();
         }
 
-        private void getSignalReportData(int tuner)
+        // The signal report of a tuner goes into the input field and the clipboard; the chat comes to the front, Enter sends it
+        // (#437). ts_errors: the video and audio errors of the last seconds, empty without any.
+        public void InsertSignalReport(int tuner, string ts_errors)
         {
-            var data = _source.GetSignalData(tuner);
+            string report = SignalReport(_source.GetSignalData(tuner), ts_errors);
 
-            //string signalReport = "SigReport: " + lblServiceName.Text.ToString() + "/" + lblServiceProvider.Text.ToString() + " - " + lbldbMargin.Text.ToString() + " (" + lblMer.Text.ToString() + ") - " + lblSR.Text.ToString() + "" + " - " + (freq).ToString() + " ";
-            string signalReport = _settings.sigreport_template.ToString();
+            if (WindowState == FormWindowState.Minimized)
+                WindowState = FormWindowState.Normal;
+            Activate();
 
-            // SigReport: {SN}/{SP} - {DBM} - ({MER}) - {SR} - {VCODEC}/{ACODEC} - {FREQ} - {TSERR}
+            txtMessage.Text = report;
+            txtMessage.Focus();
+            txtMessage.SelectionStart = report.Length;
+            Clipboard.SetText(report);
+        }
 
-            signalReport = signalReport.Replace("{SN}", data["ServiceName"]);
-            signalReport = signalReport.Replace("{SP}", data["ServiceProvider"]);
-            signalReport = signalReport.Replace("{DBM}", data["dbMargin"]);
-            signalReport = signalReport.Replace("{MER}", data["Mer"] + " dB");
-            signalReport = signalReport.Replace("{SR}", data["SR"] + "");
-            signalReport = signalReport.Replace("{VCODEC}", MediaStatus.CodecDisplayName(data["VideoCodec"] + ""));
-            string audio_codec;
-            if (!data.TryGetValue("AudioCodec", out audio_codec))
-                audio_codec = "";
+        private string SignalReport(Dictionary<string, string> data, string ts_errors)
+        {
+            string Value(string key) => data.TryGetValue(key, out string value) ? value ?? "" : "";
+
+            string report = WebChatSettings.UpgradeSigReport(_settings.sigreport_template);
+
+            report = report.Replace("{SN}", Value("ServiceName"));
+            report = report.Replace("{SP}", Value("ServiceProvider"));
+
+            // the margin always with its "D", some sources deliver it without
+            string margin = Value("dbMargin").TrimStart('D');
+            if (margin.Length == 0)
+                report = report.Replace("{MARGIN} / ", "").Replace(" - {MARGIN}", "");
+            report = report.Replace("{MARGIN}", margin.Length > 0 ? "D" + margin : "");
+
+            report = report.Replace("{MER}", Value("Mer") + " dB");
+            report = report.Replace("{SR}", Value("SR"));
+            report = report.Replace("{VCODEC}", MediaStatus.CodecDisplayName(Value("VideoCodec")));
+            string audio_codec = Value("AudioCodec");
             if (audio_codec.Length == 0)   // no "/" or " - " left over in front of the empty placeholder
-                signalReport = signalReport.Replace("/{ACODEC}", "").Replace(" - {ACODEC}", "");
-            signalReport = signalReport.Replace("{ACODEC}", audio_codec);
-            signalReport = signalReport.Replace("{FREQ}", data["Frequency"] + "");
+                report = report.Replace("/{ACODEC}", "").Replace(" - {ACODEC}", "");
+            report = report.Replace("{ACODEC}", audio_codec);
+            report = report.Replace("{FREQ}", Value("Frequency"));
 
-            // TS errors of the last few seconds (MiniTiouner only, other sources don't provide them). Without any
-            // errors the placeholder and the " - " in front of it are removed, so a clean report stays as it was.
-            string ts_errors;
-            if (!data.TryGetValue("TSErrors", out ts_errors))
-                ts_errors = "";
-
+            // Without any errors the placeholder and the " - " in front of it are removed
             if (ts_errors.Length > 0)
-                signalReport = signalReport.Replace("{TSERR}", "TS errors: " + ts_errors);
+                report = report.Replace("{TSERR}", "TS errors: " + ts_errors);
             else
-                signalReport = Regex.Replace(signalReport, @"(\s*-)?\s*\{TSERR\}", "");
+                report = Regex.Replace(report, @"(\s*-)?\s*\{TSERR\}", "");
 
-            txtMessage.Text = signalReport;
-
-            Clipboard.SetText(signalReport);
-        }
-
-        private string _sig_report_text = "";
-
-        // The report button that made the text in the input field is blue (active) until the text is sent or changed.
-        private void MarkSigReportButton(FlexButton button)
-        {
-            _sig_report_text = button != null ? txtMessage.Text : "";
-
-            foreach (var b in new[] { btnSigReportTuner1, btnSigReportTuner2, btnSigReportTuner3, btnSigReportTuner4 })
-                b.Active = b == button;
-        }
-
-        private void SigReport(int tuner, FlexButton button)
-        {
-            getSignalReportData(tuner);
-            MarkSigReportButton(txtMessage.Text.Length > 0 ? button : null);
-        }
-
-        private void btnSigReportTuner1_Click(object sender, EventArgs e)
-        {
-            SigReport(0, btnSigReportTuner1);
-        }
-
-        private void btnSigReportTuner2_Click(object sender, EventArgs e)
-        {
-            SigReport(1, btnSigReportTuner2);
-        }
-
-        private void btnSigReportTuner3_Click(object sender, EventArgs e)
-        {
-            SigReport(2, btnSigReportTuner3);
-        }
-
-        private void btnSigReportTuner4_Click(object sender, EventArgs e)
-        {
-            SigReport(3, btnSigReportTuner4);
+            return report;
         }
     }
 }
