@@ -294,6 +294,8 @@ namespace opentuner.MediaSources.Mixed
                 part.SetSteadyStream(local, steady);
         }
 
+        public override TSAnalyzer GetTsAnalyzer(int device) => Resolve(device, out var part, out int local) ? part.GetTsAnalyzer(local) : null;
+
         public override bool? IsRecording(int device) => Resolve(device, out var part, out int local) ? part.IsRecording(local) : null;
 
         public override void ToggleRecording(int device)

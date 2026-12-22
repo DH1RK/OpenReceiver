@@ -546,6 +546,8 @@ namespace opentuner.MediaSources.Longmynd
             DynamicPropertyGroup_OnMediaButtonPressed("media_controls_1", 2);
         }
 
+        public override TSAnalyzer GetTsAnalyzer(int device) => (_testModeParser ?? _tsParser)?.Analyzer;
+
         public override bool? IsRecording(int device)
         {
             if (device != 0 || _recorder == null)

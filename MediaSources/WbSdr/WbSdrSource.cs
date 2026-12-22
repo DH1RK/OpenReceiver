@@ -49,6 +49,8 @@ namespace opentuner.MediaSources.WbSdr
 
         private TSThread[] _ts_threads;
         private readonly TSParserThread[] _ts_parsers = new TSParserThread[MaxTuners];     // for the TS Info tab
+
+        public override TSAnalyzer GetTsAnalyzer(int device) => device >= 0 && device < MaxTuners ? _ts_parsers[device]?.Analyzer : null;
         private readonly int[] _null_percent = new int[MaxTuners];                        // share of null packets in the TS in percent, from the parser (#336)
         private CircularBuffer[] _received_ts;      // from the library to the TS thread
         private CircularBuffer[] _player_ts;        // from the TS thread to the media player

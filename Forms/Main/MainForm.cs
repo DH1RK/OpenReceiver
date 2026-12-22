@@ -582,7 +582,7 @@ namespace opentuner
                 string provider = "";
                 if (properties.demod_locked && !string.IsNullOrEmpty(properties.service_name))
                     videoSource?.GetSignalData(video_nr)?.TryGetValue("ServiceProvider", out provider);
-                opentuner.ExtraFeatures.LastHeard.LastHeardList.Shared.Add(video_nr, properties, provider);
+                opentuner.ExtraFeatures.LastHeard.LastHeardList.Shared.Add(video_nr, properties, provider, batc_spectrum?.LevelAt(properties.frequency), videoSource?.GetTsAnalyzer(video_nr));
             }
 
             if (video_nr < info_display.Count && video_nr >= 0)
@@ -754,6 +754,7 @@ namespace opentuner
             if (_settings_save && !_settings.no_save_on_exit)
                 _settingsManager.SaveSettings(_settings);
             opentuner.ExtraFeatures.LastHeard.LastHeardList.Shared.Save();
+            opentuner.ExtraFeatures.Statistics.TransmissionLog.Shared.Save(true);
 
             try
             {

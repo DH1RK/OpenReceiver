@@ -373,6 +373,8 @@ namespace opentuner.MediaSources.Minitiouner
                 board.ToggleRecording(local);
         }
 
+        public override TSAnalyzer GetTsAnalyzer(int device) => Resolve(device, out var board, out int local) ? board.GetTsAnalyzer(local) : null;
+
         public override bool? IsRecording(int device)
         {
             return Resolve(device, out var board, out int local) ? board.IsRecording(local) : null;
