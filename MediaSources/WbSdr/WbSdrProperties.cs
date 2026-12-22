@@ -348,14 +348,15 @@ namespace opentuner.MediaSources.WbSdr
         private readonly ulong[] _cc_at_lock = new ulong[MaxTuners];      // the counters when the tuner was last without a lock
         private readonly ulong[] _lost_at_lock = new ulong[MaxTuners];
 
-        private void UpdateExpert(int c, OtSdrNative.ChannelStatus status, bool locked, double cn_needed)
+        private void UpdateExpert(int c, OtSdrNative.ChannelStatus status, bool locked, bool header, double cn_needed)
         {
-            bool dvbs2 = locked && status.standard >= 2;
-            bool dvbs = locked && status.standard == 1;
+            bool seen = locked || header;
+            bool dvbs2 = seen && status.standard >= 2;
+            bool dvbs = seen && status.standard == 1;
 
             // the symbols as signed bytes, unit mean power at 50
             byte[,] constellation = null;
-            if (locked)
+            if (seen)
             {
                 int points = OtSdrNative.ots_get_constellation(_receiver, c, _constellation_buffer, _constellation_buffer.Length / 2);
                 if (points > 0)
@@ -381,7 +382,7 @@ namespace opentuner.MediaSources.WbSdr
             // the RF gauge shows the level at the input of the radio (the same as RF Input Level, not calibrated: dB and not dBm), no AGC2 and no LNA
             bool level_known = active_level(status) && _radio_gain > -999;
             double level = level_known ? status.level_dbfs - _radio_gain + FilterDroopDb(c) : 0;
-            _expert_views[c].UpdateBasic(dvbs2, dvbs, level, level_known, locked ? status.mer_db : 0, cn_needed, constellation,
+            _expert_views[c].UpdateBasic(dvbs2, dvbs, level, level_known, seen ? status.mer_db : 0, cn_needed, constellation,
                                          locked ? status.lock_seconds * 1000.0 : -1, status.pre_fec_ber > 0 ? (uint)Math.Min(10000, status.pre_fec_ber * 10000) : 0,
                                          bad_new, errors, ushort.MaxValue, "-", level_known ? level.ToString("0.0") + " dB" : null,
                                          locked && dvbs2 ? (int)Math.Round(status.ldpc_iter_avg) : -1, locked ? status.carrier_snr_db : double.NaN);
@@ -977,7 +978,12 @@ namespace opentuner.MediaSources.WbSdr
 
             string modulation = OtSdrNative.Text(status.modulation);
             string code_rate = OtSdrNative.Text(status.code_rate);
-            string modcod = locked ? (modulation + " " + code_rate).Trim() : "";
+            // The frame header is read but nothing decodes yet: what is known of the signal is shown (#446). Not the values
+            // of a neighbouring signal (#388).
+            bool header = active && !locked && status.state == 1 && modulation.Length > 0 && status.mer_db != 0
+                && !IsNeighbourLock(c, status.carrier_offset_hz);
+            bool seen = locked || header;
+            string modcod = seen ? (modulation + " " + code_rate).Trim() : "";
             string service = locked ? OtSdrNative.Text(status.service) : "";
             string provider = locked ? OtSdrNative.Text(status.provider) : "";
             // The library drops both with every PAT when a sender gives PAT and SDT different transport stream ids (#418, #419):
@@ -998,17 +1004,17 @@ namespace opentuner.MediaSources.WbSdr
             else
                 state = status.state == 1 ? "Header" : "Hunting";
 
-            double mer = locked ? status.mer_db : 0;
-            double needed = locked ? CnNeededDb(status.standard, modcod) : double.NaN;
+            double mer = seen ? status.mer_db : 0;
+            double needed = seen ? CnNeededDb(status.standard, modcod) : double.NaN;
             double margin = double.IsNaN(needed) ? 0 : mer - needed;
 
             DynamicPropertyGroup group = _tuner_properties[c];
             group.UpdateValue("demodstate", state);
             group.UpdateColor("demodstate", locked ? Color.PaleGreen : Color.PaleVioletRed);
-            group.UpdateValue("mer", locked ? mer.ToString("N1") + " dB" : "-");
+            group.UpdateValue("mer", seen ? mer.ToString("N1") + " dB" : "-");
             group.UpdateValue("cn_needed", double.IsNaN(needed) ? "-" : needed.ToString("N1") + " dB [D " + margin.ToString("N1") + "]");
             group.UpdateValue("frequency", _frequency[c].ToString("#,##0") + "  (" + GetFrequency(c, false).ToString("#,##0") + ") kHz");
-            group.UpdateValue("carrier_offset", locked ? (status.carrier_offset_hz / 1000.0).ToString("N1") + " kHz" : "-");
+            group.UpdateValue("carrier_offset", seen ? (status.carrier_offset_hz / 1000.0).ToString("N1") + " kHz" : "-");
             if (locked && (DateTime.UtcNow - _offset_logged[c]).TotalSeconds >= 5)
             {
                 // for the calibration of the frequency (#325): where the carrier is, in Hz
@@ -1016,8 +1022,8 @@ namespace opentuner.MediaSources.WbSdr
                 Log.Debug("WB SDR: tuner " + (FirstNumber + c + 1) + " carrier offset " + status.carrier_offset_hz.ToString("N0") + " Hz at " + _frequency[c] + " kHz, " + _symbol_rate[c] + " kS, MER " + mer.ToString("N1") + " dB, measured SR (raw) " + status.measured_symbol_rate.ToString("N1"));
             }
             group.UpdateValue("symbol_rate", _symbol_rate[c] > 0 ? _symbol_rate[c] + " KS" : "-");
-            // measured by the receiver from the spectrum of the signal (#336), only while locked
-            group.UpdateValue("measured_sr", locked && status.measured_symbol_rate > 0 ? (status.measured_symbol_rate / 1000.0).ToString("N1") + " KS" : "-");
+            // measured by the receiver from the spectrum of the signal (#336), with a lock or a frame header
+            group.UpdateValue("measured_sr", seen && status.measured_symbol_rate > 0 ? (status.measured_symbol_rate / 1000.0).ToString("N1") + " KS" : "-");
             group.UpdateValue("null_packets", locked ? _null_percent[c] + "%" : "-");
             // the power of the channel at the converter less the gain of the radio: the level at the input of the radio in dB (no
             // correction for LNB and cable yet), the bit error rate before the error correction
@@ -1036,7 +1042,7 @@ namespace opentuner.MediaSources.WbSdr
 
             // the Expert tab: constellation, MER and the counters of the receiver
             if (_expert_views[c] != null)
-                UpdateExpert(c, status, locked, needed);
+                UpdateExpert(c, status, locked, header, needed);
 
             // the Special tab: the carrier offset, frequency found, derotator and the trace. The range is only the scale of the bar and the trace.
             if (_frequency_views[c] != null)
@@ -1050,7 +1056,7 @@ namespace opentuner.MediaSources.WbSdr
             }
             group.UpdateValue("ber", locked && status.pre_fec_ber >= 0 ? (status.pre_fec_ber * 100).ToString("0.00") + " %" : "-");
             group.UpdateValue("modcod", modcod);
-            group.UpdateValue("roll_off", locked ? RollOffText(status) : "-");
+            group.UpdateValue("roll_off", seen ? RollOffText(status) : "-");
             // the note also without a lock: it says why there is no picture
             string note = active ? SignalNote(status, locked) : "";
             group.UpdateValue("signal_note", note.Length > 0 ? note : "-");
@@ -1086,7 +1092,7 @@ namespace opentuner.MediaSources.WbSdr
             _last_mer[c] = locked ? mer.ToString("0.0", CultureInfo.InvariantCulture) : "";
             _mer_locked[c] = locked;
             _mer_now[c] = mer;
-            _last_margin[c] = double.IsNaN(needed) ? "" : margin.ToString("0.0", CultureInfo.InvariantCulture);
+            _last_margin[c] = !locked || double.IsNaN(needed) ? "" : margin.ToString("0.0", CultureInfo.InvariantCulture);
 
             var source_data = new OTSourceData();
             Minitiouner.MinitiounerSource.FillTsHealth(source_data, _ts_parsers[c], _ts_threads?[c]);
