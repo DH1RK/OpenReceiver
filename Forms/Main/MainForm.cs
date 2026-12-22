@@ -1563,7 +1563,12 @@ namespace opentuner
                 if (has_text)
                     menu.Items.Add(new ToolStripMenuItem("Show station text", null, (s, ev) => ToggleStationText(video_nr)) { ShortcutKeyDisplayString = "T", Checked = station_text.Wanted });
 
-                if (udp_streaming.HasValue || recording.HasValue || can_stop || has_text)
+                // ... and the station on QRZ.com, when its name holds a callsign
+                string callsign = TunerCallsign(video_nr);
+                if (callsign != null)
+                    menu.Items.Add("Look up " + callsign + " on QRZ.com", null, (s, ev) => CommonFunctions.OpenUrl("https://www.qrz.com/db/" + callsign));
+
+                if (udp_streaming.HasValue || recording.HasValue || can_stop || has_text || callsign != null)
                     menu.Items.Add(new ToolStripSeparator());
 
                 if (tab_pages.Count > 0)
@@ -1991,6 +1996,27 @@ namespace opentuner
         // The menu of the video closes by itself when the mouse is more than this far (pixels) from it, or when it
         // moves over the field of another stream.
         private const int VideoMenuCloseDistance = 100;
+
+        // one to three characters, a digit, one to four letters: also in "CU3AT_TV" or "DL4CQ/P"
+        private static readonly System.Text.RegularExpressions.Regex StationCallsign = new System.Text.RegularExpressions.Regex(
+            @"(?<![A-Z0-9])(?=[A-Z0-9]*[A-Z])[A-Z0-9]{1,3}\d[A-Z]{1,4}(?![A-Z0-9])");
+
+        // the callsign of the station of a tuner, from its name or else its provider; null if neither holds one
+        private string TunerCallsign(int video_nr)
+        {
+            var data = videoSource.GetSignalData(video_nr);
+            string service = null, provider = null;
+            data?.TryGetValue("ServiceName", out service);
+            data?.TryGetValue("ServiceProvider", out provider);
+
+            foreach (string name in new[] { batc_spectrum?.TunerStationName(video_nr), service, provider })
+            {
+                var found = StationCallsign.Match((name ?? "").ToUpperInvariant());
+                if (found.Success)
+                    return found.Value;
+            }
+            return null;
+        }
 
         private void CloseMenuWhenMouseLeaves(ContextMenuStrip menu, int video_nr, Control own_video)
         {
