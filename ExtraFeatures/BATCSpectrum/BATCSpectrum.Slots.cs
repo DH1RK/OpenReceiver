@@ -196,11 +196,11 @@ namespace opentuner.ExtraFeatures.BATCSpectrum
         }
 
         private void ShowTunerPicker(int x, int y, string title, Action<int> chosen, string extra = null, Action extra_chosen = null,
-            Action<int> right_chosen = null)
+            Action<int> right_chosen = null, string extra2 = null, Action extra2_chosen = null)
         {
             List<signal.Sig> signals = CurrentSignals();
             var tiles = Enumerable.Range(0, Math.Min(_tuners, tuner_state.Length)).Select(rx => TileOf(rx, signals)).ToList();
-            TunerPicker.Show(_spectrum, new Point(x, y), title, tiles, chosen, extra, extra_chosen, right_chosen);
+            TunerPicker.Show(_spectrum, new Point(x, y), title, tiles, chosen, extra, extra_chosen, right_chosen, extra2, extra2_chosen);
         }
 
         // right click in the signal area: the frequency under the mouse (of the signal if there is one) for the chosen tuner
@@ -220,18 +220,38 @@ namespace opentuner.ExtraFeatures.BATCSpectrum
             uint freq = Convert.ToUInt32(freq_mhz * 1000.0);    // kHz
             string title = freq_mhz.ToString("0.000", CultureInfo.InvariantCulture) + " MHz" + (signal_sr > 0 ? ", " + signal_sr + " kS" : "");
 
+            // the entries below the tuners: a notch that is there is removed, else the channel or just this signal is notched
+            BATCSpectrumSettings.Notch free_notch = FreeNotchAt(freq_mhz) ?? FreeNotchAt(sigs.FrequencyAt(bin, 922));
+            string extra = null, extra2 = null;
+            Action extra_action = null, extra2_action = null;
+            if (free_notch != null)
+            {
+                extra = "Remove notch";
+                extra_action = () => ToggleNotch(free_notch, free_notch.MHz, free_notch.WidthMHz);
+            }
+            else if (s.frequency > 0)
+            {
+                extra = Notched(s) ? "Remove notch" : "Notch channel";
+                extra_action = () => ToggleNotchAt(s.frequency, s.sr);
+                if (!Notched(s))
+                {
+                    extra2 = "Notch this signal";
+                    extra2_action = () => NotchSignal(s);
+                }
+            }
+
             ShowTunerPicker(x, y, title, rx =>
             {
                 debug("Spectrum right click - RX: " + rx + " Freq: " + freq + " SR: " + signal_sr);
                 OnSpectrumRightClick?.Invoke(rx, freq, signal_sr);
                 HoldByHand(rx);
             },
-            s.frequency > 0 ? (Notched(s) ? "Remove notch" : "Notch channel") : null, () => ToggleNotchAt(s.frequency, s.sr),
+            extra, extra_action,
             rx =>
             {
                 ClearTuner(rx);
                 StopByProgram(rx);
-            });
+            }, extra2, extra2_action);
         }
 
         // click on the video field of a free tuner: the signals of the spectrum, from left to right

@@ -36,12 +36,13 @@ namespace opentuner.ExtraFeatures.BATCSpectrum
         }
 
         // In a notched channel: the frequency lies in it and the rate is not much above that of the channel (a wide signal
-        // over a narrow notch stays). Narrow signals are measured roughly, so both have some room.
-        private bool Notched(double mhz, double sr_msps)
-        {
-            return spectrumSettings.notches.Any(n => Math.Abs(mhz - n.MHz) <= Math.Max(n.WidthMHz / 2, 0.04)
-                && sr_msps * 1.35 <= Math.Max(n.WidthMHz * 2.5, 0.18));
-        }
+        // over a narrow notch stays). Narrow signals are measured roughly, so both have some room. A notch on a signal of its
+        // own leaves out only what fits into it: the stations of the channels next to it stay.
+        private static bool NotchCovers(BATCSpectrumSettings.Notch n, double mhz, double sr_msps) => n.Free
+            ? Math.Abs(mhz - n.MHz) <= n.WidthMHz / 2 && sr_msps * 1.35 <= n.WidthMHz
+            : Math.Abs(mhz - n.MHz) <= Math.Max(n.WidthMHz / 2, 0.04) && sr_msps * 1.35 <= Math.Max(n.WidthMHz * 2.5, 0.18);
+
+        private bool Notched(double mhz, double sr_msps) => spectrumSettings.notches.Any(n => NotchCovers(n, mhz, sr_msps));
 
         private bool Notched(signal.Sig s) => Notched(s.frequency, s.sr);
 
@@ -53,7 +54,7 @@ namespace opentuner.ExtraFeatures.BATCSpectrum
             ToggleNotch(NotchOf(channel), ChannelMHz(channel, "x-freq"), ChannelWidthMHz(channel));
         }
 
-        private void ToggleNotch(BATCSpectrumSettings.Notch notch, double mhz, double width_mhz)
+        private void ToggleNotch(BATCSpectrumSettings.Notch notch, double mhz, double width_mhz, bool free = false)
         {
             if (notch != null)
             {
@@ -62,9 +63,10 @@ namespace opentuner.ExtraFeatures.BATCSpectrum
             }
             else
             {
-                notch = new BATCSpectrumSettings.Notch { MHz = mhz, WidthMHz = width_mhz };
+                notch = new BATCSpectrumSettings.Notch { MHz = mhz, WidthMHz = width_mhz, Free = free };
                 spectrumSettings.notches.Add(notch);
-                debug("Spectrum: channel notched at " + notch.MHz.ToString("0.000", CultureInfo.InvariantCulture) + " MHz");
+                debug("Spectrum: " + (free ? "signal" : "channel") + " notched at " + notch.MHz.ToString("0.000", CultureInfo.InvariantCulture)
+                    + " MHz, " + (notch.WidthMHz * 1000).ToString("0") + " kHz wide");
 
                 // every tuner on it is stopped and free for others (not one that records or streams)
                 for (int rx = 0; rx < _tuners && rx < tuner_state.Length; rx++)
@@ -105,8 +107,7 @@ namespace opentuner.ExtraFeatures.BATCSpectrum
         // the notch that covers this frequency and rate, else its channel (without a channel: the signal itself)
         private void ToggleNotchAt(double mhz, double sr_msps)
         {
-            BATCSpectrumSettings.Notch notch = spectrumSettings.notches.FirstOrDefault(
-                n => Math.Abs(mhz - n.MHz) <= Math.Max(n.WidthMHz / 2, 0.04) && sr_msps * 1.35 <= Math.Max(n.WidthMHz * 2.5, 0.18));
+            BATCSpectrumSettings.Notch notch = spectrumSettings.notches.FirstOrDefault(n => NotchCovers(n, mhz, sr_msps));
             int channel = ChannelAt(mhz, sr_msps);
 
             if (notch == null && channel >= 0)
@@ -114,6 +115,15 @@ namespace opentuner.ExtraFeatures.BATCSpectrum
             else
                 ToggleNotch(notch, mhz, Math.Max(0.045, sr_msps * 1.35));
         }
+
+        // An interfering carrier, also between two channels: twice its width around it, so that it may wander a bit
+        private const double LeastFreeNotchMHz = 0.09;
+
+        private void NotchSignal(signal.Sig s) => ToggleNotch(null, s.frequency, Math.Max(LeastFreeNotchMHz, s.sr * 1.35 * 2), true);
+
+        // the notch on a signal at this place of the spectrum, null = none (also while the signal is away)
+        private BATCSpectrumSettings.Notch FreeNotchAt(double mhz) =>
+            spectrumSettings.notches.FirstOrDefault(n => n.Free && Math.Abs(mhz - n.MHz) <= n.WidthMHz / 2);
 
         // for the menu and the key N of a video: null = the tuner has no frequency, else whether its channel is notched
         public bool? TunerNotched(int rx)
@@ -336,9 +346,32 @@ namespace opentuner.ExtraFeatures.BATCSpectrum
             }
         }
 
+        // the notches on a signal: a red veil over its frequencies, down to the bandplan
+        private void DrawFreeNotches()
+        {
+            double first = sigs.FrequencyAt(0, 922), last = sigs.FrequencyAt(921, 922);
+            if (last <= first)
+                return;
+
+            float pixels_per_value = _spectrum.Width / 922f;
+            using (var veil = new SolidBrush(Color.FromArgb(60, 230, 40, 40)))
+            using (var edge = new SolidBrush(Color.FromArgb(230, 200, 40, 40)))
+            {
+                foreach (BATCSpectrumSettings.Notch notch in spectrumSettings.notches.Where(n => n.Free).ToList())
+                {
+                    float left = (float)((notch.MHz - notch.WidthMHz / 2 - first) / (last - first) * 921) * pixels_per_value;
+                    float width = (float)(notch.WidthMHz / (last - first) * 921) * pixels_per_value;
+                    tmp.FillRectangle(veil, left, 0, width, _spectrum.Height - bandplan_height);
+                    tmp.FillRectangle(edge, left, _spectrum.Height - bandplan_height - 5, width, 5);
+                }
+            }
+        }
+
         // the notched channels in the bandplan, in red
         private void DrawNotches()
         {
+            DrawFreeNotches();
+
             if (channels == null || indexedbandplan == null || spectrumSettings.notches.Count == 0)
                 return;
 
