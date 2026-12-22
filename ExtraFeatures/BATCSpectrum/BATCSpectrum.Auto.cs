@@ -260,6 +260,7 @@ namespace opentuner.ExtraFeatures.BATCSpectrum
                 return;
 
             List<signal.Sig> signals = CurrentSignals();
+            FollowNotchStep(signals);
             DeadStationStep(signals);
             GoneStationStep(signals);
             NewStationStep(signals);
