@@ -36,11 +36,6 @@
             this.lblViewers = new System.Windows.Forms.ToolStripStatusLabel();
             this.splitContainer1 = new System.Windows.Forms.SplitContainer();
             this.lbUsers = new System.Windows.Forms.ListBox();
-            this.groupBox1 = new opentuner.Utilities.CustomGroupBox();
-            this.btnSigReportTuner4 = new opentuner.FlexButton();
-            this.btnSigReportTuner3 = new opentuner.FlexButton();
-            this.btnSigReportTuner2 = new opentuner.FlexButton();
-            this.btnSigReportTuner1 = new opentuner.FlexButton();
             this.richChat = new System.Windows.Forms.RichTextBox();
             this.chatContextMenuStrip = new System.Windows.Forms.ContextMenuStrip(this.components);
             this.copySelectedTextToolStripMenuItem = new System.Windows.Forms.ToolStripMenuItem();
@@ -61,7 +56,6 @@
             this.splitContainer1.Panel1.SuspendLayout();
             this.splitContainer1.Panel2.SuspendLayout();
             this.splitContainer1.SuspendLayout();
-            this.groupBox1.SuspendLayout();
             this.pnlFilter.SuspendLayout();
             this.chatContextMenuStrip.SuspendLayout();
             this.textInputContextStrip.SuspendLayout();
@@ -113,7 +107,9 @@
             // splitContainer1.Panel1
             // 
             this.splitContainer1.Panel1.Controls.Add(this.lbUsers);
-            this.splitContainer1.Panel1.Controls.Add(this.groupBox1);
+            this.splitContainer1.Panel1.Controls.Add(this.checkKeywordAlert);
+            this.splitContainer1.Panel1.Controls.Add(this.checkTranslate);
+            this.splitContainer1.Panel1.Controls.Add(this.checkStayOnTop);
             this.splitContainer1.Panel1.Controls.Add(this.pnlFilter);
             // 
             // splitContainer1.Panel2
@@ -142,67 +138,6 @@
             this.lbUsers.SelectedIndexChanged += new System.EventHandler(this.lbUsers_SelectedIndexChanged);
             this.lbUsers.MouseDoubleClick += new System.Windows.Forms.MouseEventHandler(this.lbUsers_MouseDoubleClick);
             this.lbUsers.MouseDown += new System.Windows.Forms.MouseEventHandler(this.lbUsers_MouseDown);
-            // 
-            // groupBox1
-            // 
-            this.groupBox1.Controls.Add(this.checkKeywordAlert);
-            this.groupBox1.Controls.Add(this.checkTranslate);
-            this.groupBox1.Controls.Add(this.checkStayOnTop);
-            this.groupBox1.Controls.Add(this.btnSigReportTuner4);
-            this.groupBox1.Controls.Add(this.btnSigReportTuner3);
-            this.groupBox1.Controls.Add(this.btnSigReportTuner2);
-            this.groupBox1.Controls.Add(this.btnSigReportTuner1);
-            this.groupBox1.Dock = System.Windows.Forms.DockStyle.Bottom;
-            this.groupBox1.Location = new System.Drawing.Point(0, 317);
-            this.groupBox1.Name = "groupBox1";
-            this.groupBox1.Size = new System.Drawing.Size(180, 82);
-            this.groupBox1.Text = "Signal Report";
-            this.groupBox1.TabIndex = 1;
-            this.groupBox1.TabStop = false;
-            // 
-            // btnSigReportTuner4
-            // 
-            this.btnSigReportTuner4.Enabled = false;
-            this.btnSigReportTuner4.Location = new System.Drawing.Point(12, 106);
-            this.btnSigReportTuner4.Name = "btnSigReportTuner4";
-            this.btnSigReportTuner4.Size = new System.Drawing.Size(151, 23);
-            this.btnSigReportTuner4.TabIndex = 3;
-            this.btnSigReportTuner4.Text = "Tuner 4";
-            this.btnSigReportTuner4.UseVisualStyleBackColor = true;
-            this.btnSigReportTuner4.Click += new System.EventHandler(this.btnSigReportTuner4_Click);
-            // 
-            // btnSigReportTuner3
-            // 
-            this.btnSigReportTuner3.Enabled = false;
-            this.btnSigReportTuner3.Location = new System.Drawing.Point(12, 77);
-            this.btnSigReportTuner3.Name = "btnSigReportTuner3";
-            this.btnSigReportTuner3.Size = new System.Drawing.Size(151, 23);
-            this.btnSigReportTuner3.TabIndex = 2;
-            this.btnSigReportTuner3.Text = "Tuner 3";
-            this.btnSigReportTuner3.UseVisualStyleBackColor = true;
-            this.btnSigReportTuner3.Click += new System.EventHandler(this.btnSigReportTuner3_Click);
-            // 
-            // btnSigReportTuner2
-            // 
-            this.btnSigReportTuner2.Enabled = false;
-            this.btnSigReportTuner2.Location = new System.Drawing.Point(12, 48);
-            this.btnSigReportTuner2.Name = "btnSigReportTuner2";
-            this.btnSigReportTuner2.Size = new System.Drawing.Size(151, 23);
-            this.btnSigReportTuner2.TabIndex = 1;
-            this.btnSigReportTuner2.Text = "Tuner 2";
-            this.btnSigReportTuner2.UseVisualStyleBackColor = true;
-            this.btnSigReportTuner2.Click += new System.EventHandler(this.btnSigReportTuner2_Click);
-            // 
-            // btnSigReportTuner1
-            // 
-            this.btnSigReportTuner1.Enabled = false;
-            this.btnSigReportTuner1.Location = new System.Drawing.Point(12, 19);
-            this.btnSigReportTuner1.Name = "btnSigReportTuner1";
-            this.btnSigReportTuner1.Size = new System.Drawing.Size(151, 23);
-            this.btnSigReportTuner1.TabIndex = 0;
-            this.btnSigReportTuner1.Text = "Tuner 1";
-            this.btnSigReportTuner1.UseVisualStyleBackColor = true;
-            this.btnSigReportTuner1.Click += new System.EventHandler(this.btnSigReportTuner1_Click);
             // 
             // pnlFilter
             //
@@ -370,8 +305,6 @@
             this.splitContainer1.Panel2.PerformLayout();
             ((System.ComponentModel.ISupportInitialize)(this.splitContainer1)).EndInit();
             this.splitContainer1.ResumeLayout(false);
-            this.groupBox1.ResumeLayout(false);
-            this.groupBox1.PerformLayout();
             this.pnlFilter.ResumeLayout(false);
             this.pnlFilter.PerformLayout();
             this.chatContextMenuStrip.ResumeLayout(false);
@@ -397,11 +330,6 @@
         private System.Windows.Forms.RichTextBox richChat;
         private System.Windows.Forms.ContextMenuStrip textInputContextStrip;
         private System.Windows.Forms.ToolStripMenuItem selectAllToolStripMenuItem;
-        private opentuner.Utilities.CustomGroupBox groupBox1;
-        private opentuner.FlexButton btnSigReportTuner4;
-        private opentuner.FlexButton btnSigReportTuner3;
-        private opentuner.FlexButton btnSigReportTuner2;
-        private opentuner.FlexButton btnSigReportTuner1;
         private opentuner.FlexCheckBox checkStayOnTop;
         private opentuner.FlexCheckBox checkTranslate;
         private opentuner.FlexCheckBox checkKeywordAlert;

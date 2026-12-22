@@ -3,7 +3,8 @@
     public class WebChatSettings
     {
         // chat settings        
-        public string sigreport_template = "SigReport: {SN}/{SP} - {DBM} - ({MER}) - {SR} - {VCODEC}/{ACODEC} - {FREQ} - {TSERR}";
+        public const string DefaultSigReport = "SigReport: {SN}/{SP} - ({MARGIN} / {MER}) - {SR} - {VCODEC}/{ACODEC} - {FREQ} - {TSERR}";
+        public string sigreport_template = DefaultSigReport;
         public string nickname = "NONICK";
         public int chat_font_size = 10;
         public int gui_chat_width = 800;
@@ -28,5 +29,14 @@
         public string[] alert_keywords = new string[0];
         public int alert_volume = 80;            // 0 to 100 %
         public string alert_sound_file = "";     // an own WAV file, empty = the built-in signal
+
+        // Saved templates of before #437: {DBM} (the margin, with or without a "D" typed in front) is now {MARGIN}, and an
+        // unchanged old default becomes the new one.
+        public static string UpgradeSigReport(string template)
+        {
+            string upgraded = (template ?? "").Replace("D{DBM}", "{MARGIN}").Replace("{DBM}", "{MARGIN}");
+            return upgraded == "SigReport: {SN}/{SP} - {MARGIN} - ({MER}) - {SR} - {VCODEC}/{ACODEC} - {FREQ} - {TSERR}"
+                ? DefaultSigReport : upgraded;
+        }
     }
 }

@@ -15,7 +15,7 @@ namespace opentuner.ExtraFeatures.BATCWebchat
 
             _settings = Settings;
             numChatFontSize.Value = _settings.chat_font_size;
-            txtSigReportTemplate.Text = _settings.sigreport_template;
+            txtSigReportTemplate.Text = WebChatSettings.UpgradeSigReport(_settings.sigreport_template);
             txtNick.Text = _settings.nickname;
             checkAutoStart.Checked = _settings.gui_autostart;
             checkAutoLogin.Checked = _settings.gui_autologin;

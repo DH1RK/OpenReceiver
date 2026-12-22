@@ -99,6 +99,12 @@ namespace opentuner.ExtraFeatures.BATCWebchat
             get { return _form.Visible; }
         }
 
+        // the signal report of a tuner into the input field of the chat (#437)
+        public void InsertSignalReport(int tuner, string ts_errors)
+        {
+            _form.InsertSignalReport(tuner, ts_errors);
+        }
+
         // The chat window is closed for real and the connection dropped (the window position is saved by the FormClosing
         // handler above); the caller creates a new BATCChat, which reads the saved settings and gets the history again.
         public void CloseForRestart()

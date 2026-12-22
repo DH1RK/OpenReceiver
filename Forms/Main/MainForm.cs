@@ -556,10 +556,21 @@ namespace opentuner
 
         private TabRowStrip _tab_strip;
 
+        private readonly System.Collections.Concurrent.ConcurrentDictionary<int, string> _ts_errors = new System.Collections.Concurrent.ConcurrentDictionary<int, string>();
+
         private void VideoSource_OnSourceData(int video_nr, OTSourceData properties, string description)
         {
             if (video_nr >= 0 && video_nr < _tuner_locked.Length)
                 _tuner_locked[video_nr] = properties.demod_locked;
+
+            if (video_nr >= 0)    // for the signal report
+                _ts_errors[video_nr] = !properties.demod_locked ? "" : TSHealth.Describe(new TSHealthCounts
+                {
+                    Continuity = properties.ts_cc_errors, Transport = properties.ts_tei_errors, Sync = properties.ts_sync_losses,
+                    Overflow = properties.ts_buffer_overflows, Scrambled = properties.ts_scrambled,
+                    AudioContinuity = properties.ts_audio_cc_errors, AudioPtsJumps = properties.ts_audio_pts_jumps,
+                    AudioGaps = properties.ts_audio_gaps, AudioState = properties.ts_audio_state
+                });
 
             if (properties.sample_warning != null && batc_spectrum != null)
                 batc_spectrum.Warning = properties.sample_warning;
@@ -1568,7 +1579,11 @@ namespace opentuner
                 if (callsign != null)
                     menu.Items.Add("Look up " + callsign + " on QRZ.com", null, (s, ev) => CommonFunctions.OpenUrl("https://www.qrz.com/db/" + callsign));
 
-                if (udp_streaming.HasValue || recording.HasValue || can_stop || has_text || callsign != null)
+                // ... and the signal report into the WB chat (#437), greyed out without an open chat or without a lock
+                if (batc_chat != null)
+                    menu.Items.Add(new ToolStripMenuItem("Send signal report to the WB chat", null, (s, ev) => SendSignalReport(video_nr)) { ShortcutKeyDisplayString = "Q", Enabled = CanSendSignalReport(video_nr) });
+
+                if (udp_streaming.HasValue || recording.HasValue || can_stop || has_text || callsign != null || batc_chat != null)
                     menu.Items.Add(new ToolStripSeparator());
 
                 if (tab_pages.Count > 0)
@@ -1832,13 +1847,14 @@ namespace opentuner
         // The keys of a video: U = UDP stream, Shift+U = steady stream, Shift+R = recording, M = mute, S = stop decoder (same as the buttons of the Properties group),
         // R = retune, the arrow keys left / down / right = audio left / centre / right (#257, the balance of this tuner),
         // arrow up = the volume "All tuners" of the AUD window on every tuner, muted ones stay muted, T = the station's text on / off (#341),
-        // N = notch the channel of this tuner (the spectrum leaves it out and its tuners stop, #337).
+        // N = notch the channel of this tuner (the spectrum leaves it out and its tuners stop, #337), Q = signal report of this
+        // tuner into the WB chat (#437).
         private static bool IsVideoKey(Keys key)
         {
             switch (key)
             {
                 case Keys.U: case Keys.U | Keys.Shift: case Keys.R | Keys.Shift: case Keys.M: case Keys.S:
-                case Keys.Up: case Keys.Left: case Keys.Down: case Keys.Right: case Keys.R: case Keys.T: case Keys.N:
+                case Keys.Up: case Keys.Left: case Keys.Down: case Keys.Right: case Keys.R: case Keys.T: case Keys.N: case Keys.Q:
                     return true;
             }
 
@@ -1855,6 +1871,7 @@ namespace opentuner
                 case Keys.S: StopDecoder(video_nr); break;
                 case Keys.N: batc_spectrum?.ToggleNotchOfTuner(video_nr); break;
                 case Keys.T: ToggleStationText(video_nr); break;
+                case Keys.Q: SendSignalReport(video_nr); break;
                 case Keys.Up: SetAllVolumes(_settings.audio_all_volume); break;
                 case Keys.Left: SetVideoBalance(video_nr, AudioBalance.Left); break;
                 case Keys.Down: SetVideoBalance(video_nr, AudioBalance.Centre); break;
@@ -1867,6 +1884,25 @@ namespace opentuner
                         Log.Information("Key M: video " + (video_nr + 1) + " cannot be muted (no source or no player)");
                     break;
             }
+        }
+
+        private bool CanSendSignalReport(int video_nr)
+        {
+            return batc_chat != null && batc_chat.Visible && videoSource != null
+                && video_nr >= 0 && video_nr < _tuner_locked.Length && _tuner_locked[video_nr];
+        }
+
+        // Key Q and the menu of the video (#437): the report of this tuner with its video and audio errors into the WB chat
+        private void SendSignalReport(int video_nr)
+        {
+            if (!CanSendSignalReport(video_nr))
+            {
+                Log.Information("Signal report: tuner " + (video_nr + 1) + " has no lock or the WB chat is not open");
+                return;
+            }
+
+            _ts_errors.TryGetValue(video_nr, out string errors);
+            batc_chat.InsertSignalReport(video_nr, errors ?? "");
         }
 
         // every tuner that is off centre back to the centre (players that can't pan stay as they are)
