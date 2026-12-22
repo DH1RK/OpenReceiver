@@ -18,6 +18,24 @@ namespace opentuner.ExtraFeatures.BATCSpectrum
 {
     public partial class BATCSpectrum
     {
+        public volatile string Warning = "";    // a red bar above the bandplan while it is not empty (#447)
+
+        private void DrawWarning()
+        {
+            string text = Warning;
+            if (string.IsNullOrEmpty(text))
+                return;
+
+            using (Font font = ScaledFont("Segoe UI Semibold", 10))
+            using (StringFormat format = new StringFormat { Alignment = StringAlignment.Center, LineAlignment = StringAlignment.Center })
+            {
+                float height = font.GetHeight(tmp) * 1.05f;
+                var bar = new RectangleF(0, _spectrum.Height - bandplan_height - height, _spectrum.Width, height);
+                tmp.FillRectangle(Brushes.Firebrick, bar);
+                tmp.DrawString(text, font, Brushes.White, bar, format);
+            }
+        }
+
         public delegate void SignalSelected(int Receiver, uint Freq, uint SymbolRate);
 
         public event SignalSelected OnSignalSelected;
@@ -723,6 +741,7 @@ namespace opentuner.ExtraFeatures.BATCSpectrum
             }
 
             DrawSetupLabel();
+            DrawWarning();
             UpdateDrawing();
         }
 

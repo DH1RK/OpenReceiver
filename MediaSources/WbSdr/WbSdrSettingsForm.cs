@@ -33,6 +33,7 @@ namespace opentuner.MediaSources.WbSdr
         private WbSdrRadioProfile _profile;
         private readonly CheckBox checkUseGpu = new CheckBox();
         private readonly CheckBox checkCompensateDroop = new CheckBox();
+        private readonly CheckBox checkWarnMissing = new CheckBox();
 
         public WbSdrSettingsForm(WbSdrSettings settings, Action<Form> showTunerSettings)
         {
@@ -171,6 +172,11 @@ namespace opentuner.MediaSources.WbSdr
             checkCompensateDroop.AutoSize = true;
             checkCompensateDroop.Checked = _settings.CompensateFilterDroop;
             AddRow(radioLayout, "", checkCompensateDroop);
+
+            checkWarnMissing.Text = "Warn in the spectrum when samples are missing";
+            checkWarnMissing.AutoSize = true;
+            checkWarnMissing.Checked = _settings.WarnMissingSamples;
+            AddRow(radioLayout, "", checkWarnMissing);
 
             // the LNB supply of a MiniTiouner board (an SDR cannot power the LNB)
             groupLnbSupply = new LnbSupplyGroup(_settings.LnbSupply, _settings.LnbSupplyOutput, _settings.LnbSupplyBoard, _settings.LnbSupplyDisplay, LabelColumnWidth);
@@ -336,6 +342,7 @@ namespace opentuner.MediaSources.WbSdr
             _settings.CenterFrequency = (uint)(Math.Round((double)numericCenterFrequency.Value / 250.0) * 250);
             _settings.UseGpu = checkUseGpu.Checked;
             _settings.CompensateFilterDroop = checkCompensateDroop.Checked;
+            _settings.WarnMissingSamples = checkWarnMissing.Checked;
             _settings.LnbSupply = groupLnbSupply.Supply;
             _settings.LnbSupplyOutput = groupLnbSupply.Output;
             _settings.LnbSupplyDisplay = groupLnbSupply.ShowOnDisplay;

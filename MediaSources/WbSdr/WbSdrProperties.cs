@@ -819,6 +819,7 @@ namespace opentuner.MediaSources.WbSdr
                 line += " | 16 bit";
             _source_properties.UpdateValue("sdr_line", line);
             MeasureSampleRate(radio);
+            UpdateSampleWarning(radio, receiving);
             UpdateMonitor(radio);
             _source_properties.UpdateColor("sdr_line", !receiving || overload || missing ? Color.PaleVioletRed : high || trouble.Length > 0 ? Color.Orange : Color.PaleGreen);
 
@@ -861,6 +862,38 @@ namespace opentuner.MediaSources.WbSdr
                 _rate_msps = (radio.samples - _rate_samples) / ((now - _rate_since) / 1000.0) / 1e6;
             _rate_since = now;
             _rate_samples = radio.samples;
+        }
+
+        // Missing samples cost every tuner its lock again and again, so they are shown where one looks (#447): after a few
+        // seconds of it, and until nothing has been missing for a while, so that the warning does not blink.
+        private const int SampleWarningAfterSeconds = 3, SampleWarningHoldSeconds = 10;
+        private DateTime _missing_since, _missing_last;
+        private ulong _lost_seen;
+        private string _sample_warning = "";
+
+        private void UpdateSampleWarning(OtSdrNative.RadioStatus radio, bool receiving)
+        {
+            DateTime now = DateTime.UtcNow;
+            double wanted = radio.sample_rate / 1e6;
+            bool lost = radio.lost_samples > _lost_seen;
+            _lost_seen = radio.lost_samples;
+            // the rate is measured over 2 s: a little below the nominal one is the jitter of that measurement
+            bool slow = !double.IsNaN(_rate_msps) && wanted > 0 && _rate_msps < wanted * 0.97;
+
+            if (receiving && (slow || lost))
+            {
+                if ((now - _missing_last).TotalSeconds > SampleWarningHoldSeconds)
+                    _missing_since = now;
+                _missing_last = now;
+            }
+
+            bool show = receiving && (now - _missing_last).TotalSeconds <= SampleWarningHoldSeconds
+                && (_missing_last - _missing_since).TotalSeconds >= SampleWarningAfterSeconds;
+            string text = !show ? "" : "SAMPLES MISSING: " + _rate_msps.ToString("0.0") + " of " + wanted.ToString("0.#")
+                + " MS/s arrive - lower the sample bits or the sample rate";
+            if (show != (_sample_warning.Length > 0))
+                Log.Warning("WB SDR: " + (show ? text : "all samples arrive again"));
+            _sample_warning = text;
         }
 
         private void CloseDetails()
@@ -1120,6 +1153,7 @@ namespace opentuner.MediaSources.WbSdr
                 source_data.ber = status.pre_fec_ber * 100;
             source_data.adc_peak = _radio_peak > -199 ? _radio_peak : double.NaN;
             source_data.lost_samples = _radio_lost;
+            source_data.sample_warning = _settings.WarnMissingSamples ? _sample_warning : "";
 
             if (_media_player[c] != null)
             {

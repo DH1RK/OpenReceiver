@@ -44,6 +44,7 @@
         public double noise = double.NaN;       // % of the signal amplitude, of the demodulator chip
         public double adc_peak = double.NaN;    // dBFS, of the SDR
         public long lost_samples = -1;          // of the SDR since the start
+        public string sample_warning = null;    // samples of the SDR go missing (#447): the text, "" = all arrive, null = not an SDR
         public string video_resolution = "";     // "1280 x 720", filled in by ReceiverHistory
     }
 }

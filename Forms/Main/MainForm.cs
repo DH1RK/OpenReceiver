@@ -561,6 +561,9 @@ namespace opentuner
             if (video_nr >= 0 && video_nr < _tuner_locked.Length)
                 _tuner_locked[video_nr] = properties.demod_locked;
 
+            if (properties.sample_warning != null && batc_spectrum != null)
+                batc_spectrum.Warning = properties.sample_warning;
+
             if (video_nr >= 0)
             {
                 ReceiverHistory.Shared.Add(video_nr, properties);   // for the curves of the Expert tab (#340)
