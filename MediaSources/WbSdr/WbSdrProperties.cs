@@ -55,6 +55,8 @@ namespace opentuner.MediaSources.WbSdr
         private const int UnlockedPolls = 6;    // the video only stops after this many status polls without a lock
 
         private readonly string[] _refused = new string[MaxTuners];        // why the library did not take the tuner, else null
+        private readonly string[] _reception_logged = new string[MaxTuners];
+        private const double LeastHeaderMerDb = -4;     // QPSK 1/4, the most robust one, needs -2.4 dB
         private readonly int[] _unlocked_polls = new int[MaxTuners];
 
         private readonly string[] _last_service_name = Enumerable.Repeat("", MaxTuners).ToArray();
@@ -1013,7 +1015,8 @@ namespace opentuner.MediaSources.WbSdr
             string code_rate = OtSdrNative.Text(status.code_rate);
             // The frame header is read but nothing decodes yet: what is known of the signal is shown (#446). Not the values
             // of a neighbouring signal (#388).
-            bool header = active && !locked && status.state == 1 && modulation.Length > 0 && status.mer_db != 0
+            // The library also reports a header state on noise or a gone signal, with a MER far below any MODCOD.
+            bool header = active && !locked && status.state == 1 && modulation.Length > 0 && status.mer_db != 0 && status.mer_db > LeastHeaderMerDb
                 && !IsNeighbourLock(c, status.carrier_offset_hz);
             bool seen = locked || header;
             string modcod = seen ? (modulation + " " + code_rate).Trim() : "";
@@ -1035,7 +1038,16 @@ namespace opentuner.MediaSources.WbSdr
             else if (locked)
                 state = "Lock " + standard;
             else
-                state = status.state == 1 ? "Header" : "Hunting";
+                state = header ? "Header" : "Hunting";
+
+            // every change of the reception, to follow a sender that changes its symbol rate or FEC
+            string reception = active ? state + ", " + _symbol_rate[c] + " kS, " + (modulation + " " + code_rate).Trim() : state;
+            if (reception != _reception_logged[c])
+            {
+                _reception_logged[c] = reception;
+                Log.Debug("WB SDR: tuner " + (FirstNumber + c + 1) + " " + _frequency[c] + " kHz: " + reception + " (MER " + status.mer_db.ToString("N1") + " dB, measured SR "
+                    + status.measured_symbol_rate.ToString("N0") + ", offset " + status.carrier_offset_hz.ToString("N0") + " Hz)");
+            }
 
             double mer = seen ? status.mer_db : 0;
             double needed = seen ? CnNeededDb(status.standard, modcod) : double.NaN;

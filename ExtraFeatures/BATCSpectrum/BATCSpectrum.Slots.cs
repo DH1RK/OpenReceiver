@@ -63,8 +63,15 @@ namespace opentuner.ExtraFeatures.BATCSpectrum
 
         private static bool Covers(signal.Sig s, double bin) => bin >= s.fft_start && bin <= s.fft_stop;
 
+        private const int UnlockedSeconds = 5;      // without a lock so long, the tuner may take another symbol rate
+        private const int SteadySeconds = 3;        // which the spectrum has shown so long
+        private readonly DateTime[] _unlocked_since = new DateTime[MaxTuners];     // MinValue = locked
+        private readonly float[] _other_sr = new float[MaxTuners];                 // the other rate the spectrum shows there
+        private readonly DateTime[] _other_since = new DateTime[MaxTuners];
+
         // Once a second (the timer of the AutoTune): which tuners still have their signal. A signal that comes back within the
-        // hold time with another symbol rate (the other station of a QSO) is taken over by the tuner that waits for it.
+        // hold time with another symbol rate (the other station of a QSO) is taken over by the tuner that waits for it. So
+        // is, after any break, a rate that stays while the tuner does not lock (#471).
         private void HoldStep()
         {
             DateTime now = DateTime.Now;
@@ -74,14 +81,33 @@ namespace opentuner.ExtraFeatures.BATCSpectrum
             {
                 TunerState state = tuner_state[rx];
                 if (state.stopped || rx_blocks[rx, 0] <= 0)
+                {
+                    _unlocked_since[rx] = _other_since[rx] = DateTime.MinValue;
                     continue;
+                }
+
+                if (TunerLocked(rx))
+                    _unlocked_since[rx] = DateTime.MinValue;
+                else if (_unlocked_since[rx] == DateTime.MinValue)
+                    _unlocked_since[rx] = now;
 
                 signal.Sig on = signals.FirstOrDefault(s => Covers(s, rx_blocks[rx, 0]));
                 if (on.frequency <= 0)
                 {
                     if (TunerLocked(rx))
                         _seen_at[rx] = now;
+                    _other_since[rx] = DateTime.MinValue;
                     continue;
+                }
+
+                // another rate, on this frequency (not a wide neighbour that reaches over it)
+                bool other = Math.Abs(on.sr - state.sr) > 0.0005f && Math.Abs(on.frequency - state.frequency) < Math.Max(SameStationMHz, on.sr / 2);
+                if (!other)
+                    _other_since[rx] = DateTime.MinValue;
+                else if (_other_since[rx] == DateTime.MinValue || Math.Abs(on.sr - _other_sr[rx]) > 0.0005f)
+                {
+                    _other_sr[rx] = on.sr;
+                    _other_since[rx] = now;
                 }
 
                 bool came_back = _seen_at[rx] != DateTime.MinValue && (now - _seen_at[rx]).TotalSeconds >= ReturnSeconds
@@ -92,6 +118,14 @@ namespace opentuner.ExtraFeatures.BATCSpectrum
                     && Math.Abs(on.sr - state.sr) > 0.0005f)
                 {
                     debug("Spectrum: tuner " + (rx + 1) + " follows the returned signal with " + (on.sr * 1000).ToString("0") + " kS");
+                    TuneToSignal(rx, on);
+                }
+                else if (other && _unlocked_since[rx] != DateTime.MinValue && (now - _unlocked_since[rx]).TotalSeconds >= UnlockedSeconds
+                    && (now - _other_since[rx]).TotalSeconds >= SteadySeconds)
+                {
+                    debug("Spectrum: tuner " + (rx + 1) + " without a lock, the signal there has " + (on.sr * 1000).ToString("0") + " kS");
+                    _unlocked_since[rx] = now;      // the new rate gets its time
+                    _other_since[rx] = DateTime.MinValue;
                     TuneToSignal(rx, on);
                 }
             }
