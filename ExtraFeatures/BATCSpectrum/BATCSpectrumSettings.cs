@@ -25,6 +25,7 @@ namespace opentuner.ExtraFeatures.BATCSpectrum
         {
             public double MHz;
             public double WidthMHz;
+            public bool Free;       // on a signal ("Notch this signal", an interfering carrier), not on a channel of the bandplan
         }
         public List<Notch> notches = new List<Notch>();
 
