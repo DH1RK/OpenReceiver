@@ -313,6 +313,7 @@ namespace opentuner.ExtraFeatures.BATCSpectrum
             sigs.OverpowerExternal = setup.Overpower;
             sigs.AdiPluto = setup.Mode == SpectrumSetup.IioDevice;
             sigs.ReceiverSpectrum = setup.Mode == SpectrumSetup.Receiver;
+            sigs.BridgeBatcRaster = setup.Mode == SpectrumSetup.OtherBridge && setup.BridgeBatcRaster;
             web_socket.callback += drawspectrum;
             web_socket.ConnectionStatusChanged += Web_socket_ConnectionStatusChanged;
             sigs.debug += debug;
@@ -609,7 +610,8 @@ namespace opentuner.ExtraFeatures.BATCSpectrum
         // Value i of an external source is start + (i + 1) * 9 / 922 MHz (signal.FrequencyAt) and is drawn at place i, so a
         // frequency stands one value left of the linear raster of the grid, the bandplan and the receiver blocks (#274).
         // The raster of the BATC server is less than half a value off, it stays as it is.
-        private double RasterShiftValues => setup != null && setup.External ? -1.0 : 0.0;
+        // A bridge with the raster of the BATC server is drawn like that server.
+        private double RasterShiftValues => setup != null && setup.External && !(setup.Mode == SpectrumSetup.OtherBridge && setup.BridgeBatcRaster) ? -1.0 : 0.0;
 
         private float RasterShiftPixels => (float)(RasterShiftValues * _spectrum.Width / 922.0);
 
@@ -892,6 +894,7 @@ namespace opentuner.ExtraFeatures.BATCSpectrum
                 sigs.OverpowerExternal = setup.Overpower;
                 sigs.AdiPluto = setup.Mode == SpectrumSetup.IioDevice;
                 sigs.ReceiverSpectrum = setup.Mode == SpectrumSetup.Receiver;
+                sigs.BridgeBatcRaster = setup.Mode == SpectrumSetup.OtherBridge && setup.BridgeBatcRaster;
             }
             if (same_source)
                 return;
