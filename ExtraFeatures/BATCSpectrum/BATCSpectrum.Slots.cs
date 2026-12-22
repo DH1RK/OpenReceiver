@@ -403,7 +403,8 @@ namespace opentuner.ExtraFeatures.BATCSpectrum
                         placed.Add(DrawSignalText(text, text.Lines, bottom, font, format));
                 }
 
-                foreach (SignalText text in crowded)
+                // stations with a callsign first: they get the lower level, a carrier without a name gives way
+                foreach (SignalText text in crowded.OrderByDescending(t => NameOf(t.Signal).Length > 0))
                 {
                     string name = text.Lines[text.Lines.Length - 1];
                     var lines = new[] { text.Lines[0], name.Length > 0 ? name : text.Lines[text.Lines.Length - 2] };
