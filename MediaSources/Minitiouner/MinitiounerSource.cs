@@ -110,6 +110,7 @@ namespace opentuner.MediaSources.Minitiouner
         public override void StopTuner(int tuner_index)
         {
             nim_thread?.StopTuner(tuner_index);
+            RememberStop(tuner_index);
 
             // the mark of the tuner is taken from the BATC spectrum
             RaiseTunerStopped(TunerNumberOffset + tuner_index);

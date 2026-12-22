@@ -1244,6 +1244,7 @@ namespace opentuner
                     vlc_video_player.MouseClick += video_player_MouseClick;
                     vlc_video_player.MouseWheel += video_player_MouseWheel;
                     vlc_video_player.MouseDoubleClick += video_player_MouseDoubleClick;
+                    vlc_video_player.MouseDown += video_player_MouseDown;
                     vlc_video_player.Tag = nr;
                     video_control = vlc_video_player;
 
@@ -1270,6 +1271,7 @@ namespace opentuner
                     ffmpeg_video_player.MouseClick += video_player_MouseClick;
                     ffmpeg_video_player.MouseWheel += video_player_MouseWheel;
                     ffmpeg_video_player.MouseDoubleClick += video_player_MouseDoubleClick;
+                    ffmpeg_video_player.MouseDown += video_player_MouseDown;
                     ffmpeg_video_player.ToggleFullScreenOnDoubleClick = false; // own full screen handling, see issue #22
                     ffmpeg_video_player.Tag = nr;
                     video_control = ffmpeg_video_player;
@@ -1297,6 +1299,7 @@ namespace opentuner
                     mpv_video_player.MouseClick += video_player_MouseClick;
                     mpv_video_player.MouseWheel += video_player_MouseWheel;
                     mpv_video_player.MouseDoubleClick += video_player_MouseDoubleClick;
+                    mpv_video_player.MouseDown += video_player_MouseDown;
                     mpv_video_player.Tag = nr;
                     video_control = mpv_video_player;
 
@@ -1390,7 +1393,7 @@ namespace opentuner
 
         private void video_player_MouseDoubleClick(object sender, MouseEventArgs e)
         {
-            if (e.Button != MouseButtons.Left)
+            if (e.Button != MouseButtons.Left || ModifierKeys == Keys.Control)     // Ctrl: dragging (#438)
                 return;
 
             if (_fullscreen_form != null)
@@ -1494,6 +1497,9 @@ namespace opentuner
         // saved. Left click used to do this too, so an accidental click in the picture hid it for good (issue #19).
         private void video_player_MouseClick(object sender, MouseEventArgs e)
         {
+            if (e.Button == MouseButtons.Left && ModifierKeys == Keys.Control)     // dragging (#438)
+                return;
+
             if (e.Button == MouseButtons.Left)
             {
                 int clicked = (int)((Control)sender).Tag;
@@ -1939,6 +1945,10 @@ namespace opentuner
         // The layout keys: B = show that video large with the others below, X = only that video (X-large), G = all videos (grid, the sizes as they were), Shift+G = grid reset (equal sizes).
         protected override bool ProcessCmdKey(ref Message msg, Keys keyData)
         {
+            // Esc (also with Ctrl still held) only ends a drag of a video
+            if ((keyData & Keys.KeyCode) == Keys.Escape && CancelVideoDrag())
+                return true;
+
             if (CanChangeVideoLayout && !TypingInTextField())
             {
                 if (keyData == (Keys.G | Keys.Shift))

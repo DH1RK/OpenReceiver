@@ -195,6 +195,21 @@ namespace opentuner.ExtraFeatures.BATCSpectrum
                 _scan_tuner = -1;
         }
 
+        public bool IsHeld(int rx) => rx >= 0 && rx < _held.Length && _held[rx];
+
+        // A station was dragged onto this tuner (#438): it stays in the hand that had it, the automatic's or the user's.
+        // The scanning tuner is taken over like by any tune by hand.
+        public void TakeOver(int rx, bool held)
+        {
+            if (rx < 0 || rx >= _held.Length)
+                return;
+
+            if (held || rx == _scan_tuner)
+                HoldByHand(rx);
+            else
+                _held[rx] = false;
+        }
+
         // the stations the automatic looks at, from left to right
         private List<signal.Sig> Stations(List<signal.Sig> signals, bool with_beacon)
         {
