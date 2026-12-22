@@ -230,7 +230,7 @@ namespace opentuner.ExtraFeatures.BATCSpectrum
             rx =>
             {
                 ClearTuner(rx);
-                StopTunerRequested?.Invoke(rx);
+                StopByProgram(rx);
             });
         }
 
@@ -323,7 +323,7 @@ namespace opentuner.ExtraFeatures.BATCSpectrum
                 if (on_signal || same_station)
                 {
                     ClearTuner(rx);
-                    StopTunerRequested?.Invoke(rx);
+                    StopByProgram(rx);
                 }
             }
         }

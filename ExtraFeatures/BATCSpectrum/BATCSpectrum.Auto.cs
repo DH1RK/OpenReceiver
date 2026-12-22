@@ -93,7 +93,7 @@ namespace opentuner.ExtraFeatures.BATCSpectrum
             }
 
             foreach (int rx in stations.Select(s => s.From).Where(rx => !targets.Contains(rx)))
-                StopTunerRequested?.Invoke(rx);
+                StopByProgram(rx);
 
             if (select >= 0)
                 OnTunerSelected?.Invoke(select);
@@ -107,7 +107,7 @@ namespace opentuner.ExtraFeatures.BATCSpectrum
             SaveAutoSettings();
 
             for (int rx = 0; rx < _tuners; rx++)
-                StopTunerRequested?.Invoke(rx);
+                StopByProgram(rx);
         }
 
         // mixed tuners (#408): the marks of hardware tuners have a dark grey square
@@ -137,6 +137,52 @@ namespace opentuner.ExtraFeatures.BATCSpectrum
             _scan_since = DateTime.MinValue;
             debug("Spectrum: tuner " + (_scan_tuner + 1) + " scans");
         }
+
+        // ---- a stop by the user (#445) ----
+
+        private const int StopSeconds = 10;     // so long no automatic takes the tuner or its station: player and demodulator end
+        private readonly DateTime[] _blocked_until = new DateTime[MaxTuners];
+        // the stations stopped by hand (MHz) and until when no automatic tunes one; a stop is a pause, not a notch
+        private readonly Dictionary<double, (float Sr, DateTime Until)> _stopped_stations = new Dictionary<double, (float Sr, DateTime Until)>();
+        private bool _stopping_itself;      // the spectrum asked for the stop, not the user
+
+        // stops a tuner for a reason of the program (station gone, notch, blacklist, "Stop all" ...): nothing is blocked
+        private void StopByProgram(int rx)
+        {
+            _stopping_itself = true;
+            try
+            {
+                StopTunerRequested?.Invoke(rx);
+            }
+            finally
+            {
+                _stopping_itself = false;
+            }
+        }
+
+        private void NoteStopByUser(int rx)
+        {
+            TunerState state = tuner_state[rx];
+            if (_stopping_itself || state.stopped || state.frequency <= 0)
+                return;
+
+            _blocked_until[rx] = DateTime.Now.AddSeconds(StopSeconds);
+            _stopped_stations[state.frequency] = (state.sr, _blocked_until[rx]);
+            debug("Spectrum: tuner " + (rx + 1) + " stopped by hand, " + state.frequency.ToString("0.000", CultureInfo.InvariantCulture)
+                + " MHz is left alone for " + StopSeconds + " s");
+        }
+
+        private static bool SameStation(double mhz, float sr, double other_mhz) => Math.Abs(mhz - other_mhz) < Math.Max(SameStationMHz, sr / 2);
+
+        // a station that is tuned again (by hand) is a station like the others
+        private void ForgetStopped(double mhz, float sr)
+        {
+            foreach (double stopped in _stopped_stations.Keys.Where(k => SameStation(mhz, sr, k)).ToList())
+                _stopped_stations.Remove(stopped);
+        }
+
+        private bool StoppedByUser(signal.Sig s) =>
+            _stopped_stations.Any(k => DateTime.Now < k.Value.Until && SameStation(s.frequency, s.sr, k.Key));
 
         // tuned by hand: the automatic leaves the tuner alone until it is stopped
         public void HoldByHand(int rx)
@@ -230,7 +276,7 @@ namespace opentuner.ExtraFeatures.BATCSpectrum
                 {
                     _gone_since[rx] = DateTime.MinValue;
                     debug("Spectrum: station " + state.frequency.ToString("0.000", CultureInfo.InvariantCulture) + " MHz gone, tuner " + (rx + 1) + " is free");
-                    StopTunerRequested?.Invoke(rx);
+                    StopByProgram(rx);
                 }
             }
         }
@@ -250,11 +296,11 @@ namespace opentuner.ExtraFeatures.BATCSpectrum
             foreach (signal.Sig s in stations)
             {
                 // seen a second ago with the same symbol rate: not a blip and not a half measured one
-                if (Taken(s) || Dead(s) || !before.Any(o => Covers(s, o.fft_centre) && Math.Abs(o.sr - s.sr) < 0.0005f))
+                if (Taken(s) || Dead(s) || StoppedByUser(s) || !before.Any(o => Covers(s, o.fft_centre) && Math.Abs(o.sr - s.sr) < 0.0005f))
                     continue;
 
                 int rx = Enumerable.Range(0, _tuners).Cast<int?>().FirstOrDefault(i => i != _scan_tuner && !_held[i.Value]
-                    && TunerFree(i.Value)) ?? -1;
+                    && TunerFree(i.Value) && DateTime.Now >= _blocked_until[i.Value]) ?? -1;
                 if (rx < 0)
                     return;     // all taken: nothing is taken away
 
@@ -278,7 +324,7 @@ namespace opentuner.ExtraFeatures.BATCSpectrum
                 return;
 
             // the next station to the right that no other tuner has, after the last one the first again
-            List<signal.Sig> open = Stations(signals, ScanBeacon).Where(s => !Taken(s)).ToList();
+            List<signal.Sig> open = Stations(signals, ScanBeacon).Where(s => !Taken(s) && !StoppedByUser(s)).ToList();
             if (open.Count == 0)
                 return;
 

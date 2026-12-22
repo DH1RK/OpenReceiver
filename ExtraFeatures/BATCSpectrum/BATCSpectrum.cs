@@ -483,6 +483,7 @@ namespace opentuner.ExtraFeatures.BATCSpectrum
             state.sr = sr_mhz;
             state.changed = DateTime.Now;
             state.stopped = false;
+            ForgetStopped(frequency_mhz, sr_mhz);
             state.lost = false;
             state.lost_since = DateTime.MinValue;
         }
@@ -503,6 +504,7 @@ namespace opentuner.ExtraFeatures.BATCSpectrum
             {
                 rx_blocks[rx, 0] = 0;
                 rx_blocks[rx, 1] = 0;
+                NoteStopByUser(rx);
                 tuner_state[rx].stopped = true;
                 _held[rx] = false;          // the automatic may use it again
                 if (rx == _scan_tuner)
