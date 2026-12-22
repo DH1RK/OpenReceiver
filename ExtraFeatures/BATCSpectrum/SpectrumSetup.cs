@@ -35,6 +35,7 @@ namespace opentuner
         public int Mode = Default;
         public string Url = "";             // OtherBridge
         public bool BridgeShowDbb;          // OtherBridge: dBb and overpower, the user says that the bridge is linear (#441)
+        public bool BridgeBatcRaster;       // OtherBridge: its values have the frequencies of those of the BATC server (#442)
         public double ViewMHz = 10496.0;    // IioDevice: QO-100 frequency (RF) in the middle of the view
         public double LnbLoMHz = 9360;      // IioDevice: LNB LO (the receiver LO of the Pluto is ViewMHz - LnbLoMHz)
 

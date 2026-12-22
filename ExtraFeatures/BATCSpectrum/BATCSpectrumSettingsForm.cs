@@ -45,6 +45,7 @@ namespace opentuner.ExtraFeatures.BATCSpectrum
             txtIioBlocks.Text = spectrumSettings.iioBlocksPerSecond.ToString("0.#", CultureInfo.InvariantCulture);
             checkIioDbb.Checked = spectrumSettings.iioShowDbb;
             checkBridgeDbb.Checked = spectrumSettings.bridgeShowDbb;
+            checkBridgeRaster.Checked = spectrumSettings.bridgeBatcRaster;
             UpdateCentreInfo();
             txtSpectrumUrl.Text = spectrumSettings.spectrumUrl;
             txtRange.Text = spectrumSettings.rangeDb.ToString("0.#", CultureInfo.InvariantCulture);
@@ -64,7 +65,7 @@ namespace opentuner.ExtraFeatures.BATCSpectrum
         private Label labelSource, labelFallback, labelView, labelLnbLo, labelCentreInfo, labelUrl, labelRange, labelRangeIio, labelRangeBridge;
         private Label labelIioUri, labelIioGain, labelIioAverage, labelIioSmooth, labelIioBlocks;
         private FlexComboBox comboSource, comboFallback;
-        private FlexCheckBox checkIioDbb, checkBridgeDbb, checkUseIio, checkUseBridge;
+        private FlexCheckBox checkIioDbb, checkBridgeDbb, checkBridgeRaster, checkUseIio, checkUseBridge;
         private TextBox txtView, txtLnbLo, txtSpectrumUrl, txtRange, txtRangeIio, txtRangeBridge, txtRangeRx;
         private Label labelRangeRow, labelFixedRow, labelRangeRx;
         private FlexCheckBox checkFixed, checkFixedIio, checkFixedRx, checkFixedBridge;
@@ -145,7 +146,7 @@ namespace opentuner.ExtraFeatures.BATCSpectrum
                                                   labelCentreInfo, labelIioAverage, txtIioAverage, labelIioSmooth, txtIioSmooth, labelIioBlocks, txtIioBlocks, labelRangeIio, checkFixedIio })
                 c.Enabled = use_iio;
 
-            foreach (Control c in new Control[] { labelUrl, txtSpectrumUrl, checkBridgeDbb, labelRangeBridge, checkFixedBridge })
+            foreach (Control c in new Control[] { labelUrl, txtSpectrumUrl, checkBridgeDbb, checkBridgeRaster, labelRangeBridge, checkFixedBridge })
                 c.Enabled = use_bridge;
 
             // a range counts only with a fixed height
@@ -205,6 +206,7 @@ namespace opentuner.ExtraFeatures.BATCSpectrum
             txtIioGain = new TextBox { Width = 50, MaxLength = 6 };
             checkIioDbb = new FlexCheckBox { Text = "Show dBb", AutoSize = true };
             checkBridgeDbb = new FlexCheckBox { Text = "Show dBb and overpower", AutoSize = true };
+            checkBridgeRaster = new FlexCheckBox { Text = "Same frequency raster as the BATC server", AutoSize = true };
             labelView = new Label { Text = "View centre, RF (MHz):", AutoSize = true };
             txtView = new TextBox { Width = 50, MaxLength = 10 };
             labelLnbLo = new Label { Text = "LNB LO (MHz, 0 = source):", AutoSize = true };
@@ -260,6 +262,9 @@ namespace opentuner.ExtraFeatures.BATCSpectrum
             tips.SetToolTip(txtSpectrumUrl, "WebSocket of a bridge on another machine (ws:// or wss://), replace <rpi-ip> by the name or IP address of the machine, e.g. ws://raspberrypi:8096/wb/fft.");
             tips.SetToolTip(checkBridgeDbb, "Show the level of the signals relative to the beacon (dBb) and mark overpower. Only right if the bridge sees the whole beacon, " +
                                             "its receiver is linear and it delivers the same scale as the BATC server.");
+            tips.SetToolTip(checkBridgeRaster, "On: the bridge delivers its 922 values like the BATC server (the bins 51 to 972 of a 1024 point FFT at 10 MS/s around 10495 MHz). " +
+                                               "Off: they are spread over 10490.5 to 10499.5 MHz, like the formula of the BATC web page. " +
+                                               "Switch it on if the frequencies of this bridge read about 10 kHz higher than with the BATC server.");
 
             tips.SetToolTip(checkUseIio, "Use an ADI Pluto as a spectrum source: its settings are active, and it is offered at start, as fallback and in the right click menu.");
             tips.SetToolTip(checkUseBridge, "Use a bridge on another machine as a spectrum source: its settings are active, and it is offered at start, as fallback and in the right click menu.");
@@ -270,7 +275,7 @@ namespace opentuner.ExtraFeatures.BATCSpectrum
                                                   labelIioUri, txtIioUri, labelIioGain, txtIioGain, checkIioDbb,
                                                   labelView, txtView, labelLnbLo, txtLnbLo, labelCentreInfo,
                                                   labelIioAverage, txtIioAverage, labelIioSmooth, txtIioSmooth, labelIioBlocks, txtIioBlocks,
-                                                  labelUrl, txtSpectrumUrl, checkBridgeDbb })
+                                                  labelUrl, txtSpectrumUrl, checkBridgeDbb, checkBridgeRaster })
                 groupSource.Controls.Add(c);
             Controls.Add(groupSource);
 
@@ -363,6 +368,8 @@ namespace opentuner.ExtraFeatures.BATCSpectrum
             txtSpectrumUrl.Location = new Point(column, y);
             y += row_height;
             checkBridgeDbb.Location = new Point(column, y + 2);
+            y += row_height;
+            checkBridgeRaster.Location = new Point(column, y + 2);
             y += row_height;
 
             groupSource.Height = y + 8;

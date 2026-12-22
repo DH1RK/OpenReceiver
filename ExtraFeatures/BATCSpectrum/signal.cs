@@ -25,9 +25,13 @@ namespace opentuner
         // the source is the spectrum of the WB SDR receiver (#334): flank centre like the ADI Pluto, but no correction of the ADI Pluto
         // (the calibration of the frequency is #325)
         public bool ReceiverSpectrum;
+        // the other bridge delivers its values like the BATC server, not on the grid 10490.5 to 10499.5 MHz (#442)
+        public bool BridgeBatcRaster;
+        // the values are those of the BATC server, see FrequencyAt
+        private bool ServerRaster => !ExternalSource || BridgeBatcRaster;
 
-        // BATC, ADI Pluto and the WB SDR receiver: the frequency of a signal from its interpolated flanks, see FlankCentre (#274)
-        private bool FineCentre => !ExternalSource || AdiPluto || ReceiverSpectrum;
+        // BATC (also a bridge with its raster), ADI Pluto and the WB SDR receiver: the frequency of a signal from its interpolated flanks, see FlankCentre (#274)
+        private bool FineCentre => ServerRaster || AdiPluto || ReceiverSpectrum;
 
         // another source: nothing known of the beacon and the signals of the old one
         public void ResetSignals()
@@ -303,7 +307,7 @@ namespace opentuner
         // frames with the formula itself, so it keeps it. BATC and ADI Pluto get their correction on top.
         public double FrequencyAt(double position, int length)
         {
-            if (ExternalSource)
+            if (!ServerRaster)
             {
                 double frequency = start_freq + ((position + 1) / length) * 9.0;
                 return AdiPluto ? Corrected(frequency, PlutoCorrectionKHz) : frequency;
