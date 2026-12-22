@@ -79,6 +79,7 @@ namespace opentuner.ExtraFeatures.BATCSpectrum
         public double iioBlocksPerSecond = 60;                          // how often the device is read, 2 to 60 (4 ms of signal and 262 KB over the link each)
         public int iioSmoothBins = 0;                                   // smoothing: passes of [1 2 1] over the neighbouring bins (0 to 5, 0 = off; 2 = 1 4 6 4 1)
         public bool iioShowDbb = true;                                  // show dBb (level relative to the beacon) with this source
+        public bool bridgeShowDbb = false;                              // the other bridge: dBb and overpower (#441)
         public double iioGainDb = 20;                                   // manual gain of the receiver
         public double iioSampleRateMhz = 16;                            // sampling rate; 16 MS/s with 16 MHz bandwidth is flat over the 9 MHz of the band
         public double iioBandwidthMhz = 16;                             // RF bandwidth of the receiver
@@ -152,6 +153,7 @@ namespace opentuner.ExtraFeatures.BATCSpectrum
                 IioBlocksPerSecond = iioBlocksPerSecond,
                 IioSmoothBins = System.Math.Max(0, System.Math.Min(5, iioSmoothBins)),
                 IioShowDbb = iioShowDbb,
+                BridgeShowDbb = bridgeShowDbb,
                 IioGainDb = iioGainDb,
                 IioSampleRateMHz = iioSampleRateMhz,
                 IioBandwidthMHz = iioBandwidthMhz
