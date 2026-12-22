@@ -37,6 +37,7 @@ namespace opentuner
             lblFilter.Font = btnFilterClear.Font;
             checkStayOnTop.Font = btnFilterClear.Font;
             checkTranslate.Font = btnFilterClear.Font;
+            checkHideSigReports.Font = btnFilterClear.Font;
 
             // the footer in the font of the values in Properties (MER ...)
             var footer_font = new Font("Segoe UI Semibold", 10f);
@@ -48,7 +49,7 @@ namespace opentuner
             txtNick.LinkBehavior = LinkBehavior.HoverUnderline;
 
             // "Stay On Top" and "Translate" below the user list
-            var options = new Panel { Dock = DockStyle.Bottom, Height = 58 };   // second row: "Keyword alert" below "Translate" (#259)
+            var options = new Panel { Dock = DockStyle.Bottom, Height = 84 };   // second row: "Keyword alert" (#259), third row: "Hide SigReports" (#451)
             options.Resize += (s, e) =>
             {
                 // two columns with the same distance to each other and to the edges: "Stay On Top" above "Keyword alert",
@@ -59,6 +60,7 @@ namespace opentuner
                 checkStayOnTop.Location = new Point(space, 6);
                 checkKeywordAlert.Location = new Point(space, 32);
                 checkTranslate.Location = new Point(space + w1 + space, 6);
+                checkHideSigReports.Location = new Point(space, 58);
                 // below "Translate" and as wide, on the line of "Keyword alert"
                 const int bar_height = 9;
                 barTranslateUsage.SetBounds(checkTranslate.Left + 2, 32 + (checkKeywordAlert.PreferredSize.Height - bar_height) / 2,
@@ -69,6 +71,7 @@ namespace opentuner
             options.Controls.Add(checkTranslate);
             options.Controls.Add(checkKeywordAlert);
             options.Controls.Add(barTranslateUsage);
+            options.Controls.Add(checkHideSigReports);
             checkKeywordAlert.Font = btnFilterClear.Font;
             splitContainer1.Panel1.Controls.Add(options);
             splitContainer1.Panel1.Controls.SetChildIndex(options, splitContainer1.Panel1.Controls.GetChildIndex(pnlFilter));
@@ -96,6 +99,13 @@ namespace opentuner
             checkTranslate.Checked = _settings.translate_enabled;
             checkKeywordAlert.Checked = _settings.alert_enabled;
             UpdateKeywordHighlight();
+            checkHideSigReports.Checked = _settings.hide_sigreports;
+            checkHideSigReports.CheckedChanged += (s, e) =>
+            {
+                _settings.hide_sigreports = checkHideSigReports.Checked;
+                RenderChat();
+            };
+            new ToolTip { AutoPopDelay = 20000 }.SetToolTip(checkHideSigReports, "Do not show the messages with a signal report (\"SigReport:\"). Nothing is deleted.");
             _is_own_nick = nick => _logged_in && string.Equals(nick?.Trim(), _settings.nickname?.Trim(), StringComparison.OrdinalIgnoreCase);
             new ToolTip { AutoPopDelay = 20000 }.SetToolTip(checkKeywordAlert, "An alert sound when one of the keywords is in a new message (keywords, volume and sound: chat settings)");
 
@@ -112,6 +122,7 @@ namespace opentuner
             ShowTranslateUsage();
         }
 
+        private readonly FlexCheckBox checkHideSigReports = new FlexCheckBox { Name = "checkHideSigReports", Text = "Hide SigReports", AutoSize = true, UseVisualStyleBackColor = true };
         private readonly TranslationUsageBar barTranslateUsage = new TranslationUsageBar { Name = "barTranslateUsage" };
         private readonly System.Windows.Forms.Timer _usage_timer = new System.Windows.Forms.Timer { Interval = 30000 };
 
@@ -522,18 +533,29 @@ namespace opentuner
                 || m.msg.Contains(filter, StringComparison.OrdinalIgnoreCase);
         }
 
+        // "Hide SigReports" (#451): the whole line of every message with a signal report
+        private bool IsHiddenReport((string time, string nick, string msg) m)
+        {
+            return _settings.hide_sigreports && m.msg.Contains("SigReport:", StringComparison.OrdinalIgnoreCase);
+        }
+
+        private bool IsShown((string time, string nick, string msg) m, string filter)
+        {
+            return !IsHiddenReport(m) && MatchesFilter(m, filter);
+        }
+
         private void UpdateFilterLabel(string filter)
         {
             lblFilter.Text = filter.Length == 0
                 ? "Filter"
-                : "Filter: " + _messages.FindAll(m => MatchesFilter(m, filter)).Count + " of " + _messages.Count;
+                : "Filter: " + _messages.FindAll(m => IsShown(m, filter)).Count + " of " + _messages.Count;
         }
 
         // redraws the chat from the stored messages, UI thread only
         private void RenderChat()
         {
             string filter = CurrentFilter;
-            SetChatHistory(richChat, _messages.FindAll(m => MatchesFilter(m, filter)), TranslationOf);
+            SetChatHistory(richChat, _messages.FindAll(m => IsShown(m, filter)), TranslationOf);
             UpdateFilterLabel(filter);
         }
 
@@ -557,7 +579,7 @@ namespace opentuner
             }
 
             string filter = CurrentFilter;
-            if (MatchesFilter(entry, filter))
+            if (IsShown(entry, filter))
             {
                 AddChat(richChat, time, nick, msg, TranslationOf(msg));
             }
@@ -699,6 +721,9 @@ namespace opentuner
                 return;
 
             if (_logged_in && string.Equals(nick?.Trim(), _settings.nickname?.Trim(), StringComparison.OrdinalIgnoreCase))
+                return;
+
+            if (IsHiddenReport(("", nick, msg)))     // no sound for a message that is not shown
                 return;
 
             string found = null;

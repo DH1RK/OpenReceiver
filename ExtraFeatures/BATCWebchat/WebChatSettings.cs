@@ -16,6 +16,9 @@
         public int gui_chat_y = 0;
         public int gui_chat_windowstate = 0;
 
+        // messages with a signal report are not shown (#451)
+        public bool hide_sigreports = false;
+
         // translation of the chat text with Azure Translator (issue #132, #270): on/off, the language to translate into (see
         // ChatTranslator.Languages) and the file with the API key (own key of the user, not part of these settings; empty =
         // ChatTranslator.DefaultKeyFile). The name translate_key_file of D00.10 to D01.02 is not used again: it holds a DeepL file.
