@@ -12,7 +12,7 @@ namespace opentuner
     {
         private const string DonateUrl = "https://paypal.me/dh1rk";
 
-        private const string WebsiteUrl = "https://www.dh1rk.de";
+        private const string WebsiteUrl = "https://www.dh1rk.de/openreceiver/";
         private const string VideoGuideUrl = "https://www.youtube.com";    // the start page until the video exists
 
         private TitleBarButtonWindow _donate_window;
