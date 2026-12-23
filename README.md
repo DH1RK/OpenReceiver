@@ -1,4 +1,4 @@
-# OpenReceiver
+# <img src="images/OpenReceiver.png" alt="" width="48" align="center"> OpenReceiver
 
 OpenReceiver is the new name of this fork of OpenTuner (originally by Tom, ZR6TG). The companion program for transmitting is OpenTransmitter.
 Open Windows Software for use with DATV tuner variants based on the Minitiouner range.
