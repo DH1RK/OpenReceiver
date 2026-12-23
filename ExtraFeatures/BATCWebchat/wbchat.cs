@@ -49,29 +49,32 @@ namespace opentuner
             txtNick.LinkBehavior = LinkBehavior.HoverUnderline;
 
             // "Stay On Top" and "Translate" below the user list
-            var options = new Panel { Dock = DockStyle.Bottom, Height = 84 };   // second row: "Keyword alert" (#259), third row: "Hide SigReports" (#451)
+            var options = new Panel { Dock = DockStyle.Bottom, Height = 84 };   // second row: "Keyword alert" (#259), third row: "Hide SigReports" (#451) and "List on Left" (#452)
             options.Resize += (s, e) =>
             {
                 // two columns with the same distance to each other and to the edges: "Stay On Top" above "Keyword alert",
                 // "Translate" above the share of Azure's free tier used this month (#270)
-                int w1 = Math.Max(checkStayOnTop.PreferredSize.Width, checkKeywordAlert.PreferredSize.Width);
-                int w2 = checkTranslate.PreferredSize.Width;
+                int w1 = Math.Max(Math.Max(checkStayOnTop.PreferredSize.Width, checkKeywordAlert.PreferredSize.Width), checkHideSigReports.PreferredSize.Width);
+                int w2 = Math.Max(checkTranslate.PreferredSize.Width, checkListLeft.PreferredSize.Width);
                 int space = Math.Max(6, (options.ClientSize.Width - w1 - w2) / 3);
                 checkStayOnTop.Location = new Point(space, 6);
                 checkKeywordAlert.Location = new Point(space, 32);
                 checkTranslate.Location = new Point(space + w1 + space, 6);
                 checkHideSigReports.Location = new Point(space, 58);
+                checkListLeft.Location = new Point(space + w1 + space, 58);
                 // below "Translate" and as wide, on the line of "Keyword alert"
                 const int bar_height = 9;
                 barTranslateUsage.SetBounds(checkTranslate.Left + 2, 32 + (checkKeywordAlert.PreferredSize.Height - bar_height) / 2,
                     checkTranslate.PreferredSize.Width - 4, bar_height);
             };
-            splitContainer1.SplitterDistance = 230;   // the two check boxes in the larger font need the room
+            splitContainer1.SplitterDistance = 250;   // the two columns of check boxes in the larger font need the room
             options.Controls.Add(checkStayOnTop);
             options.Controls.Add(checkTranslate);
             options.Controls.Add(checkKeywordAlert);
             options.Controls.Add(barTranslateUsage);
             options.Controls.Add(checkHideSigReports);
+            options.Controls.Add(checkListLeft);
+            checkListLeft.Font = btnFilterClear.Font;
             checkKeywordAlert.Font = btnFilterClear.Font;
             splitContainer1.Panel1.Controls.Add(options);
             splitContainer1.Panel1.Controls.SetChildIndex(options, splitContainer1.Panel1.Controls.GetChildIndex(pnlFilter));
@@ -106,6 +109,15 @@ namespace opentuner
                 RenderChat();
             };
             new ToolTip { AutoPopDelay = 20000 }.SetToolTip(checkHideSigReports, "Do not show the messages with a signal report (\"SigReport:\"). Nothing is deleted.");
+            checkListLeft.Checked = _settings.user_list_left;
+            ShowUserListSide();
+            checkListLeft.CheckedChanged += (s, e) =>
+            {
+                _settings.user_list_left = checkListLeft.Checked;
+                ShowUserListSide();
+                RenderChat();   // the new direction creates the chat box again, which loses the fonts and colours of the text
+            };
+            new ToolTip { AutoPopDelay = 20000 }.SetToolTip(checkListLeft, "The user list on the left side of the chat");
             _is_own_nick = nick => _logged_in && string.Equals(nick?.Trim(), _settings.nickname?.Trim(), StringComparison.OrdinalIgnoreCase);
             new ToolTip { AutoPopDelay = 20000 }.SetToolTip(checkKeywordAlert, "An alert sound when one of the keywords is in a new message (keywords, volume and sound: chat settings)");
 
@@ -123,8 +135,18 @@ namespace opentuner
         }
 
         private readonly FlexCheckBox checkHideSigReports = new FlexCheckBox { Name = "checkHideSigReports", Text = "Hide SigReports", AutoSize = true, UseVisualStyleBackColor = true };
+        private readonly FlexCheckBox checkListLeft = new FlexCheckBox { Name = "checkListLeft", Text = "List on Left", AutoSize = true, UseVisualStyleBackColor = true };
         private readonly TranslationUsageBar barTranslateUsage = new TranslationUsageBar { Name = "barTranslateUsage" };
         private readonly System.Windows.Forms.Timer _usage_timer = new System.Windows.Forms.Timer { Interval = 30000 };
+
+        // A SplitContainer that reads from right to left has its first panel, the user list, on the right. The panels
+        // themselves stay left to right; they are set back afterwards, the SplitContainer passes its value on to them (#452).
+        private void ShowUserListSide()
+        {
+            splitContainer1.RightToLeft = _settings.user_list_left ? RightToLeft.No : RightToLeft.Yes;
+            splitContainer1.Panel1.RightToLeft = RightToLeft.No;
+            splitContainer1.Panel2.RightToLeft = RightToLeft.No;
+        }
 
         // can come from any thread
         private void OnTranslateUsageChanged()
