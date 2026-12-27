@@ -48,6 +48,9 @@ namespace opentuner
 
         private readonly AudioWatch _audio;     // faults of the sound (#384)
 
+        // LipSync measurement (#480), set by the TS Info tab while it wants one
+        internal volatile Transport.LipSyncMeter LipSync;
+
         // Last continuity counter seen per PID, -1 = none yet.
         private readonly sbyte[] _last_cc = CreateLastCc();
 
@@ -192,6 +195,7 @@ namespace opentuner
 
                             Analyzer.AddPacket(ts_packet, ts_pid);   // "TS Info" tab: packets by category
                             _audio.OnPacket(ts_packet, ts_pid);
+                            LipSync?.Push(ts_packet);
 
                             UInt32 ts_adaption_field_flag = (UInt32)(ts_packet[3] & 0x20) >> 5;
 

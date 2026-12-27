@@ -4,6 +4,7 @@
     <ApplicationManifest>app.manifest</ApplicationManifest>
     <OutputType>WinExe</OutputType>
     <TargetFramework>net10.0-windows</TargetFramework>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>   <!-- LipSyncMeter reads FFmpeg frames -->
     <UseWindowsForms>true</UseWindowsForms>
     <!-- FFMPEGMediaPlayer.cs sets FlyleafLib's config.Video.BackgroundColor via
          System.Windows.Media.Colors - the one genuine PresentationCore dependency in the app. -->
