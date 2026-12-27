@@ -1,4 +1,5 @@
 ﻿using System;
+using Monitor = System.Threading.Monitor;
 using System.Collections.Generic;
 using System.Drawing;
 using System.Globalization;
@@ -339,7 +340,20 @@ namespace opentuner.ExtraFeatures.BATCSpectrum
             draw_disconnect();
         }
 
+        // The canvas is drawn on by the thread of the feed (a picture of the spectrum) and by the UI thread (not reachable);
+        // GDI+ allows one at a time (#481). Who comes second leaves its picture out: waiting could block both, as the
+        // thread of the feed waits for the UI thread while it shows its picture.
+        private readonly object _canvas_lock = new object();
+
         private void draw_disconnect()
+        {
+            if (!Monitor.TryEnter(_canvas_lock))
+                return;     // a spectrum is being drawn; without one the reconnect timer draws again
+            try { DrawNotReachable(); }
+            finally { Monitor.Exit(_canvas_lock); }
+        }
+
+        private void DrawNotReachable()
         {
             tmp.Clear(Color.Black);
             tmp.DrawString("Spectrum server not reachable (" + web_socket.Description + ")", new Font("Segoe UI Semibold", 10), Brushes.Red, new PointF(10, 10));
@@ -1054,6 +1068,14 @@ namespace opentuner.ExtraFeatures.BATCSpectrum
         }
 
         private void drawspectrum(UInt16[] fft_data)
+        {
+            if (!Monitor.TryEnter(_canvas_lock))
+                return;
+            try { DrawPicture(fft_data); }
+            finally { Monitor.Exit(_canvas_lock); }
+        }
+
+        private void DrawPicture(UInt16[] fft_data)
         {
             try
             {
