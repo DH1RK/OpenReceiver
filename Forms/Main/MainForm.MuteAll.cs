@@ -9,7 +9,7 @@ namespace opentuner
 {
     // The global volume at the right end of the menu bar: a loudspeaker ("Mute all") with a slider (#407). The slider is the volume
     // The volume slider for all tuners: every tuner gets it when the slider is let go, muted ones stay muted. The first press of the loudspeaker mutes every tuner that is on and remembers which ones they were,
-    // the next press switches on only those again (if none is remembered, all of them). The symbol is the one of the info line (green loudspeaker, red = all muted).
+    // the next press switches on only those again (if none is remembered, all of them). The right mouse button does the same, and when it switches on it sets the volume of the slider on every tuner again (#489). The symbol is the one of the info line (green loudspeaker, red = all muted).
     public partial class MainForm
     {
         private const string MuteAllSymbolOn = "🔊";    // loudspeaker, as in the info line
@@ -66,9 +66,18 @@ namespace opentuner
                 DisplayStyle = ToolStripItemDisplayStyle.Text,
                 Font = new Font("Segoe UI Emoji", 12, FontStyle.Bold),
                 AutoToolTip = false,
-                ToolTipText = "Mute all streams; press again to switch on the ones that were on before"
+                ToolTipText = "Mute all streams; press again to switch on the ones that were on before. Right click: the same, switching on sets the volume of the slider on every tuner"
             };
-            _mute_all_item.Click += (s, e) => ToggleMuteAll();
+            _mute_all_item.Click += (s, e) =>
+            {
+                if ((e as MouseEventArgs)?.Button != MouseButtons.Right)
+                    ToggleMuteAll();
+            };
+            _mute_all_item.MouseUp += (s, e) =>
+            {
+                if (e.Button == MouseButtons.Right && ToggleMuteAll())
+                    SetAllVolumes(_settings.audio_all_volume);      // switched on: with the volume of the slider (#489)
+            };
             menuStrip1.ShowItemToolTips = true;
             menuStrip1.Items.Add(_mute_all_item);
 
@@ -100,12 +109,13 @@ namespace opentuner
             return any_mutable;
         }
 
-        private void ToggleMuteAll()
+        // true if it switched tuners on, false if it muted them (or there is no source)
+        private bool ToggleMuteAll()
         {
             if (videoSource == null)
             {
                 Log.Information("Mute all: no source connected, nothing to do");
-                return;
+                return false;
             }
 
             int count = videoSource.GetVideoSourceCount();
@@ -150,6 +160,7 @@ namespace opentuner
             }
 
             UpdateMuteAllButton();
+            return on.Count == 0;
         }
 
         private void UpdateMuteAllButton()

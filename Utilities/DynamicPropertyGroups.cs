@@ -247,10 +247,17 @@ namespace opentuner.Utilities
             return _items.OfType<DynamicPropertyItem>().FirstOrDefault(item => item.SecondKey == Key);
         }
 
+        private string _mediaControlsKey;      // for the mouse wheel on the volume slider of a muted tuner
+
         public void AddSlider(string Key, string Name, int min, int max)
         {
             var item = new DynamicPropertySlider(_groupBox, Key, Name, min, max);
             item.OnSliderChanged += Item_OnSliderChanged;
+            item.WheelAtZero = () =>
+            {
+                if (_mediaControlsKey != null)
+                    ButtonPressedCallback(_mediaControlsKey, 0);     // the Mute button: unmute
+            };
             _items.Add(item);
         }
 
@@ -284,6 +291,7 @@ namespace opentuner.Utilities
         public void AddMediaControls(string Key, string Name, bool showStopTS = true)
         {
             var item = new DynamicPropertyMediaControls(_groupBox, Key, Name, ButtonPressedCallback, showStopTS);
+            _mediaControlsKey = Key;
             _items.Add(item);
         }
 
