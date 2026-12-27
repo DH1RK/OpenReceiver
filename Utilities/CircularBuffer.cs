@@ -43,6 +43,7 @@ namespace opentuner
             }
         }
 
+        // byte by byte: wraps at the end of the array, and a full buffer drops the oldest as above
         public void Enqueue(byte[] items)
         {
             if (items == null)
@@ -52,17 +53,9 @@ namespace opentuner
 
             lock (syncRoot)
             {
-                int bytesToAdd = items.Length;
-                int sourceIndex = 0;
-
-                while (bytesToAdd > 0)
+                foreach (byte item in items)
                 {
-                    int bytesToCopy = Math.Min(capacity - Count, bytesToAdd);
-                    Array.Copy(items, sourceIndex, buffer, head, bytesToCopy);
-                    head = (head + bytesToCopy) % capacity;
-                    Count += bytesToCopy;
-                    sourceIndex += bytesToCopy;
-                    bytesToAdd -= bytesToCopy;
+                    Enqueue(item);
                 }
             }
         }

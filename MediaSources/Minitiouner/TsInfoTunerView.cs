@@ -3,13 +3,14 @@ using System.Collections.Generic;
 using System.Drawing;
 using System.Linq;
 using System.Windows.Forms;
+using opentuner.Transport;
 using opentuner.Utilities;
 
 namespace opentuner.MediaSources.Minitiouner
 {
     // One tuner's group on the "TS Info" tab (issue #61), top to bottom: service and provider, TS bit rate over time
     // (with the expected and the chip's bit rate), Payload Diagram (pie), TS statistics and the TS error flags. The numbers
-    // come from the TSAnalyzer / TSHealth of the tuner's TS parser, once per second.
+    // come from the TSAnalyzer / TSHealth of the tuner's TS parser, once per second. Below the service: LipSync (#480).
     public class TsInfoTunerView
     {
         private const int PacketBits = TSParserThread.TS_PACKET_SIZE * 8;
@@ -42,6 +43,16 @@ namespace opentuner.MediaSources.Minitiouner
         private readonly AlignedValueLabel _received_label = new AlignedValueLabel();
         private readonly AlignedValueLabel _chip_label = new AlignedValueLabel();
         private readonly AlignedValueLabel _error_label = new AlignedValueLabel();
+
+        private readonly Label _lipsync_value = new Label();
+        private LipSyncMeter _lipsync;
+        private TSParserThread _lipsync_parser;
+        private const string LipSyncHelp = "Offset between sound and picture, measured with the \"LipSync test signal\" of OpenTransmitter: " +
+                                           "median of the last 10 flash / beep pairs.\n" +
+                                           "Played through the same path as your live picture and sound (e.g. as a video in OBS), it is what to change " +
+                                           "Audio Delay by: sound late = lower it, sound early = raise it. With the built-in test signal source it " +
+                                           "shows what encoder and link add, Audio Delay included.\n" +
+                                           "The stream is decoded for it only while this section is open and in view.";
 
         private string _service_name = "";
         private string _service_provider = "";
@@ -179,6 +190,13 @@ namespace opentuner.MediaSources.Minitiouner
             _group.Controls.Add(bitrate_header);
             MakeFoldable(title + ": TS bitrate chart", bitrate_title, new Control[] { show_row, _chart, _scale_label }, reset_ts);
 
+            ConfigureValueLabel(_lipsync_value, DockStyle.Top, "-");
+            tips.SetToolTip(_lipsync_value, LipSyncHelp);
+            _group.Controls.Add(_lipsync_value);
+            var lipsync_title = TitleLabel("LipSync");
+            _group.Controls.Add(lipsync_title);
+            MakeFoldable(title + ": LipSync", lipsync_title, new Control[] { _lipsync_value }, null);
+
             _service_row.Dock = DockStyle.Top;
             _service_row.Height = 26;
             _service_row.WrapContents = false;
@@ -200,9 +218,9 @@ namespace opentuner.MediaSources.Minitiouner
             FitHeight();
 
             _timer.Interval = 1000;
-            _timer.Tick += (s, e) => { if (_group.Visible) UpdateView(); };
+            _timer.Tick += (s, e) => { if (_group.Visible) UpdateView(); UpdateLipSync(); };
             _timer.Start();
-            _group.Disposed += (s, e) => _timer.Dispose();
+            _group.Disposed += (s, e) => { _timer.Dispose(); StopLipSync(); };
         }
 
         // label of the service row: autosized, so the callsign (bold) and the provider follow each other
@@ -257,7 +275,8 @@ namespace opentuner.MediaSources.Minitiouner
                     else
                         _folded.Add(control);
                 }
-                button.Visible = open;
+                if (button != null)
+                    button.Visible = open;
                 header.Invalidate();
                 FitHeight();
             }
@@ -276,6 +295,50 @@ namespace opentuner.MediaSources.Minitiouner
                 Apply();
             };
             Apply();
+        }
+
+        // the meter runs only while its line can be seen; it starts anew after a retune or when it found nothing for a while
+        private void UpdateLipSync()
+        {
+            TSParserThread parser = _get_parser();
+            if (parser == null || !_group.Visible || _folded.Contains(_lipsync_value))
+            {
+                StopLipSync();
+                return;
+            }
+
+            long now = Environment.TickCount64;
+            if (_lipsync != null && (parser != _lipsync_parser || now - Math.Max(_lipsync.Created, _lipsync.LastPairMs) > (_lipsync.Finished ? 5000 : 30000)))
+                StopLipSync();
+            if (_lipsync == null)
+            {
+                _lipsync_parser = parser;
+                _lipsync = new LipSyncMeter(parser.Analyzer.LogName);
+                parser.LipSync = _lipsync;
+            }
+
+            double[] offsets = _lipsync.Offsets();
+            if (offsets.Length == 0)
+            {
+                _lipsync_value.Text = "no test signal";
+                return;
+            }
+
+            int median = (int)Math.Round(offsets[offsets.Length / 2]);
+            string text = median == 0 ? "sound and picture together" : "sound " + Math.Abs(median) + " ms " + (median > 0 ? "late" : "early");
+            _lipsync_value.Text = text + "   (" + offsets[0].ToString("+0;-0;0") + " ... " + offsets[offsets.Length - 1].ToString("+0;-0;0") +
+                                  " ms, " + offsets.Length + (offsets.Length == 1 ? " pair)" : " pairs)");
+        }
+
+        private void StopLipSync()
+        {
+            if (_lipsync == null)
+                return;
+            if (_lipsync_parser.LipSync == _lipsync)
+                _lipsync_parser.LipSync = null;
+            _lipsync.Dispose();
+            _lipsync = null;
+            _lipsync_value.Text = "-";
         }
 
         private void FitHeight()
