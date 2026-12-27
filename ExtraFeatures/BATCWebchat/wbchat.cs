@@ -863,6 +863,9 @@ namespace opentuner
             string name = newMessage.GetProperty("name").ToString();
             string text = newMessage.GetProperty("message").ToString();
             AddMessage(timeobj.ToString("HH:mm"), name, text);
+            // the own report has arrived but is not shown: say so (#493)
+            if (_is_own_nick(name) && IsHiddenReport(("", name, text)))
+                AddMessage(timeobj.ToString("HH:mm"), "Chat", "Signal report sent, but hidden by 'Hide SigReports'.");
             AlertOnKeyword(name, text);
         }
 
@@ -999,13 +1002,19 @@ namespace opentuner
 
                 txtMessage.Text = "";
             }
-
+            else if (txtMessage.Text.Trim().Length > 0)
+            {
+                // the text stays in the field, so it can be sent again (#493)
+                System.Media.SystemSounds.Exclamation.Play();
+                AddMessage(DateTime.Now.ToString("HH:mm"), "Chat", "Not sent: no connection to the chat server.");
+            }
         }
 
         private void txtMessage_KeyPress(object sender, KeyPressEventArgs e)
         {
             if (e.KeyChar == 13)
             {
+                e.Handled = true;     // else Windows plays its "ding" (#493)
                 sendMessage();
             }
         }
