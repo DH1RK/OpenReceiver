@@ -123,7 +123,11 @@ namespace opentuner.ExtraFeatures.BATCSpectrum
 
                 using (var back = new SolidBrush(i == _hover ? Color.FromArgb(95, 105, 115) : Color.FromArgb(63, 70, 76)))
                     g.FillRectangle(back, area);
-                TunerMarker.DrawStripe(g, new Rectangle(area.X, area.Y, 24, area.Height), tile.Free ? Color.Gray : color, tile.Hardware);
+                var stripe = new Rectangle(area.X, area.Y, 24, area.Height);
+                if (tile.Hardware)
+                    TunerMarker.DrawHardwareSymbol(g, i, stripe);
+                else
+                    TunerMarker.DrawStripe(g, stripe, tile.Free ? Color.Gray : color, false);
                 if (tile.Selected)
                 {
                     using (var frame = new Pen(Color.White, 2f))
