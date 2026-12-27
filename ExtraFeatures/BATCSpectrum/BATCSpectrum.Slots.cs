@@ -288,11 +288,47 @@ namespace opentuner.ExtraFeatures.BATCSpectrum
             }, extra2, extra2_action);
         }
 
-        // click on the video field of a free tuner: the signals of the spectrum, from left to right
+        // the open signal menu of a free tuner and the tuner whose menu was closed last, with the time (#491)
+        private ContextMenuStrip _signal_menu;
+        private int _signal_menu_rx = -1;
+        private int _signal_menu_closed_rx = -1;
+        private long _signal_menu_closed_at;
+
+        // A click anywhere outside the signal menu closes it and still does what it does there. The menu alone does not notice
+        // every such click, and while it is open the keys go to it (#491).
+        private sealed class ClickOutside : IMessageFilter
+        {
+            public ContextMenuStrip Menu;
+
+            public bool PreFilterMessage(ref Message m)
+            {
+                const int WM_NCLBUTTONDOWN = 0x00A1, WM_LBUTTONDOWN = 0x0201, WM_RBUTTONDOWN = 0x0204, WM_MBUTTONDOWN = 0x0207;
+                if ((m.Msg == WM_LBUTTONDOWN || m.Msg == WM_RBUTTONDOWN || m.Msg == WM_MBUTTONDOWN || m.Msg == WM_NCLBUTTONDOWN)
+                    && Menu.Visible && !Menu.Bounds.Contains(Cursor.Position))
+                    Menu.Close();
+                return false;
+            }
+        }
+
+        // click on the video field of a free tuner: the signals of the spectrum, from left to right. Another click in that
+        // field closes the menu again (#491).
         public void ShowSignalMenu(int rx, Control control, Point at)
         {
             if (rx < 0 || rx >= _tuners)
                 return;
+
+            if (_signal_menu != null && _signal_menu.Visible)
+            {
+                bool same = _signal_menu_rx == rx;
+                _signal_menu.Close();
+                if (same)
+                    return;
+            }
+            else if (rx == _signal_menu_closed_rx && Environment.TickCount64 - _signal_menu_closed_at < 500)
+            {
+                _signal_menu_closed_rx = -1;
+                return;     // this click has just closed it
+            }
 
             var menu = new ContextMenuStrip();
             menu.Items.Add(new ToolStripLabel("Tuner " + (rx + 1) + ": choose a signal"));
@@ -324,7 +360,21 @@ namespace opentuner.ExtraFeatures.BATCSpectrum
                 menu.Items.Add(new ToolStripMenuItem("Add \"" + station + "\" to the blacklist (BL)", null, (sender, e) => AddTunerToBlacklist(rx)));
             }
 
-            menu.Closed += (sender, e) => _spectrum.BeginInvoke(new MethodInvoker(menu.Dispose));
+            var outside = new ClickOutside { Menu = menu };
+            menu.Closed += (sender, e) =>
+            {
+                Application.RemoveMessageFilter(outside);
+                // only a click can be the one that comes back to the field: not Esc or a chosen signal
+                if (e.CloseReason != ToolStripDropDownCloseReason.Keyboard && e.CloseReason != ToolStripDropDownCloseReason.ItemClicked)
+                {
+                    _signal_menu_closed_rx = rx;
+                    _signal_menu_closed_at = Environment.TickCount64;
+                }
+                _spectrum.BeginInvoke(new MethodInvoker(menu.Dispose));
+            };
+            _signal_menu = menu;
+            _signal_menu_rx = rx;
+            Application.AddMessageFilter(outside);
             menu.Show(control, at);
         }
 
