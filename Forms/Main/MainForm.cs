@@ -387,6 +387,7 @@ namespace opentuner
 
             _settingsManager = new SettingsManager<MainSettings>(opentuner.MediaSources.Minitiouner.BoardTable.MainSettingsName());
             _settings = (_settingsManager.LoadSettings(_settings));
+            ExtraFeatures.BATCSpectrum.BATCSpectrum.DiscardNotchesAtStart = _settings.discard_notches_at_start;
             _settings.Upgrade();
             _settings.FillVideoLists();
             ExpertTunerView.OpenSections = _settings.expert_open_status;     // the views change it, saved with the settings

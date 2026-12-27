@@ -79,6 +79,9 @@ namespace opentuner.ExtraFeatures.BATCSpectrum
             SaveAutoSettings();
         }
 
+        // set at the start of the program from the main settings (#485)
+        public static bool DiscardNotchesAtStart;
+
         public int NotchCount => spectrumSettings.notches.Count;
 
         public void RemoveAllNotches()

@@ -27,6 +27,7 @@ namespace opentuner
             comboDefaultSource.SelectedIndex = _settings.default_source;
             checkConnectAtStart.Checked = _settings.connect_at_start;
             checkNoSave.Checked = _settings.no_save_on_exit;
+            checkDiscardNotches.Checked = _settings.discard_notches_at_start;
             checkLockWindow.Checked = _settings.gui_window_locked;
             checkStreamDeck.Checked = _settings.streamdeck_enabled;
             comboLastHeard.SelectedIndex = Math.Max(0, Math.Min(MainForm.HeardPlaces.Length - 1, _settings.last_heard_place - 1));
@@ -74,6 +75,7 @@ namespace opentuner
         private FlexCheckBox checkConnectAtStart;
         private FlexCheckBox checkNoSave;
         private FlexCheckBox checkLockWindow;
+        private FlexCheckBox checkDiscardNotches;
         private FlexCheckBox checkStreamDeck;
         private TextBox txtStreamDeckPort;
         private FlexCheckBox checkStationText;
@@ -133,6 +135,9 @@ namespace opentuner
             groupBox2.Controls.Add(txtVideoStateFont);
             txtVideoStateFont.Left = 640;
 
+            checkDiscardNotches = new FlexCheckBox { Text = "Discard notches at start", AutoSize = true, Location = new Point(695, 182) };
+            groupBox2.Controls.Add(checkDiscardNotches);
+
             // these fields are added after DarkTheme.ApplyDialog, so they get the dark style here
             foreach (TextBox box in new[] { txtStreamDeckPort, txtStationTextSeconds, txtStationTextFont, txtVideoStateFont })
             {
@@ -142,6 +147,7 @@ namespace opentuner
             }
 
             var tips = new ToolTip { AutoPopDelay = 30000 };
+            tips.SetToolTip(checkDiscardNotches, "All notches of the spectrum are deleted when OpenReceiver starts. The blacklist is not affected.");
             tips.SetToolTip(checkStationText, "A station can send a text with its picture (programme guide). Ticked: a new text appears over the video on its own. " +
                                               "Else it waits for a click on TELE or the key T.");
             tips.SetToolTip(checkStreamDeck, "Switches on a server on 127.0.0.1 (this PC only) for the OpenReceiver plugin of the Stream Deck software. " +
@@ -206,6 +212,7 @@ namespace opentuner
             _settings.default_source = comboDefaultSource.SelectedIndex;
             _settings.connect_at_start = checkConnectAtStart.Checked;
             _settings.no_save_on_exit = checkNoSave.Checked;
+            _settings.discard_notches_at_start = checkDiscardNotches.Checked;
             _settings.gui_window_locked = checkLockWindow.Checked;
             _settings.streamdeck_enabled = checkStreamDeck.Checked;
             _settings.last_heard_place = comboLastHeard.SelectedIndex + 1;

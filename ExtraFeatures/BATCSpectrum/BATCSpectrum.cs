@@ -300,6 +300,11 @@ namespace opentuner.ExtraFeatures.BATCSpectrum
 
             // the source of the spectrum comes from the settings of the spectrum
             LoadSpectrumSettings();
+            if (DiscardNotchesAtStart)
+            {
+                DiscardNotchesAtStart = false;      // once: a later connect keeps the notches set in the meantime
+                RemoveAllNotches();
+            }
             RestoreAutoMode();
             start_setup_setting = spectrumSettings.spectrumSetup;
             setup = MakeSetup(EffectiveSetup(start_setup_setting));
