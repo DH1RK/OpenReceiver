@@ -33,11 +33,11 @@ namespace opentuner.ExtraFeatures.BATCSpectrum
 
             var note = new Label
             {
-                Left = 12, Top = 10, Width = 356, Height = 52, AutoSize = false,
+                Left = 12, Top = 10, Width = 356, Height = 72, AutoSize = false,
                 Text = "These stations are not shown and get no tuner from the automatics. Right click: clear the selected names (Ctrl or Shift select several) or the whole list. "
                     + "Add a station with the right click menu of its tuner."
             };
-            _list = new ListBox { Left = 12, Top = 68, Width = 356, Height = 240, IntegralHeight = false, SelectionMode = SelectionMode.MultiExtended };
+            _list = new ListBox { Left = 12, Top = 88, Width = 356, Height = 220, IntegralHeight = false, SelectionMode = SelectionMode.MultiExtended };
             _new_name = new TextBox { Left = 12, Top = 318, Width = 250 };
             var add_button = new Button { Text = "Add name", Left = 270, Top = 316, Width = 98, Height = 26 };
             var close = new Button { Text = "Close", Left = 284, Top = 346, Width = 84, Height = 26, DialogResult = DialogResult.Cancel };

@@ -66,7 +66,6 @@ namespace opentuner
         SettingsManager<List<StoredFrequency>> frequenciesManager;
 
         List<StoredFrequency> stored_frequencies = new List<StoredFrequency>();
-        List<ExternalTool> external_tools = new List<ExternalTool>();
 
         List<VolumeInfoContainer> volume_display = new List<VolumeInfoContainer>();
         List<StreamInfoContainer> info_display = new List<StreamInfoContainer>();
