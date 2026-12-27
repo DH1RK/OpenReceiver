@@ -18,6 +18,8 @@ namespace opentuner.Transport
         private const double FirstPitch = 1000, PitchStep = 200;
         private const double PairSeconds = 8;       // the counter repeats after 16 s
         private const int Kept = 10;                // pairs the reading is taken from
+        private const int MinPairs = 3;             // a normal programme can make a pair by chance, but not several that agree
+        private const double AgreeMs = 100;
         private const long SignalMs = 8000;         // no pair for that long: no test signal
         private const int QueueSize = 4 * 1024 * 1024;
 
@@ -68,18 +70,35 @@ namespace opentuner.Transport
             _stop = true;
         }
 
-        // the offsets of the last pairs in ms, sorted; positive = the sound is late. Empty without the test signal.
+        // the offsets of the last pairs in ms, sorted; positive = the sound is late. Empty without the test signal: fewer than
+        // MinPairs, or less than half of the pairs near their median.
         public double[] Offsets()
         {
             lock (_lock)
             {
                 if (_offsets.Count == 0 || Environment.TickCount64 - _last_pair_ms > SignalMs)
                     return Array.Empty<double>();
-                return _offsets.OrderBy(x => x).ToArray();
+                var sorted = _offsets.OrderBy(x => x).ToArray();
+                var near = sorted.Where(x => Math.Abs(x - sorted[sorted.Length / 2]) <= AgreeMs).ToArray();
+                return near.Length >= MinPairs && near.Length * 2 > sorted.Length ? near : Array.Empty<double>();
             }
         }
 
+        // called by FFmpeg: an exception must not leave it, that would end the program
         private int Read(void* opaque, byte* buffer, int size)
+        {
+            try
+            {
+                return Fill(buffer, size);
+            }
+            catch (Exception ex)
+            {
+                Log.Warning(_name + ": LipSync measurement failed: " + ex.Message);
+                return AVERROR_EOF;
+            }
+        }
+
+        private int Fill(byte* buffer, int size)
         {
             var data = new byte[size];
             while (!_stop)
