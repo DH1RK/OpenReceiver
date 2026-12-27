@@ -22,6 +22,9 @@ namespace opentuner.Utilities
 
         public event SliderChanged OnSliderChanged;
 
+        // volume slider at 0 = muted: the mouse wheel switches on again instead of counting up from 0 (#489)
+        public Action WheelAtZero;
+
         protected GroupBox _parent;
         protected string _key;
         protected string _title;
@@ -214,6 +217,13 @@ namespace opentuner.Utilities
             {
                 // balance: 5 per notch
                 _trackBar.Value += e.Delta > 0 ? 5 : e.Delta < 0 ? -5 : 0;
+                return;
+            }
+
+            if (_trackBar.Value == 0 && WheelAtZero != null)
+            {
+                if (e.Delta != 0)
+                    WheelAtZero();
                 return;
             }
 

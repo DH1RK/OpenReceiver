@@ -1487,6 +1487,18 @@ namespace opentuner
             if (current_volume < 0)
                 return;   // no player
 
+            // muted: the first movement switches on with the last volume, the next ones change it (#489)
+            if (videoSource.IsMuted(video_nr) == true)
+            {
+                if (e.Delta != 0)
+                {
+                    ToggleMuteAndShow(video_nr);
+                    if (volume_display.Count > video_nr)
+                        volume_display[video_nr].UpdateVolume(videoSource.GetVolume(video_nr));
+                }
+                return;
+            }
+
             if (e.Delta < 0)
             {
                 videoSource.UpdateVolume(video_nr, VolumeSteps.Down(current_volume) - current_volume);
