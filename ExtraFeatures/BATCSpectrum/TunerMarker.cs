@@ -69,6 +69,22 @@ namespace opentuner
             g.SmoothingMode = old_smoothing;
         }
 
+        // The symbol of a hardware tuner as over its video, for a tile of the tuner picker: a dark grey square around the circle
+        // in the colour of the tuner, also while the tuner is free
+        public static void DrawHardwareSymbol(Graphics g, int tuner, Rectangle stripe)
+        {
+            SmoothingMode old_smoothing = g.SmoothingMode;
+            g.SmoothingMode = SmoothingMode.AntiAlias;
+            float side = Math.Min(stripe.Width, stripe.Height);
+            var square = new RectangleF(stripe.X + (stripe.Width - side) / 2f, stripe.Y + (stripe.Height - side) / 2f, side, side);
+            using (var back = new SolidBrush(HardwareSquare))
+                g.FillRectangle(back, square);
+            square.Inflate(-side / 8f, -side / 8f);     // as the badge: 24 around a circle of 18
+            using (var disc = new SolidBrush(ColorOf(tuner)))
+                g.FillEllipse(disc, square);
+            g.SmoothingMode = old_smoothing;
+        }
+
         // the number of the receiver in a framed circle around this point (the place is worked out by the spectrum: in the lower third
         // below the text of the signals, receivers on the same signal side by side)
         public static void DrawNumber(Graphics g, int tuner, PointF centre, bool emphasised = true, Color? instead = null, bool hardware = false)
