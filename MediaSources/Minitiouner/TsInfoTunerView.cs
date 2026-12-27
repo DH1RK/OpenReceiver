@@ -47,11 +47,10 @@ namespace opentuner.MediaSources.Minitiouner
         private readonly Label _lipsync_value = new Label();
         private LipSyncMeter _lipsync;
         private TSParserThread _lipsync_parser;
-        private const string LipSyncHelp = "Offset between sound and picture, measured with the \"LipSync test signal\" of OpenTransmitter: " +
+        private const string LipSyncHelp = "Offset between sound and picture, measured with the test video LipSync_Testsignal.mp4 of OpenTransmitter: " +
                                            "median of the last 10 flash / beep pairs.\n" +
                                            "Played through the same path as your live picture and sound (e.g. as a video in OBS), it is what to change " +
-                                           "Audio Delay by: sound late = lower it, sound early = raise it. With the built-in test signal source it " +
-                                           "shows what encoder and link add, Audio Delay included.\n" +
+                                           "Audio Delay by: sound late = lower it, sound early = raise it.\n" +
                                            "The stream is decoded for it only while this section is open and in view.";
 
         private string _service_name = "";
