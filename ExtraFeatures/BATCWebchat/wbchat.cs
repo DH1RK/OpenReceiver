@@ -53,19 +53,39 @@ namespace opentuner
             options.Resize += (s, e) =>
             {
                 // two columns with the same distance to each other and to the edges: "Stay On Top" above "Keyword alert",
-                // "Translate" above the share of Azure's free tier used this month (#270)
+                // "Translate" above the share of Azure's free tier used this month (#270). In a narrow column all boxes one
+                // below the other, the share below "Translate" (#478).
                 int w1 = Math.Max(Math.Max(checkStayOnTop.PreferredSize.Width, checkKeywordAlert.PreferredSize.Width), checkHideSigReports.PreferredSize.Width);
                 int w2 = Math.Max(checkTranslate.PreferredSize.Width, checkListLeft.PreferredSize.Width);
-                int space = Math.Max(6, (options.ClientSize.Width - w1 - w2) / 3);
+                const int row = 26, bar_height = 9;
+                bool one_column = options.ClientSize.Width < w1 + w2 + 3 * 6;
+                int space = one_column ? 6 : Math.Max(6, (options.ClientSize.Width - w1 - w2) / 3);
+                int second = one_column ? space : space + w1 + space;
                 checkStayOnTop.Location = new Point(space, 6);
-                checkKeywordAlert.Location = new Point(space, 32);
-                checkTranslate.Location = new Point(space + w1 + space, 6);
-                checkHideSigReports.Location = new Point(space, 58);
-                checkListLeft.Location = new Point(space + w1 + space, 58);
-                // below "Translate" and as wide, on the line of "Keyword alert"
-                const int bar_height = 9;
-                barTranslateUsage.SetBounds(checkTranslate.Left + 2, 32 + (checkKeywordAlert.PreferredSize.Height - bar_height) / 2,
-                    checkTranslate.PreferredSize.Width - 4, bar_height);
+                checkKeywordAlert.Location = new Point(space, 6 + row);
+                checkTranslate.Location = new Point(second, one_column ? 6 + 2 * row : 6);
+                // below "Translate" and as wide, in two columns on the line of "Keyword alert"
+                int bar_top = one_column ? checkTranslate.Top + row - 2
+                    : checkKeywordAlert.Top + (checkKeywordAlert.PreferredSize.Height - bar_height) / 2;
+                barTranslateUsage.SetBounds(checkTranslate.Left + 2, bar_top, checkTranslate.PreferredSize.Width - 4, bar_height);
+                int third = one_column ? bar_top + bar_height + 4 : 6 + 2 * row;
+                checkHideSigReports.Location = new Point(space, third);
+                checkListLeft.Location = new Point(second, one_column ? third + row : third);
+                int height = checkListLeft.Top + row;
+                if (options.Height == height)
+                    return;
+                // not in the middle of this resize: the list above and the filter would keep their old places
+                if (options.IsHandleCreated)
+                    options.BeginInvoke(new Action(() => { options.Height = height; options.Parent?.PerformLayout(); }));
+                else
+                    options.Height = height;
+            };
+            // the filter field gives way in a narrow column, so that "Clear" stays in it (#478)
+            int clear_left = btnFilterClear.Left, clear_gap = btnFilterClear.Left - txtFilter.Right;
+            pnlFilter.Resize += (s, e) =>
+            {
+                btnFilterClear.Left = Math.Min(clear_left, pnlFilter.ClientSize.Width - btnFilterClear.Width - 4);
+                txtFilter.Width = btnFilterClear.Left - clear_gap - txtFilter.Left;
             };
             splitContainer1.SplitterDistance = 250;   // the two columns of check boxes in the larger font need the room
             options.Controls.Add(checkStayOnTop);
@@ -114,7 +134,9 @@ namespace opentuner
             checkListLeft.CheckedChanged += (s, e) =>
             {
                 _settings.user_list_left = checkListLeft.Checked;
+                KeepUserListWidth();
                 ShowUserListSide();
+                RestoreUserListWidth();
                 RenderChat();   // the new direction creates the chat box again, which loses the fonts and colours of the text
             };
             new ToolTip { AutoPopDelay = 20000 }.SetToolTip(checkListLeft, "The user list on the left side of the chat");
@@ -266,8 +288,32 @@ namespace opentuner
 
         private SocketIO client = null;
 
+        // The bar between chat and user list (#478): put where the user left it, once the window has its size; taken over when
+        // the window is closed or hidden, and saved with the window position.
+        private bool _userlist_width_restored;
+
+        private void RestoreUserListWidth()
+        {
+            // no narrower than the longest box can be read
+            splitContainer1.Panel1MinSize = 6 + 6 + new CheckBox[] { checkStayOnTop, checkKeywordAlert, checkTranslate, checkHideSigReports, checkListLeft }
+                .Max(box => box.PreferredSize.Width);
+            int largest = splitContainer1.Width - splitContainer1.Panel2MinSize - splitContainer1.SplitterWidth;
+            if (largest <= splitContainer1.Panel1MinSize)
+                return;
+            splitContainer1.SplitterDistance = Math.Max(splitContainer1.Panel1MinSize, Math.Min(largest, _settings.gui_chat_userlist_width));
+            _userlist_width_restored = true;
+        }
+
+        private void KeepUserListWidth()
+        {
+            if (_userlist_width_restored && WindowState != FormWindowState.Minimized)
+                _settings.gui_chat_userlist_width = splitContainer1.SplitterDistance;
+        }
+
         private void wbchat_Load(object sender, EventArgs e)
         {
+            RestoreUserListWidth();
+
             if (_settings.nickname.Length > 0)
             {
                 txtNick.Text = _settings.nickname;
@@ -1021,6 +1067,8 @@ namespace opentuner
 
         private void wbchat_FormClosing(object sender, FormClosingEventArgs e)
         {
+            KeepUserListWidth();
+
             // Also a close from outside (WM_CLOSE from a task tool) only hides it: a disposed window could not be shown again
             if ((e.CloseReason == CloseReason.UserClosing || e.CloseReason == CloseReason.TaskManagerClosing) && !_shutdown)
             {
