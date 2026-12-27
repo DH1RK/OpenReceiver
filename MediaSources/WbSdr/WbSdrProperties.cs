@@ -349,6 +349,9 @@ namespace opentuner.MediaSources.WbSdr
         private readonly ulong[] _lost_before = new ulong[MaxTuners];
         private readonly ulong[] _cc_at_lock = new ulong[MaxTuners];      // the counters when the tuner was last without a lock
         private readonly ulong[] _lost_at_lock = new ulong[MaxTuners];
+        private const int UnlockedLogSeconds = 5;
+        private readonly DateTime[] _unlocked_log_at = new DateTime[MaxTuners];
+        private readonly ulong[] _unlocked_log_lost = new ulong[MaxTuners];
 
         private void UpdateExpert(int c, OtSdrNative.ChannelStatus status, bool locked, bool header, double cn_needed)
         {
@@ -1047,6 +1050,23 @@ namespace opentuner.MediaSources.WbSdr
                 _reception_logged[c] = reception;
                 Log.Debug("WB SDR: tuner " + (FirstNumber + c + 1) + " " + _frequency[c] + " kHz: " + reception + " (MER " + status.mer_db.ToString("N1") + " dB, measured SR "
                     + status.measured_symbol_rate.ToString("N0") + ", offset " + status.carrier_offset_hz.ToString("N0") + " Hz)");
+            }
+
+            // A tuner which does not lock (#500): does its receiver keep up? Information, so that --debuglevel 2 has it.
+            if (!active || locked)
+                _unlocked_log_at[c] = DateTime.MinValue;
+            else if (_unlocked_log_at[c] == DateTime.MinValue)
+            {
+                _unlocked_log_at[c] = DateTime.UtcNow;
+                _unlocked_log_lost[c] = status.lost_samples;
+            }
+            else if ((DateTime.UtcNow - _unlocked_log_at[c]).TotalSeconds >= UnlockedLogSeconds)
+            {
+                Log.Information("WB SDR: tuner " + (FirstNumber + c + 1) + " " + _frequency[c] + " kHz " + _symbol_rate[c] + " kS not locked (" + state
+                    + "): dropped samples +" + (status.lost_samples >= _unlocked_log_lost[c] ? status.lost_samples - _unlocked_log_lost[c] : status.lost_samples).ToString("N0")
+                    + " (total " + status.lost_samples.ToString("N0") + "), radio total " + _radio_lost.ToString("N0") + ", level " + status.level_dbfs.ToString("N1") + " dBFS");
+                _unlocked_log_at[c] = DateTime.UtcNow;
+                _unlocked_log_lost[c] = status.lost_samples;
             }
 
             double mer = seen ? status.mer_db : 0;
