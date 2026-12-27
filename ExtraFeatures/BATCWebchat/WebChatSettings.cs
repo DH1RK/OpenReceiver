@@ -9,7 +9,7 @@
         public int chat_font_size = 10;
         public int gui_chat_width = 800;
         public int gui_chat_height = 600;
-        public int gui_chat_seperator = 220;
+        public int gui_chat_userlist_width = 250;   // the bar between chat and user list, where the user left it (#478)
         public bool gui_autostart = false;
         public bool gui_autologin = false;
         public int gui_chat_x = 0;
