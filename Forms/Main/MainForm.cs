@@ -1272,6 +1272,15 @@ namespace opentuner
                     ffmpeg_video_player.MouseDoubleClick += video_player_MouseDoubleClick;
                     ffmpeg_video_player.MouseDown += video_player_MouseDown;
                     ffmpeg_video_player.ToggleFullScreenOnDoubleClick = false; // own full screen handling, see issue #22
+                    // mouse and keys are ours: by default the control rotates on Shift+wheel, zooms on Ctrl+wheel, moves on Ctrl+drag
+                    // and has key bindings of its own
+                    ffmpeg_video_player.PanRotateOnShiftWheel = false;
+                    ffmpeg_video_player.PanZoomOnCtrlWheel = false;
+                    ffmpeg_video_player.PanMoveOnCtrl = false;
+                    ffmpeg_video_player.KeyBindings = false;
+                    ffmpeg_video_player.DragMove = false;
+                    ffmpeg_video_player.SwapOnDrop = false;
+                    ffmpeg_video_player.SwapDragEnterOnShift = false;
                     ffmpeg_video_player.Tag = nr;
                     video_control = ffmpeg_video_player;
 
