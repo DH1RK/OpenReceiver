@@ -129,7 +129,7 @@ namespace opentuner
             }
             else
             {
-                lblNimFreq.ForeColor = Color.Black;
+                lblNimFreq.ForeColor = Color.White;
                 btnUpdateFreq.Enabled = true;
             }
         }
@@ -219,7 +219,7 @@ namespace opentuner
 
         private void lblkHz_MouseLeave(object sender, EventArgs e)
         {
-            lblkHz.ForeColor = Color.Black;
+            lblkHz.ForeColor = Color.White;
         }
 
         private void lblmHz_MouseEnter(object sender, EventArgs e)
@@ -229,7 +229,7 @@ namespace opentuner
 
         private void lblmHz_MouseLeave(object sender, EventArgs e)
         {
-            lblmHz.ForeColor = Color.Black;
+            lblmHz.ForeColor = Color.White;
         }
 
         private void lblgHz_MouseEnter(object sender, EventArgs e)
@@ -239,7 +239,7 @@ namespace opentuner
 
         private void lblgHz_MouseLeave(object sender, EventArgs e)
         {
-            lblgHz.ForeColor = Color.Black;
+            lblgHz.ForeColor = Color.White;
         }
 
         private void TunerControlForm_FormClosing(object sender, FormClosingEventArgs e)
