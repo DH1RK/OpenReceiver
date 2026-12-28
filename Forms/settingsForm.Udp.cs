@@ -25,16 +25,22 @@ namespace opentuner
         private readonly Label[] _udp_target = new Label[UdpTuners];
         private bool _udp_loading;
 
+        private FlexCheckBox _status_page;
+        private TextBox _status_page_port;
+        private TextBox _status_page_callsign;
+
         private void BuildUdpTargets()
         {
             _udp_loading = true;
             foreach (Control old in groupBox1.Controls)
                 old.Visible = false;
 
-            groupBox1.Height += UdpExtraHeight;
-            groupBox3.Height += UdpExtraHeight;
+            const int status_row = 28;      // the row of the status page below the table (#504)
+            groupBox1.Height += UdpExtraHeight + status_row;
+            groupBox3.Height += UdpExtraHeight + status_row;
             foreach (Control below in new Control[] { groupBox4, btnSave, btnCancel })
-                below.Top += UdpExtraHeight;
+                below.Top += UdpExtraHeight + status_row;
+            ClientSize = new Size(ClientSize.Width, ClientSize.Height + status_row);
 
             var tips = new ToolTip { AutoPopDelay = 30000 };
             string[] hosts = _settings.streamer_udp_hosts;
@@ -76,6 +82,22 @@ namespace opentuner
                 groupBox1.Controls.Add(_udp_steady[tuner]);
                 groupBox1.Controls.Add(_udp_target[tuner]);
             }
+
+            int status_top = UdpRowTop + UdpTuners * UdpRowPitch + 6;
+            _status_page = new FlexCheckBox { Text = "Status line for OBS, callsign:", AutoSize = true, Location = new Point(14, status_top + 2),
+                                              Checked = _settings.status_page_enabled };
+            groupBox1.Controls.Add(_status_page);
+            _status_page_callsign = UdpBox(_settings.status_page_callsign, 250, status_top, 80, 12);
+            _status_page_callsign.CharacterCasing = CharacterCasing.Upper;
+            groupBox1.Controls.Add(new Label { Text = "Port:", AutoSize = true, Location = new Point(338, status_top + 3) });
+            _status_page_port = UdpBox(_settings.status_page_port.ToString(), 376, status_top, 36, 5);
+            _status_page_port.Width = 38;
+            tips.SetToolTip(_status_page_callsign, "Your callsign: /status?own shows the tuner which receives a station of this name.");
+            tips.SetToolTip(_status_page, "The info line as a web page for a Browser source in OBS (this PC only).\n" +
+                                          "http://127.0.0.1:port/status shows the tuner which streams by UDP,\n" +
+                                          "http://127.0.0.1:port/status?own the tuner which receives your callsign.\n" +
+                                          "/status?tuner=2 shows a fixed tuner. " +
+                                          "&width=1280 sets the width of the line, &scale=2 enlarges it sharply.");
 
             _udp_one.CheckedChanged += (s, e) => ShowUdpTargets();
             _udp_single.CheckedChanged += (s, e) => { OnlyOneSteady(-1); ShowUdpTargets(); };

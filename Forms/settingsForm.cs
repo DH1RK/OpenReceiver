@@ -218,6 +218,10 @@ namespace opentuner
             _settings.last_heard_place = comboLastHeard.SelectedIndex + 1;
             if (int.TryParse(txtStreamDeckPort.Text, out int streamdeck_port) && streamdeck_port >= 1024 && streamdeck_port <= 65535)
                 _settings.streamdeck_port = streamdeck_port;
+            _settings.status_page_enabled = _status_page.Checked;
+            _settings.status_page_callsign = _status_page_callsign.Text.Trim();
+            if (int.TryParse(_status_page_port.Text, out int status_port) && status_port >= 1024 && status_port <= 65535)
+                _settings.status_page_port = status_port;
 
             _settings.mute_at_startup = checkBoxMuted.Checked;
             _settings.station_text_auto = checkStationText.Checked;

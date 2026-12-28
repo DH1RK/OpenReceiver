@@ -727,6 +727,7 @@ namespace opentuner
             _uiWatchdog = null;
 
             StopStreamDeck();
+            StopStatusPage();
 
             Application.RemoveMessageFilter(this);
 
@@ -875,6 +876,7 @@ namespace opentuner
             }
 
             StartStreamDeck();
+            ApplyStatusPage();
 
             // auto connect if specified
             if (_settings.auto_connect || _settings.connect_at_start)
@@ -1094,6 +1096,7 @@ namespace opentuner
 
                 _settingsManager.SaveSettings(_settings);
                 ApplyUdpSettings();
+                ApplyStatusPage();
                 ShowLastHeard();
             }
         }
