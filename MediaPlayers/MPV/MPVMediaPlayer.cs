@@ -513,6 +513,12 @@ namespace opentuner.MediaPlayers.MPV
 
             _videoBuffer.Clear();
 
+            // less delay for a live signal (#506): mpv's low-latency profile and no cache, set before the file is loaded
+            int profile_result = mpv_set_option_string(_mpvHandle, LibMpv.GetUtf8Bytes("profile"), LibMpv.GetUtf8Bytes("low-latency"));
+            int cache_result = mpv_set_option_string(_mpvHandle, LibMpv.GetUtf8Bytes("cache"), LibMpv.GetUtf8Bytes("no"));
+            if (profile_result < 0 || cache_result < 0)
+                Log.Warning("MPV: low-latency options not accepted, profile " + profile_result + ", cache " + cache_result);
+
             string balance_filter = AudioBalance.MpvFilter(_balance);
             if (balance_filter.Length > 0)
                 mpv_set_option_string(_mpvHandle, LibMpv.GetUtf8Bytes("af"), LibMpv.GetUtf8Bytes(balance_filter));
