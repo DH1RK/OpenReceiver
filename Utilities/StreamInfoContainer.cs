@@ -103,8 +103,52 @@ namespace opentuner.Utilities
             if (Height != wanted_height)   // changing Height inside OnPaint re-triggers layout: only when needed
                 Height = wanted_height;
 
+            PaintLine(g, Width, false);
+        }
+
+        // for the picture of the status page (#504): the line without the selection frame and the "T" (both are only for the mouse)
+        public bool HasData => last_info_data != null;
+
+        public bool ReceivesStation(string call) =>
+            last_info_data != null && last_info_data.demod_locked &&
+            last_info_data.service_name?.IndexOf(call, StringComparison.OrdinalIgnoreCase) >= 0;
+
+        public int LineHeight
+        {
+            get
+            {
+                using (Graphics g = CreateGraphics())
+                    return (int)g.MeasureString("Temp", font).Height + 10;
+            }
+        }
+
+        // the width at which nothing has to be shrunk
+        public int NaturalWidth()
+        {
+            using (Graphics g = CreateGraphics())
+            {
+                float width = DrawContent(g, false) + 10;
+                foreach (var (shown, letter) in new[] { (last_info_data.streaming, "U"), (last_info_data.recording, "R"),
+                                                        (last_info_data.fec_manual, "M"), (last_info_data.pid_manual, "P") })
+                    if (shown)
+                        width += g.MeasureString(letter, font).Width + 4;
+                return (int)width + 1;
+            }
+        }
+
+        public void PaintPicture(Graphics g, int width)
+        {
+            // the places which react to the mouse belong to the window: keep them
+            var places = (_audio_rect, _balance_rect, _udp_rect, _rec_rect, _text_rect, _hit_scale, _hit_offset_y);
+            PaintLine(g, width, true);
+            (_audio_rect, _balance_rect, _udp_rect, _rec_rect, _text_rect, _hit_scale, _hit_offset_y) = places;
+        }
+
+        private void PaintLine(Graphics g, int Width, bool picture)
+        {
+            int Height = LineHeight;
             g.FillRectangle(Brushes.Black, 0, 0, Width, Height);
-            if (_highlight_color.IsEmpty)
+            if (picture || _highlight_color.IsEmpty)
             {
                 g.DrawRectangle(Pens.White, 0, 0, Width - 1, Height - 1);
             }
@@ -129,7 +173,7 @@ namespace opentuner.Utilities
             float rec_width = last_info_data.recording ? g.MeasureString("R", font).Width + 4 : 0;
             float man_width = last_info_data.fec_manual ? g.MeasureString("M", font).Width + 4 : 0;
             float pid_width = last_info_data.pid_manual ? g.MeasureString("P", font).Width + 4 : 0;
-            float tele_width = g.MeasureString("T", font).Width + 4;
+            float tele_width = picture ? 0 : g.MeasureString("T", font).Width + 4;
             float needed = DrawContent(g, false);
             float available = Width - 4 - udp_width - rec_width - man_width - pid_width - tele_width;
             float scale = 1f;
@@ -139,6 +183,7 @@ namespace opentuner.Utilities
             _hit_scale = scale;
             _hit_offset_y = scale < 1f ? Height * (1f - scale) / 2f : 0f;
 
+            System.Drawing.Drawing2D.GraphicsState unscaled = g.Save();
             if (scale < 1f)
             {
                 g.TranslateTransform(0, Height * (1f - scale) / 2f);   // keep it vertically centred
@@ -147,11 +192,12 @@ namespace opentuner.Utilities
 
             DrawContent(g, true);
 
-            g.ResetTransform();
+            g.Restore(unscaled);
 
             // T has the right end, the other letters stand left of it
             Brush tele_brush = _tele == TeleState.Shown ? Brushes.DeepSkyBlue : _tele == TeleState.Available ? Brushes.Orange : Brushes.DimGray;
-            g.DrawString("T", font, tele_brush, new PointF(Width - tele_width - 2, 5));
+            if (!picture)
+                g.DrawString("T", font, tele_brush, new PointF(Width - tele_width - 2, 5));
             _text_rect = new RectangleF(Width - tele_width - 8, 0, tele_width + 8, Height);     // one letter: a wider place to click
             float right = Width - tele_width;
 
