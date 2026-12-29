@@ -75,7 +75,7 @@ namespace opentuner
         // "Discard notches at start" (#485): every start begins without notches
         public bool discard_notches_at_start = false;
 
-        // "Keep window size and position": the window size, position and state are not overwritten when OpenReceiver closes
+        // "Lock window size and position": the window size, position and state are not overwritten when OpenReceiver closes
         public bool gui_window_locked = false;
 
         public bool hide_properties = false; // can also be toggled with CTRL-P

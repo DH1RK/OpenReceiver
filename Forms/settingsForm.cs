@@ -107,12 +107,12 @@ namespace opentuner
 
             checkConnectAtStart = new FlexCheckBox { Text = "Connect the source at start", AutoSize = true, Location = new Point(24, 74) };
             checkNoSave = new FlexCheckBox { Text = "Do not save settings when closing", AutoSize = true, Location = new Point(300, 74) };
-            checkLockWindow = new FlexCheckBox { Text = "Keep window size and position", AutoSize = true, Location = new Point(620, 74) };
+            checkLockWindow = new FlexCheckBox { Text = "Lock window size and position", AutoSize = true, Location = new Point(620, 74) };
             groupBox2.Controls.Add(checkConnectAtStart);
             groupBox2.Controls.Add(checkNoSave);
             groupBox2.Controls.Add(checkLockWindow);
 
-            // under "Keep window size and position"
+            // under "Lock window size and position"
             comboLastHeard = new FlexComboBox { DropDownStyle = ComboBoxStyle.DropDownList, Location = new Point(710, 107), Width = 170 };
             comboLastHeard.Items.AddRange(MainForm.HeardPlaces);
             groupBox2.Controls.Add(new Label { Text = "Last heard:", AutoSize = true, Location = new Point(620, 111) });

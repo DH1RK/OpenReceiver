@@ -392,7 +392,7 @@ namespace opentuner
             _settings.FillVideoLists();
             ExpertTunerView.OpenSections = _settings.expert_open_status;     // the views change it, saved with the settings
 
-            // The first start of an instance: its file is a copy of the one of instance 1. The window of instance 1 and its "Keep window
+            // The first start of an instance: its file is a copy of the one of instance 1. The window of instance 1 and its "Lock window
             // size and position" are not taken over (the instance would never keep a window of its own, #216): it starts where Windows
             // puts it and keeps its own window from then on. Saved at once, so a start that is not closed normally leaves no copy of it.
             if (opentuner.MediaSources.Minitiouner.BoardTable.MainSettingsCopied)
@@ -409,7 +409,7 @@ namespace opentuner
             // reset autoconnect. Will be updated in the next step
             _settings.auto_connect = false;
 
-            // the window as the settings file has it: with "Keep window size and position" this is what the file keeps, also when a
+            // the window as the settings file has it: with "Lock window size and position" this is what the file keeps, also when a
             // command line option sets another window for this start
             _stored_window = (_settings.gui_window_state, _settings.gui_window_width, _settings.gui_window_height, _settings.gui_window_x, _settings.gui_window_y);
 
@@ -757,7 +757,13 @@ namespace opentuner
                 _settings.gui_spectrum_height = splitContainer2.Panel2.Height;
 
             if (_settings_save && !_settings.no_save_on_exit)
+            {
+                Log.Information("Main window: closing, saving {Place}{Kept}", WindowPlaceText(),
+                    _settings.gui_window_locked ? " (the kept place, Lock window size and position is on)" : "");
                 _settingsManager.SaveSettings(_settings);
+            }
+            else
+                Log.Information("Main window: closing, settings are not saved (Do not save settings when closing or --nosave)");
             opentuner.ExtraFeatures.LastHeard.LastHeardList.Shared.Save();
             opentuner.ExtraFeatures.Statistics.TransmissionLog.Shared.Save(true);
 
@@ -866,6 +872,9 @@ namespace opentuner
                 }
             }
 
+            Log.Information("Main window: Lock window size and position = {Keep}, Do not save settings when closing = {NoSave}, --nosave = {CliNoSave}",
+                _settings.gui_window_locked, _settings.no_save_on_exit, !_settings_save);
+
             if (_settings.gui_window_width != -1)
             {
                 Log.Information("Restoring Window Position:");
@@ -880,6 +889,13 @@ namespace opentuner
 
                 this.WindowState = (FormWindowState)_settings.gui_window_state;
             }
+            LogMainWindow("shown");
+
+            // from now on the window is stored as soon as it is moved or resized (#509)
+            _window_place_timer = new System.Windows.Forms.Timer { Interval = 1000 };
+            _window_place_timer.Tick += (s, ev) => SaveWindowPlace();
+            LocationChanged += WindowPlaceChanged;
+            SizeChanged += WindowPlaceChanged;
 
             StartStreamDeck();
             ApplyStatusPage();
@@ -1139,6 +1155,46 @@ namespace opentuner
                 hidePanelToolStripMenuItem.ForeColor = CommandLineColor;
             if (_cli_overrides.Contains("extratools"))
                 hideExtraToolStripMenuItem.ForeColor = CommandLineColor;
+        }
+
+        private System.Windows.Forms.Timer _window_place_timer;
+
+        private void LogMainWindow(string what)
+        {
+            Log.Information("Main window: {What} {Width} x {Height} at {X}, {Y}, state {State}", what, Width, Height, Left, Top, WindowState);
+        }
+
+        // the place as it stands in the settings
+        private string WindowPlaceText() => _settings.gui_window_width + " x " + _settings.gui_window_height + " at "
+            + _settings.gui_window_x + ", " + _settings.gui_window_y + ", state " + (FormWindowState)_settings.gui_window_state;
+
+        // while the window is dragged this comes again and again: saved when it rests for a second
+        private void WindowPlaceChanged(object sender, EventArgs e)
+        {
+            _window_place_timer.Stop();
+            _window_place_timer.Start();
+        }
+
+        // Also saved while OpenReceiver runs, not only when it is closed: else a start that ends with a crash, a hang or a
+        // killed process comes back at the old place (#509). The window itself is not touched.
+        private void SaveWindowPlace()
+        {
+            _window_place_timer.Stop();
+            if (_closing || _fullscreen_form != null || WindowState == FormWindowState.Minimized
+                || _settings.gui_window_locked || !_settings_save || _settings.no_save_on_exit)
+                return;
+
+            System.Drawing.Rectangle bounds = WindowState == FormWindowState.Normal ? Bounds : RestoreBounds;
+            if (bounds.Width <= 0 || bounds.Height <= 0)
+                return;
+
+            var place = ((int)WindowState, bounds.Width, bounds.Height, bounds.Left, bounds.Top);
+            if (place == (_settings.gui_window_state, _settings.gui_window_width, _settings.gui_window_height, _settings.gui_window_x, _settings.gui_window_y))
+                return;
+
+            (_settings.gui_window_state, _settings.gui_window_width, _settings.gui_window_height, _settings.gui_window_x, _settings.gui_window_y) = place;
+            Log.Information("Main window: moved or resized, saving {Place}", WindowPlaceText());
+            _settingsManager.SaveSettings(_settings);
         }
 
         // The window state, size and position as they are now (a minimised or maximised window with the size it returns to)
