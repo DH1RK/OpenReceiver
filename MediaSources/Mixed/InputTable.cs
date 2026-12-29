@@ -72,8 +72,6 @@ namespace opentuner.MediaSources.Mixed
             var used = rows.Where(r => r.Used).ToList();
             if (used.Count == 0)
                 return "Tick at least one input.";
-            if (used.Count > 1 && used.Any(r => r.Type == Longmynd))
-                return "Longmynd cannot be mixed with other inputs yet. Use it alone.";
             return null;
         }
 
@@ -183,8 +181,9 @@ namespace opentuner.MediaSources.Mixed
         private static void CheckLongmynd(InputState state, LongmyndSource longmynd)
         {
             var (host, port) = longmynd.Target;
-            state.Device = "Longmynd " + host + ":" + port;
-            state.Found = Answers(host, port);
+            state.Tuners = 1;
+            state.Device = longmynd.IsTestMode ? "Longmynd test mode (TS only)" : "Longmynd " + host + ":" + port;
+            state.Found = longmynd.IsTestMode || Answers(host, port);
             if (!state.Found)
                 state.Note = "does not answer";
         }

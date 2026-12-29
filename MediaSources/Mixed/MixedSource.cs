@@ -1,4 +1,5 @@
 ﻿using opentuner.MediaPlayers;
+using opentuner.MediaSources.Longmynd;
 using opentuner.MediaSources.Minitiouner;
 using opentuner.MediaSources.WbSdr;
 using opentuner.MediaSources.WinterHill;
@@ -96,6 +97,8 @@ namespace opentuner.MediaSources.Mixed
                 }
                 else if (part.Source is WinterHillSource network)
                     count = network.PlanReceivers(limit);
+                else if (part.Source is LongmyndSource)
+                    count = System.Math.Min(1, System.Math.Max(0, limit));
                 plan[part] = count;
                 planned += count;
             }
@@ -131,6 +134,8 @@ namespace opentuner.MediaSources.Mixed
                     usb.FirstNumber = part.First;
                 else if (part.Source is WinterHillSource network)
                     network.FirstNumber = part.First;
+                else if (part.Source is LongmyndSource longmynd)
+                    longmynd.FirstNumber = part.First;
 
                 Start(part, VideoChangeCB, Parent);
                 started.Add(part);
@@ -205,6 +210,8 @@ namespace opentuner.MediaSources.Mixed
                     network.TunerLimit = MaxTuners;
                     network.FirstNumber = 0;
                 }
+                else if (part.Source is LongmyndSource longmynd)
+                    longmynd.FirstNumber = 0;
             }
         }
 

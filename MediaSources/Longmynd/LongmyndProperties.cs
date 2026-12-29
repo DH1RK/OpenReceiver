@@ -112,7 +112,7 @@ namespace opentuner.MediaSources.Longmynd
             _expert_panel.AutoScroll = true;
             opentuner.DarkTheme.DarkScrollBars(_expert_panel);
             _expert_panel.Padding = new Padding(0, 0, 0, 14);
-            _expert_1 = new ExpertTunerView("Tuner 1", _expert_panel, false);
+            _expert_1 = new ExpertTunerView("Tuner " + (FirstNumber + 1), _expert_panel, false) { HistoryTuner = FirstNumber };
             _expert_1.AddStatusLeds(
                 ("LOCK", "The demodulator is locked"),
                 ("HEADER", "A header was found, not locked yet"),
@@ -124,7 +124,7 @@ namespace opentuner.MediaSources.Longmynd
             _tsinfo_panel.Dock = DockStyle.Fill;
             _tsinfo_panel.AutoScroll = true;
             opentuner.DarkTheme.DarkScrollBars(_tsinfo_panel);
-            _tsinfo_1 = new TsInfoTunerView("Tuner 1", _tsinfo_panel, () => _testModeParser ?? _tsParser);
+            _tsinfo_1 = new TsInfoTunerView("Tuner " + (FirstNumber + 1), _tsinfo_panel, () => _testModeParser ?? _tsParser);
 
             // "Special" tab: symbol rate buttons, derotator and the tuning trim (the capture range cannot be changed with Longmynd)
             _frequency_panel = new Panel();
@@ -132,7 +132,7 @@ namespace opentuner.MediaSources.Longmynd
             _frequency_panel.AutoScroll = true;
             opentuner.DarkTheme.DarkScrollBars(_frequency_panel);
             _freq_correction_ppm = _settings.FreqCorrectionPpm;
-            _frequency_1 = new FrequencyTunerView("Tuner 1", _frequency_panel, false);
+            _frequency_1 = new FrequencyTunerView("Tuner " + (FirstNumber + 1), _frequency_panel, false);
             _frequency_1.SetTrim(0, _freq_correction_ppm);
             _frequency_1.TrimChanged += (capture, correction) => ApplyTunerTrim(capture, correction);
             _frequency_1.SymbolRateSelected += rate =>
@@ -169,7 +169,7 @@ namespace opentuner.MediaSources.Longmynd
 
         private DynamicPropertyGroup ConfigureTunerProperties(int tuner)
         {
-            DynamicPropertyGroup dynamicPropertyGroup = new DynamicPropertyGroup("Tuner " + tuner.ToString(), _parent);
+            DynamicPropertyGroup dynamicPropertyGroup = new DynamicPropertyGroup("Tuner " + (FirstNumber + tuner), _parent);
             dynamicPropertyGroup.OnSlidersChanged += DynamicPropertyGroup_OnSliderChanged;
             dynamicPropertyGroup.OnMediaButtonPressed += DynamicPropertyGroup_OnMediaButtonPressed;
 
@@ -324,7 +324,7 @@ namespace opentuner.MediaSources.Longmynd
 
         private void UpdateMediaProperties(int player, MediaStatus media_status)
         {
-            int tuner = player + 1;
+            int tuner = FirstNumber + player + 1;
 
             DynamicPropertyGroup _tuner = _tuner1_properties;
 
