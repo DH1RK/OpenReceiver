@@ -53,12 +53,12 @@ namespace opentuner.Utilities
                 StateChanged?.Invoke();
             };
             Disposed += (s, e) => _hide_timer.Dispose();
-            _hand_timer.Tick += (s, e) =>
+            _sign_timer.Tick += (s, e) =>
             {
-                ShowHand();
+                ShowSign();
                 StateChanged?.Invoke();
             };
-            Disposed += (s, e) => _hand_timer.Dispose();
+            Disposed += (s, e) => _sign_timer.Dispose();
             SetStyle(ControlStyles.OptimizedDoubleBuffer | ControlStyles.AllPaintingInWmPaint | ControlStyles.UserPaint, true);
             SetStyle(ControlStyles.Selectable, false);
             BackColor = Color.Black;
@@ -78,19 +78,23 @@ namespace opentuner.Utilities
             internal GuideText Text, Deleted;
             internal string Service;
             internal bool Wanted;
-            internal DateTime HandUntil;
+            internal DateTime SignUntil;
+            internal string Sign;
+            internal bool Hand;
         }
 
         private DateTime _moved_until;     // so long the data of the station before are left aside
 
         public State_ Save()
         {
-            return new State_ { History = new List<object>(_history), Text = _text, Deleted = _deleted, Service = _service, Wanted = _wanted, HandUntil = _hand_until };
+            return new State_ { History = new List<object>(_history), Text = _text, Deleted = _deleted, Service = _service, Wanted = _wanted, SignUntil = _sign_until, Sign = _sign, Hand = _hand };
         }
 
         public void Restore(State_ state)
         {
-            _hand_until = state.HandUntil;
+            _sign_until = state.SignUntil;
+            _sign = state.Sign;
+            _hand = state.Hand;
             _hide_timer.Stop();
             _history.Clear();
             foreach (object message in state.History)
@@ -100,7 +104,7 @@ namespace opentuner.Utilities
             _service = state.Service;
             _wanted = state.Wanted;
             _moved_until = DateTime.UtcNow.AddSeconds(15);
-            ShowHand();
+            ShowSign();
         }
 
         private void Attach()
@@ -146,48 +150,85 @@ namespace opentuner.Utilities
             if (e.Button != MouseButtons.Right)
                 return;
 
-            _hand_until = DateTime.MinValue;
-            ShowHand();
+            _sign_until = DateTime.MinValue;
+            _hand = false;
+            ShowSign();
             Clear();
         }
 
         // Commands of the station (#529). The numbers acted on: a command is repeated for some seconds, and it stays done
         // when the station moves to another tuner (therefore one list for all videos).
         private static readonly HashSet<string> _done = new HashSet<string>();
-        private const int HandSeconds = 30;
-        private DateTime _hand_until;
+        private const int SignSeconds = 15;
+        private DateTime _sign_until;
+        private string _sign = "";
 
-        public bool HandRaised { get { return DateTime.UtcNow < _hand_until; } }
+        private bool _hand;     // a raised hand stays until Clear (as in Teams), the other signs go by themselves
 
-        private const string HandSign = "\u270B";
-        private readonly Timer _hand_timer = new Timer();     // takes the hand down again
+        // the signs the station shows just now: the raised hand first
+        private List<string> Signs()
+        {
+            var signs = new List<string>();
+            if (_hand)
+                signs.Add(SignOf(GuideCommandCode.RaiseHand));
+            if (SignShown)
+                signs.Add(_sign);
+            return signs;
+        }
+
+        private bool SignShown { get { return DateTime.UtcNow < _sign_until; } }
+
+        // the pictures of the signs, built into the program
+        private static string SignOf(GuideCommandCode code)
+        {
+            switch (code)
+            {
+                case GuideCommandCode.RaiseHand: return "hand";
+                case GuideCommandCode.Like: return "like";
+                case GuideCommandCode.Heart: return "heart";
+                case GuideCommandCode.Applause: return "applause";
+                case GuideCommandCode.Laugh: return "laugh";
+                case GuideCommandCode.Surprised: return "surprised";
+                default: return "";     // unknown: from a newer OpenTransmitter
+            }
+        }
+
+        private static readonly Dictionary<string, Image> _pictures = new Dictionary<string, Image>();
+
+        private static Image Picture(string name)
+        {
+            if (!_pictures.TryGetValue(name, out Image picture))
+            {
+                using (var stream = typeof(StationTextOverlay).Assembly.GetManifestResourceStream("signs." + name + ".png"))
+                using (Image image = Image.FromStream(stream))
+                    picture = new Bitmap(image);
+                _pictures[name] = picture;
+            }
+            return picture;
+        }
+
+        private readonly Timer _sign_timer = new Timer();     // takes a sign away again
 
         private bool TextShown { get { return _wanted && HasText; } }
 
-        // shows or hides the hand, and hides it when its time is over
-        private void ShowHand()
+        // shows or hides the sign, and hides it when its time is over
+        private void ShowSign()
         {
-            _hand_timer.Stop();
-            if (HandRaised)
+            _sign_timer.Stop();
+            if (SignShown)
             {
-                _hand_timer.Interval = Math.Max(100, (int)(_hand_until - DateTime.UtcNow).TotalMilliseconds);
-                _hand_timer.Start();
+                _sign_timer.Interval = Math.Max(100, (int)(_sign_until - DateTime.UtcNow).TotalMilliseconds);
+                _sign_timer.Start();
             }
             Place();
             Invalidate();
         }
 
-        // the hand is twice as large as the text
-        private Font HandFont()
+        // a sign is about three lines of text high
+        private int SignSize(Graphics g)
         {
-            using (Font text = TextFont())
-                return new Font("Segoe UI Symbol", text.Size * 2);
-        }
-
-        private int HandHeight(Graphics g)
-        {
-            using (Font font = HandFont())
-                return (int)Math.Ceiling(g.MeasureString(HandSign, font).Height);
+            using (Font font = TextFont())
+                return (int)Math.Ceiling(font.GetHeight(g) * 2.5f);
         }
 
         private void Execute(GuideCommand command)
@@ -202,12 +243,21 @@ namespace opentuner.Utilities
                     _history.Clear();
                     _deleted = null;
                     Wanted = false;
-                    _hand_until = DateTime.MinValue;    // Clear takes the hand down too
-                    ShowHand();
+                    _sign_until = DateTime.MinValue;    // Clear takes the signs away too
+                    _hand = false;
+                    ShowSign();
                     break;
                 case GuideCommandCode.RaiseHand:
-                    _hand_until = DateTime.UtcNow.AddSeconds(HandSeconds);
-                    ShowHand();
+                    _hand = true;
+                    ShowSign();
+                    break;
+                default:
+                    string sign = SignOf(command.Code);
+                    if (sign.Length == 0)
+                        break;
+                    _sign = sign;
+                    _sign_until = DateTime.UtcNow.AddSeconds(SignSeconds);
+                    ShowSign();
                     break;
             }
         }
@@ -235,8 +285,9 @@ namespace opentuner.Utilities
                     _history.Clear();
                     _text = null;   // its text may have arrived before its name
                     _deleted = null;
-                    _hand_until = DateTime.MinValue;
-                    ShowHand();
+                    _sign_until = DateTime.MinValue;
+                    _hand = false;
+                    ShowSign();
                 }
                 _service = data.service_name;
             }
@@ -289,20 +340,20 @@ namespace opentuner.Utilities
         // as high as the text needs, at most the whole video, at its lower edge
         private void Place()
         {
-            bool show = (TextShown || HandRaised) && _video.Width > 4 * Margin_ && _video.Height > 0;
+            bool show = (TextShown || Signs().Count > 0) && _video.Width > 4 * Margin_ && _video.Height > 0;
 
             if (show)
             {
                 using (Graphics g = CreateGraphics())
                 using (Font font = TextFont())
                 {
-                    int height = 2 * Margin_ + (HandRaised ? HandHeight(g) : 0);
+                    int height = 2 * Margin_ + (Signs().Count > 0 ? SignSize(g) : 0);
                     int width = _video.Width;
                     if (TextShown)
                         foreach (Message message in _history)
                             height += Height_(g, font, _video.Width, message);
                     else
-                        width = Math.Min(height, _video.Width);
+                        width = Math.Min(2 * Margin_ + Signs().Count * (SignSize(g) + Margin_) - Margin_, _video.Width);
                     height = Math.Min(height, _video.Height);
                     Bounds = new Rectangle(_video.Left, _video.Bottom - height, width, height);
                 }
@@ -346,12 +397,14 @@ namespace opentuner.Utilities
         {
             base.OnPaint(e);
 
-            int hand_height = 0;
-            if (HandRaised)
+            int sign_height = 0;
+            List<string> signs = Signs();
+            if (signs.Count > 0)
             {
-                hand_height = HandHeight(e.Graphics);
-                using (Font hand = HandFont())
-                    e.Graphics.DrawString(HandSign, hand, Brushes.Gold, Margin_, Margin_);
+                sign_height = SignSize(e.Graphics);
+                e.Graphics.InterpolationMode = System.Drawing.Drawing2D.InterpolationMode.HighQualityBicubic;
+                for (int c = 0; c < signs.Count; c++)
+                    e.Graphics.DrawImage(Picture(signs[c]), Margin_ + c * (sign_height + Margin_), Margin_, sign_height, sign_height);
             }
 
             if (!TextShown)
@@ -362,11 +415,11 @@ namespace opentuner.Utilities
             {
                 // if not all fit into the video, the oldest are left out
                 int first = _history.Count - 1;
-                int used = 2 * Margin_ + hand_height + Height_(e.Graphics, font, Width, _history[first]);
+                int used = 2 * Margin_ + sign_height + Height_(e.Graphics, font, Width, _history[first]);
                 while (first > 0 && used + Height_(e.Graphics, font, Width, _history[first - 1]) <= Height)
                     used += Height_(e.Graphics, font, Width, _history[--first]);
 
-                float y = Margin_ + hand_height;
+                float y = Margin_ + sign_height;
                 for (int c = first; c < _history.Count; c++)
                 {
                     Message message = _history[c];

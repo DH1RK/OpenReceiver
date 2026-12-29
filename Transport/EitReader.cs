@@ -6,7 +6,8 @@ namespace opentuner
 {
     // Commands OpenTransmitter sends with the picture (#529): a private descriptor in the present event, tag 0xF0, length 8,
     // "OTCM", version 1, command, number (2 bytes). It is repeated for some seconds: every number is acted on once.
-    public enum GuideCommandCode : byte { Clear = 1, RaiseHand = 2 }
+    // 2 and up are signs, shown over the video for a short time.
+    public enum GuideCommandCode : byte { Clear = 1, RaiseHand = 2, Like = 3, Heart = 4, Applause = 5, Laugh = 6, Surprised = 7 }
 
     public readonly record struct GuideCommand(GuideCommandCode Code, ushort Number);
 

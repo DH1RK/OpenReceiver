@@ -68,6 +68,8 @@
   </ItemGroup>
 
   <ItemGroup>
+    <!-- the signs a station shows over its video (#529): Fluent Emoji of Microsoft, MIT -->
+    <EmbeddedResource Include="Data\signs\*.png" LogicalName="signs.%(Filename).png" />
     <Content Include="Data\bandplan.xml" Link="extra\bandplan.xml">
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
     </Content>

@@ -1857,10 +1857,7 @@ namespace opentuner
 
             TeleState state = _text_overlays[video_nr].State;
             if (video_nr < info_display.Count && info_display[video_nr] != null)
-            {
                 info_display[video_nr].Tele = state;
-                info_display[video_nr].Hand = _text_overlays[video_nr].HandRaised;
-            }
             videoSource?.SetStationTextState(video_nr, state);
         }
 
