@@ -324,6 +324,21 @@ namespace opentuner
             }
         }
 
+        // the tile at this place of the screen, -1 = none (drop target of a dragged video, #521)
+        public int TunerAt(Point screen)
+        {
+            if (!Visible)
+                return -1;
+
+            Point at = PointToClient(screen);
+            for (int i = 0; i < _tiles.Count; i++)
+            {
+                if (Area(i).Contains(at))
+                    return i;
+            }
+            return -1;
+        }
+
         private Rectangle Area(int tuner)
         {
             float width = Math.Min(MaxTileWidth * DeviceDpi / 96f, (Width - BlWidth - AutoWidth - GridWidth - Extra) / (float)Math.Max(1, _tiles.Count));
