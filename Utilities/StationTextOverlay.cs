@@ -65,6 +65,37 @@ namespace opentuner.Utilities
             Attach();
         }
 
+        // The station moved to another tuner (#521): its texts and whether they are shown go with it.
+        public sealed class State_
+        {
+            internal List<object> History;
+            internal GuideText Text, Deleted;
+            internal string Service;
+            internal bool Wanted;
+        }
+
+        private DateTime _moved_until;     // so long the data of the station before are left aside
+
+        public State_ Save()
+        {
+            return new State_ { History = new List<object>(_history), Text = _text, Deleted = _deleted, Service = _service, Wanted = _wanted };
+        }
+
+        public void Restore(State_ state)
+        {
+            _hide_timer.Stop();
+            _history.Clear();
+            foreach (object message in state.History)
+                _history.Add((Message)message);
+            _text = state.Text;
+            _deleted = state.Deleted;
+            _service = state.Service;
+            _wanted = state.Wanted;
+            _moved_until = DateTime.UtcNow.AddSeconds(15);
+            Place();
+            Invalidate();
+        }
+
         private void Attach()
         {
             Parent = _video.Parent;
@@ -85,11 +116,43 @@ namespace opentuner.Utilities
 
         public bool HasText { get { return _history.Count > 0; } }
 
+        private GuideText _deleted;     // the newest text when the user deleted them: it does not come back
+
+        // Right click on the text, on the "T" of the info line or on the button TELE: the texts of this station are deleted.
+        // A new one is taken again.
+        public void Clear()
+        {
+            if (!HasText)
+                return;
+
+            Message newest = _history[_history.Count - 1];
+            _deleted = new GuideText(newest.Title, newest.Text);
+            _history.Clear();
+            Wanted = false;
+            Log.Information("Station text of {Station}: deleted", _service);
+            StateChanged?.Invoke();
+        }
+
+        protected override void OnMouseUp(MouseEventArgs e)
+        {
+            base.OnMouseUp(e);
+            if (e.Button == MouseButtons.Right)
+                Clear();
+        }
+
         public TeleState State { get { return !HasText ? TeleState.None : _wanted ? TeleState.Shown : TeleState.Available; } }
 
         // the data of the tuner, several times a second (UI thread)
         public void UpdateData(OTSourceData data)
         {
+            // just moved here: the tuner may still report its station from before, until the new one is received
+            if (DateTime.UtcNow < _moved_until)
+            {
+                if (data.service_name != _service)
+                    return;
+                _moved_until = DateTime.MinValue;
+            }
+
             // another station: the list starts again and is not shown before the user asks
             if (!string.IsNullOrEmpty(data.service_name) && data.service_name != _service)
             {
@@ -99,6 +162,7 @@ namespace opentuner.Utilities
                     _wanted = false;
                     _history.Clear();
                     _text = null;   // its text may have arrived before its name
+                    _deleted = null;
                     Place();
                 }
                 _service = data.service_name;
@@ -107,6 +171,13 @@ namespace opentuner.Utilities
             if (ReferenceEquals(data.guide, _text))
                 return;
             _text = data.guide;
+
+            if (_text != null && _deleted != null)
+            {
+                if (_text.Title == _deleted.Title && _text.Text == _deleted.Text)
+                    return;
+                _deleted = null;
+            }
 
             // a new entry only when the text changes, not when the same one is read again
             if (_text == null || (_history.Count > 0 && _history[_history.Count - 1].Title == _text.Title && _history[_history.Count - 1].Text == _text.Text))

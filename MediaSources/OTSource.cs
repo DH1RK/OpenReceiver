@@ -212,6 +212,8 @@ namespace opentuner.MediaSources
         // source the state for the colour of the button.
         public event Action<int> StationTextButtonPressed;
         protected void RaiseStationTextButton(int device) { StationTextButtonPressed?.Invoke(device); }
+        public event Action<int> StationTextDeletePressed;      // right click on that button
+        protected void RaiseStationTextDelete(int device) { StationTextDeletePressed?.Invoke(device); }
         public virtual void SetStationTextState(int device, TeleState state) { }
         public abstract int GetVideoSourceCount();
         public abstract CircularBuffer GetVideoDataQueue(int device);

@@ -29,6 +29,7 @@ namespace opentuner.MediaSources.WinterHill
         private const int MaxReceivers = WinterHillSettings.MaxReceivers;
 
         private TSParserThread[] _ts_parsers = new TSParserThread[MaxReceivers];    // for the TS Info tab, one per receiver
+        private readonly string[] _guide_station = new string[MaxReceivers];        // whose station text the parser reads
 
         // todo: fix double buffer read
         private CircularBuffer[] udp_buffer; // = new CircularBuffer(GlobalDefines.CircularBufferStartingCapacity);

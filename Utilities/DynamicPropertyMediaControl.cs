@@ -121,8 +121,9 @@ namespace opentuner.Utilities
             _MuteButton.Click += _MuteButton_Click;
 
             // grey = the station sends no text, orange = it does, blue = the text is shown (#341)
-            _TeleButton = MakeButton("TELE", "Station text over the video (key T with the mouse over the video)", 4, top);
+            _TeleButton = MakeButton("TELE", "Station text over the video (key T with the mouse over the video), right click: delete it", 4, top);
             _TeleButton.Click += (s, e) => _buttonPressedCallback?.Invoke(_key, 5);
+            _TeleButton.MouseUp += (s, e) => { if (e.Button == MouseButtons.Right) _buttonPressedCallback?.Invoke(_key, 6); };
 
             // Snap/Record tooltips get the actual save path appended once it is known - see
             // SetSnapshotTooltip/SetRecordTooltip (called once ConfigureMediaPath/ConfigureTSRecorders run).

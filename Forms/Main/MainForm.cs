@@ -379,6 +379,7 @@ namespace opentuner
             DarkTheme.DarkScrollBars(PropertiesPage);   // the page of the first board scrolls itself; further boards have their own panel (#272)
 
             Application.AddMessageFilter(this);
+            WatchWidebandPageKey();
 
             _settings = new MainSettings();
 
@@ -548,6 +549,7 @@ namespace opentuner
             });
             videoSource.OnSourceData += VideoSource_OnSourceData;
             videoSource.StationTextButtonPressed += ToggleStationText;
+            videoSource.StationTextDeletePressed += DeleteStationText;
 
             return true;
         }
@@ -1810,6 +1812,9 @@ namespace opentuner
                 case InfoLineItem.Text:
                     ToggleStationText(video_nr);
                     break;
+                case InfoLineItem.TextDelete:
+                    DeleteStationText(video_nr);
+                    break;
                 case InfoLineItem.Udp:
                     if (videoSource != null && videoSource.IsUdpStreaming(video_nr) == true)
                         ToggleUdpStream(video_nr);
@@ -1835,6 +1840,13 @@ namespace opentuner
             ShowTeleState(video_nr);
 
             Log.Information("Station text of video " + video_nr.ToString() + ": " + (overlay.Wanted ? "on" : "off"));
+        }
+
+        // right click on the field "TELE" or on the button (on the text itself: the overlay)
+        private void DeleteStationText(int video_nr)
+        {
+            if (video_nr >= 0 && video_nr < _text_overlays.Count)
+                _text_overlays[video_nr]?.Clear();
         }
 
         // the colour of TELE: info line and button of the Properties
@@ -3298,25 +3310,8 @@ namespace opentuner
             base.WndProc(ref m);
         }
 
-        // AltGr+M: Hardy's QO-100 wideband page in the browser (#521)
-        private const string WidebandPageUrl = "https://qo100-wb.inf.dhbw-ravensburg.de/";
-
         public bool PreFilterMessage(ref Message m)
         {
-            // AltGr is Ctrl+Alt; in a text field it stays what the keyboard types there
-            if (m.Msg == 0X0100 && (Keys)m.WParam.ToInt32() == Keys.M && ModifierKeys == (Keys.Control | Keys.Alt)
-                && !(Control.FromHandle(m.HWnd) is TextBoxBase))
-            {
-                try
-                {
-                    System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(WidebandPageUrl) { UseShellExecute = true });
-                }
-                catch (Exception ex)
-                {
-                    Log.Warning("The page " + WidebandPageUrl + " could not be opened: " + ex.Message);
-                }
-                return true;
-            }
             if (m.Msg == 0X0100 && (Keys)m.WParam.ToInt32() == Keys.P && ModifierKeys == Keys.Control)
             {
                 TogglePropertiesPanel(!properties_hidden);

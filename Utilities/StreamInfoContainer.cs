@@ -12,7 +12,7 @@ using opentuner.ExtraFeatures.BATCSpectrum;
 namespace opentuner.Utilities
 {
     // The symbols of the info line that can be clicked
-    public enum InfoLineItem { Mute, Udp, Record, Text, Balance }
+    public enum InfoLineItem { Mute, Udp, Record, Text, Balance, TextDelete }
 
     public class StreamInfoContainer : Label
     {
@@ -257,6 +257,8 @@ namespace opentuner.Utilities
         {
             base.OnMouseClick(e);
 
+            if (e.Button == MouseButtons.Right && ItemAt(e.Location) == InfoLineItem.Text)
+                ItemClicked?.Invoke(InfoLineItem.TextDelete);
             if (e.Button != MouseButtons.Left)
                 return;
 
