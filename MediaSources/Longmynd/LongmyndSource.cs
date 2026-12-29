@@ -49,6 +49,10 @@ namespace opentuner.MediaSources.Longmynd
 
         public override TunerShape ShapeOf(int device) => TunerShape.Octagon;
 
+        // mixed tuners (#516): global number (0 = first) of the one tuner of this source
+        internal int FirstNumber;
+        internal bool IsTestMode => _settings.TestMode;     // the TS is only received, no Longmynd has to answer
+
         public override bool DeviceConnected => _connected;
 
         // properties
