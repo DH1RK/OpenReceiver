@@ -728,6 +728,8 @@ namespace opentuner.MediaSources.WinterHill
                     if (c >= ts_devices)
                         continue;
 
+                    DiagStatus(c);
+
                     if (demodstate[c] != rx.scanstate)
                     {
                         if (rx.scanstate == 2 || rx.scanstate == 3)
