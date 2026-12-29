@@ -144,6 +144,13 @@ namespace opentuner
         // /status?own shows the tuner which receives this station (the own signal)
         public string status_page_callsign = "";
 
+        // fixed UDP outputs for OBS / vMix (#520): the mode, the targets, which are in use and the tuner that feeds each (-1 = none)
+        public bool udp_output_list = false;
+        public string[] udp_output_hosts = new string[0];
+        public int[] udp_output_ports = new int[0];
+        public bool[] udp_output_on = new bool[0];
+        public int[] udp_output_tuner = new int[0];
+
         public int gui_spectrum_height = 0;     // height of the BATC spectrum panel in px, 0 = automatic (by screen height)
 
         // A source can have up to twelve videos (#337): the lists per video of an older file are filled up.
@@ -155,6 +162,10 @@ namespace opentuner
             streamer_udp_hosts = Fill(streamer_udp_hosts, i => "127.0.0.1");
             streamer_udp_ports = Fill(streamer_udp_ports, i => 5000 + i);
             streamer_udp_steady = Fill(streamer_udp_steady, i => false);
+            udp_output_hosts = Fill(udp_output_hosts, i => "127.0.0.1");
+            udp_output_ports = Fill(udp_output_ports, i => 5000 + i);
+            udp_output_on = Fill(udp_output_on, i => i < 4);
+            udp_output_tuner = Fill(udp_output_tuner, i => -1);
         }
 
         private const int MaxVideos = 12;

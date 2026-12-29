@@ -514,6 +514,7 @@ namespace opentuner
                 // set udp streamers
                 _ts_streamers = ConfigureTSStreamers(videoSource, _settings.streamer_udp_hosts, _settings.streamer_udp_ports);
                 videoSource.ConfigureTSStreamers(_ts_streamers);
+                ApplyUdpOutputs();
             });
 
             // update gui
@@ -1653,9 +1654,12 @@ namespace opentuner
             {
                 var menu = new ContextMenuStrip();
 
-                // the UDP stream of this tuner at the very top, as the U key of the video does
+                // the UDP stream of this tuner at the very top, as the U key of the video does; with the output list the
+                // fixed outputs stand there instead (#520)
                 bool? udp_streaming = videoSource.IsUdpStreaming(video_nr);
-                if (udp_streaming.HasValue)
+                if (_settings.udp_output_list && udp_streaming.HasValue)
+                    AddUdpOutputMenu(menu, video_nr);
+                else if (udp_streaming.HasValue)
                 {
                     var udp_item = new ToolStripMenuItem(udp_streaming.Value ? "Stop UDP stream" : "Start UDP stream", null, (s, ev) => ToggleUdpStream(video_nr));
                     udp_item.ShortcutKeyDisplayString = "U";
@@ -1810,10 +1814,23 @@ namespace opentuner
         // as by hand (so their buttons and info lines follow). Comes from the thread of the streamer.
         private void UdpStream_TakeOver(object sender, bool on)
         {
-            if (!on || !_settings.streamer_udp_exclusive || !IsHandleCreated)
+            if (!on || !(_settings.streamer_udp_exclusive || _settings.udp_output_list) || !IsHandleCreated)
                 return;
 
             int winner = ((TSUdpStreamer)sender).ID;
+            if (_settings.udp_output_list)
+            {
+                // with the output list there is no stream per tuner: U and the UDP button assign an output instead (#520)
+                BeginInvoke(new MethodInvoker(() =>
+                {
+                    if (videoSource != null && videoSource.IsUdpStreaming(winner) == true)
+                    {
+                        ToggleUdpStream(winner);
+                        ToggleUdpOutputOfTuner(winner);
+                    }
+                }));
+                return;
+            }
             BeginInvoke(new MethodInvoker(() =>
             {
                 if (videoSource != null && videoSource.IsUdpStreaming(winner) == true)
@@ -1840,12 +1857,22 @@ namespace opentuner
             for (int c = 0; c < _ts_streamers.Count && c < _settings.streamer_udp_hosts.Length; c++)
             {
                 _ts_streamers[c].SetTarget(_settings.streamer_udp_hosts[c], _settings.streamer_udp_ports[c]);
+                if (_settings.udp_output_list)
+                {
+                    if (videoSource.IsSteadyStream(c) == true)
+                        videoSource.SetSteadyStream(c, false);
+                    if (videoSource.IsUdpStreaming(c) == true)
+                        ToggleUdpStream(c);
+                    continue;
+                }
                 bool? steady = videoSource.IsSteadyStream(c);
                 if (steady.HasValue && steady.Value != _settings.streamer_udp_steady[c])
                     videoSource.SetSteadyStream(c, _settings.streamer_udp_steady[c]);
             }
 
-            if (!_settings.streamer_udp_exclusive)
+            ApplyUdpOutputs();
+
+            if (!_settings.streamer_udp_exclusive || _settings.udp_output_list)
                 return;
 
             // several on: the steady one stays, else the first
@@ -1858,6 +1885,12 @@ namespace opentuner
         // saved there too. Switching it on switches the UDP stream on, switching it off leaves the UDP stream as it is.
         private void ToggleSteadyStream(int video_nr)
         {
+            if (_settings.udp_output_list)
+            {
+                Log.Information("Steady stream: not used with the UDP output list");
+                return;
+            }
+
             bool? steady = videoSource?.IsSteadyStream(video_nr);
             if (!steady.HasValue)
             {
@@ -1913,7 +1946,9 @@ namespace opentuner
                     DeleteStationText(video_nr);
                     break;
                 case InfoLineItem.Udp:
-                    if (videoSource != null && videoSource.IsUdpStreaming(video_nr) == true)
+                    if (videoSource != null && OutputsOfTuner(video_nr).Any())
+                        ToggleUdpOutputOfTuner(video_nr);     // click on "U1": this tuner feeds nothing any more
+                    else if (videoSource != null && videoSource.IsUdpStreaming(video_nr) == true)
                         ToggleUdpStream(video_nr);
                     break;
                 case InfoLineItem.Record:
@@ -2611,7 +2646,7 @@ namespace opentuner
 
                 // steady UDP stream (Settings): on from the start, the sources show it on the UDP button
                 // (one output for all: only one of them)
-                if (c < _settings.streamer_udp_steady.Length && _settings.streamer_udp_steady[c]
+                if (!_settings.udp_output_list && c < _settings.streamer_udp_steady.Length && _settings.streamer_udp_steady[c]
                     && !(_settings.streamer_udp_exclusive && tsStreamers.Any(other => other.steady)))
                 {
                     ts_streamer.steady = true;

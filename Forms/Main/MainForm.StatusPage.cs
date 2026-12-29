@@ -67,6 +67,11 @@ namespace opentuner
                     if (videoSource.IsUdpStreaming(i) == true)
                         tuner = i;
 
+            // with the output list (#520): the tuner which feeds the first output
+            for (int i = 0; i < _settings.udp_output_tuner.Length && tuner < 0 && query["tuner"] == null && query.GetValues(null) == null; i++)
+                if (_settings.udp_output_list && _settings.udp_output_on[i] && _settings.udp_output_tuner[i] < count)
+                    tuner = _settings.udp_output_tuner[i];
+
             StreamInfoContainer info = tuner >= 0 ? info_display[tuner] : null;
             if (info == null || !info.HasData)
                 return EmptyPicture();
