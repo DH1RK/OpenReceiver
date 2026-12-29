@@ -61,7 +61,7 @@ namespace opentuner.Utilities
             {
                 y = AddPathRow(y, "libmpv (MPV player option):",
                     "Point at the folder containing libmpv-2.dll.",
-                    _libmpvPathBox, "https://sourceforge.net/projects/mpv-player-windows/files/libmpv/");
+                    _libmpvPathBox, "https://github.com/shinchiro/mpv-winbuild-cmake/releases");
             }
 
             var buttonSave = new FlexButton

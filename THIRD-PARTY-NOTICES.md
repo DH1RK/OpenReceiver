@@ -11,7 +11,7 @@ the licenses of the NuGet packages are the ones named in the package (`.nuspec`)
 | Component | Version | License | Source / more information |
 |---|---|---|---|
 | FFmpeg shared libraries (folder `ffmpeg\`) | 9.0.2, "full_build" of gyan.dev | **GPL-3.0-or-later** as a whole (the build is configured with `--enable-gpl --enable-version3`; it contains many libraries of their own, for example x264, x265, libaom, dav1d) | FFmpeg source of the version: https://github.com/FFmpeg/FFmpeg/tree/n9.0.2 - the build and its configuration: https://www.gyan.dev/ffmpeg/builds/ and https://github.com/GyanD/codexffmpeg/releases/tag/9.0.2 |
-| libmpv (`libmpv-2.dll`) | 0.41.0 (`v0.41.0-1205-g01e2533f3`) | **GPL-2.0-or-later** (the text in the file: "mpv is distributed under the terms of the GNU General Public License Version 2 or later") | https://github.com/mpv-player/mpv - the build: https://sourceforge.net/projects/mpv-player-windows/files/libmpv/ |
+| libmpv (`libmpv-2.dll`) | 0.42.0 (`v0.42.0-269-gafd386480`) | **GPL-2.0-or-later** (the text in the file: "mpv is distributed under the terms of the GNU General Public License Version 2 or later") | https://github.com/mpv-player/mpv - the build: https://github.com/shinchiro/mpv-winbuild-cmake/releases |
 | VLC libraries (folder `libvlc\`) | 3.0.24 (NuGet `VideoLAN.LibVLC.Windows`) | LGPL-2.1-or-later (as named in the package; the single plugins were not checked) | https://code.videolan.org/videolan/vlc - the package: https://code.videolan.org/videolan/libvlc-nuget |
 | `FTD2XX_NET.dll` | 1.1.0.0 | Copyright FTDI 2009-2013, .NET wrapper for the D2XX driver. Used unmodified, only as the access layer to FTDI's D2XX driver (it passes calls on to the driver). FTDI's "Driver Licence Terms" are included in full: `licenses\FTDI-driver-licence-terms.txt`. The D2XX driver itself is not part of the zip. | https://ftdichip.com/drivers/d2xx-drivers/ - https://ftdichip.com/driver-licence-terms-details/ |
 | libiio 1.0 (`libiio\libiio1.dll`) | 1.0.0 (release v1.0.0, unsigned CI build "Windows-VS-2022-x64") | LGPL-2.1-or-later (the library; the iio-utils of the project, which are not in the zip, are GPL-2.0-or-later) | https://github.com/analogdevicesinc/libiio (release: https://github.com/analogdevicesinc/libiio/releases/tag/v1.0.0). Used unmodified, for the spectrum source "ADI Pluto" |
@@ -68,7 +68,7 @@ libmpv (GPL-2.0-or-later) and the RTL-SDR library `librtlsdr.dll` (GPL-2.0-or-la
 libiio release v1.0.0 (their source code: https://github.com/analogdevicesinc/libiio, https://github.com/libusb/libusb,
 https://github.com/sigrokproject/libserialport). The source code of the GPL components is public: FFmpeg 9.0.2 at https://github.com/FFmpeg/FFmpeg/tree/n9.0.2,
 the build scripts and the list of the libraries inside the "full_build" at https://github.com/GyanD/codexffmpeg/releases/tag/9.0.2
-and https://www.gyan.dev/ffmpeg/builds/, mpv at https://github.com/mpv-player/mpv (tag `v0.41.0`), the RTL-SDR library at
+and https://www.gyan.dev/ffmpeg/builds/, mpv at https://github.com/mpv-player/mpv (tag `v0.42.0`), the RTL-SDR library at
 https://github.com/rtlsdrblog/rtl-sdr-blog (commit `aed0ea1`, archive https://github.com/rtlsdrblog/rtl-sdr-blog/archive/aed0ea1.tar.gz). If you cannot get the source
 code of a component from there, open an issue at https://github.com/DH1RK/OpenReceiver/issues and we will send it to you or tell
 you where it is; this offer is valid for three years after the release of the zip (and as long as we distribute the binaries).
