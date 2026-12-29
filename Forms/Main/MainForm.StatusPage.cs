@@ -50,8 +50,18 @@ namespace opentuner
             return EmptyPicture();
         }
 
-        // tuner=N (1 based) shows that tuner, own the one which receives the own callsign; without both the one which streams
-        // by UDP. width = width of the whole line in pixels (else as wide as its text), scale = 1 to 4 for a sharp enlarged
+        // the tuner which feeds this output (0 based), -1 if it is free, not ticked or there is no output list
+        private int OutputTuner(int output, int count)
+        {
+            if (!_settings.udp_output_list || output < 0 || output >= _settings.udp_output_on.Length || !_settings.udp_output_on[output])
+                return -1;
+
+            int tuner = _settings.udp_output_tuner[output];
+            return tuner >= 0 && tuner < count ? tuner : -1;
+        }
+
+        // tuner=N (1 based) shows that tuner, output=N the tuner which feeds that fixed UDP output (#520), own the one which
+        // receives the own callsign; without them the one which streams by UDP (output list: the one of the first output). width = width of the whole line in pixels (else as wide as its text), scale = 1 to 4 for a sharp enlarged
         // line. Nothing to show: one clear pixel.
         private byte[] DrawStatusPagePicture(NameValueCollection query)
         {
@@ -60,17 +70,17 @@ namespace opentuner
             int tuner = -1;
             if (int.TryParse(query["tuner"], out int wanted))
                 tuner = wanted >= 1 && wanted <= count ? wanted - 1 : -1;
+            else if (int.TryParse(query["output"], out int output))
+                tuner = OutputTuner(output - 1, count);
             else if ((query.GetValues(null)?.Contains("own") == true))
                 tuner = OwnSignalTuner(count);
+            else if (_settings.udp_output_list)
+                for (int i = 0; i < _settings.udp_output_on.Length && tuner < 0; i++)
+                    tuner = OutputTuner(i, count);
             else
                 for (int i = 0; i < count && tuner < 0; i++)
                     if (videoSource.IsUdpStreaming(i) == true)
                         tuner = i;
-
-            // with the output list (#520): the tuner which feeds the first output
-            for (int i = 0; i < _settings.udp_output_tuner.Length && tuner < 0 && query["tuner"] == null && query.GetValues(null) == null; i++)
-                if (_settings.udp_output_list && _settings.udp_output_on[i] && _settings.udp_output_tuner[i] < count)
-                    tuner = _settings.udp_output_tuner[i];
 
             StreamInfoContainer info = tuner >= 0 ? info_display[tuner] : null;
             if (info == null || !info.HasData)
