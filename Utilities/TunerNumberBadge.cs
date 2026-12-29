@@ -87,7 +87,7 @@ namespace opentuner.Utilities
             }
         }
 
-        private void Place()
+        public void Place()
         {
             float factor = DeviceDpi / 96f;
             int size = (int)Math.Ceiling((DiameterAt96 + (_hardware ? 2 * SquareAt96 : 0)) * factor);
@@ -95,7 +95,7 @@ namespace opentuner.Utilities
 
             if (show)
             {
-                Bounds = new Rectangle(_video.Left + Margin_, _video.Top + Margin_, size, size);
+                Bounds = new Rectangle(_video.Left + Margin_, _video.Top + OverlayWindow.TopInset(_video) + Margin_, size, size);
                 if (Visible && IsHandleCreated)
                     Render();
             }

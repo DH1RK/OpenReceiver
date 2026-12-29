@@ -109,7 +109,7 @@ namespace opentuner.Utilities
 
         private Font TextFont() => new Font("Segoe UI Semibold", _font_size);
 
-        private void Place()
+        public void Place()
         {
             bool show = _text.Length > 0 && _video.Visible;
             Size size = Size.Empty;
@@ -124,7 +124,7 @@ namespace opentuner.Utilities
             {
                 // while it is read the field does not shrink ("OK" is narrower), else it would slip away from the mouse
                 int width = _hover ? Math.Max(size.Width, Width) : size.Width;
-                Bounds = new Rectangle(_video.Right - width - Margin_, _video.Top + Margin_, width, size.Height);
+                Bounds = new Rectangle(_video.Right - width - Margin_, _video.Top + OverlayWindow.TopInset(_video) + Margin_, width, size.Height);
             }
             if (Visible != show)
                 Visible = show;
