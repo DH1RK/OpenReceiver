@@ -206,6 +206,9 @@ namespace opentuner.Utilities
             _valueLabel.Text = ValueText();
         }
 
+        private int _wheel_rest;
+        private bool _turned_to_zero;     // the wheel brought the volume to 0: turning on down must not switch it on again
+
         // One step of the volume scale per notch (#254), the same as the mouse wheel on the video: 1 % up to 20 %, then 5 %. The slider
         // moved SmallChange times the number of lines a notch scrolls in Windows before (6 % with the setting of 6 lines).
         private void _trackBar_MouseWheel(object sender, MouseEventArgs e)
@@ -220,17 +223,24 @@ namespace opentuner.Utilities
                 return;
             }
 
-            if (_trackBar.Value == 0 && WheelAtZero != null)
+            if (_trackBar.Value != 0)
+                _turned_to_zero = false;
+
+            // muted with the button: any movement switches on with the last volume (#489)
+            if (_trackBar.Value == 0 && !_turned_to_zero && WheelAtZero != null)
             {
+                _wheel_rest = 0;
                 if (e.Delta != 0)
                     WheelAtZero();
                 return;
             }
 
-            if (e.Delta > 0)
-                _trackBar.Value = VolumeSteps.Up(_trackBar.Value);
-            else if (e.Delta < 0)
-                _trackBar.Value = VolumeSteps.Down(_trackBar.Value);
+            int notches = VolumeSteps.Notches(ref _wheel_rest, e.Delta);
+            if (notches == 0)
+                return;
+
+            _trackBar.Value = VolumeSteps.Turn(_trackBar.Value, notches);
+            _turned_to_zero = _trackBar.Value == 0;
         }
 
         // Right click resets the volume slider to 100% (all three sources use this only for

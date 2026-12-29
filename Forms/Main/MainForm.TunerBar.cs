@@ -184,7 +184,8 @@ namespace opentuner
                 int current = videoSource.GetVolume(tuner);
                 if (current < 0)
                     continue;      // no player
-                if (videoSource.IsMuted(tuner) == true)
+                // at 0 by turning the volume down is not muted by the user: the global volume brings it back (#510)
+                if (videoSource.IsMuted(tuner) == true && !_turned_to_zero.Contains(tuner))
                 {
                     // a muted tuner stays muted, only the volume for the unmute changes
                     if (volume > 0)
@@ -192,7 +193,7 @@ namespace opentuner
                     continue;
                 }
                 if (current != volume)
-                    videoSource.UpdateVolume(tuner, volume - current);
+                    TurnVolume(tuner, volume - current);
                 if (volume_display.Count > tuner)
                     volume_display[tuner].UpdateVolume(videoSource.GetVolume(tuner));
                 if (tuner < info_display.Count && info_display[tuner] != null)

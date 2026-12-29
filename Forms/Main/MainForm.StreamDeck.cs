@@ -155,13 +155,13 @@ namespace opentuner
                     if (delta != null && delta.Type == JTokenType.Integer)
                     {
                         // muted: the first step switches on with the last volume, as the mouse wheel (#489)
-                        if (videoSource.IsMuted(tuner) == true)
+                        if (videoSource.IsMuted(tuner) == true && !_turned_to_zero.Contains(tuner))
                         {
                             if ((int)delta != 0)
                                 ToggleMuteAndShow(tuner);
                             break;
                         }
-                        videoSource.UpdateVolume(tuner, (int)delta);
+                        TurnVolume(tuner, (int)delta);
                         if (tuner < info_display.Count && info_display[tuner] != null)
                             info_display[tuner].SetVolume(videoSource.GetVolume(tuner));
                     }

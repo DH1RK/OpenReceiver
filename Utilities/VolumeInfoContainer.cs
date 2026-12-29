@@ -15,6 +15,10 @@ namespace opentuner.Utilities
         private static readonly Font _percent_font = new Font("Segoe UI Semibold", 7);
         private Timer _timer;
 
+        // a click or a drag in the bar asks for this level (#510)
+        public event Action<int> VolumeChosen;
+        private bool _mouse_over;
+
         public VolumeInfoContainer()
         {
             BackColor = Color.Black;
@@ -33,6 +37,47 @@ namespace opentuner.Utilities
             Visible = false;
         }
 
+        // under the mouse the bar stays
+        protected override void OnMouseEnter(EventArgs e)
+        {
+            base.OnMouseEnter(e);
+            _mouse_over = true;
+            _timer.Stop();
+        }
+
+        protected override void OnMouseLeave(EventArgs e)
+        {
+            base.OnMouseLeave(e);
+            _mouse_over = false;
+            _timer.Stop();
+            _timer.Start();
+        }
+
+        protected override void OnMouseDown(MouseEventArgs e)
+        {
+            base.OnMouseDown(e);
+            Choose(e);
+        }
+
+        protected override void OnMouseMove(MouseEventArgs e)
+        {
+            base.OnMouseMove(e);
+            Cursor = Cursors.Hand;
+            Choose(e);
+        }
+
+        // the level at this height, the reverse of the drawing in OnPaint
+        private void Choose(MouseEventArgs e)
+        {
+            if (e.Button != MouseButtons.Left || Height <= 7)
+                return;
+
+            int volume = (int)Math.Round((Height - 3 - e.Y) * 200.0 / (Height - 7));
+            volume = Math.Max(0, Math.Min(VolumeSteps.Maximum, volume));
+            if (volume != _last_volume)
+                VolumeChosen?.Invoke(volume);
+        }
+
         protected override void OnPaintBackground(PaintEventArgs pevent)
         {
             // Do not call base.OnPaintBackground(pevent) to prevent clearing the background
@@ -45,7 +90,8 @@ namespace opentuner.Utilities
 
             Visible = true;
             _timer.Stop();
-            _timer.Start();
+            if (!_mouse_over)
+                _timer.Start();
         }
 
         protected override void OnPaint(PaintEventArgs pe)
