@@ -115,7 +115,7 @@ namespace opentuner
             tips.SetToolTip(_status_page, "The info line as a web page for a Browser source in OBS (this PC only).\n" +
                                           "http://127.0.0.1:port/status shows the tuner which streams by UDP,\n" +
                                           "http://127.0.0.1:port/status?own the tuner which receives your callsign.\n" +
-                                          "/status?tuner=2 shows a fixed tuner. " +
+                                          "/status?tuner=2 shows a fixed tuner, /status?output=2 the one which feeds output 2 (Output list). " +
                                           "&width=1280 sets the width of the line, &scale=2 enlarges it sharply.");
 
             _udp_one.CheckedChanged += (s, e) => ShowUdpTargets();
