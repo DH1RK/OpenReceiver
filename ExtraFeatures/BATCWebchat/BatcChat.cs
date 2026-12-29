@@ -77,6 +77,8 @@ namespace opentuner.ExtraFeatures.BATCWebchat
             {
                 wc_settings.gui_chat_windowstate = (int)FormWindowState.Normal;
             }
+            Log.Information("Chat window: closing, saving {Width} x {Height} at {X}, {Y}, state {State}", wc_settings.gui_chat_width,
+                wc_settings.gui_chat_height, wc_settings.gui_chat_x, wc_settings.gui_chat_y, (FormWindowState)wc_settings.gui_chat_windowstate);
             wc_settingsManager.SaveSettings(wc_settings);
         }
 

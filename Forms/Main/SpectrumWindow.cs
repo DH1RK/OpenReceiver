@@ -43,6 +43,8 @@ namespace opentuner
 
             if (settings.spectrum_window_state == 2)
                 WindowState = FormWindowState.Maximized;
+            Serilog.Log.Information("Spectrum window: restoring {Width} x {Height} at {X}, {Y}, state {State}", settings.spectrum_window_width,
+                settings.spectrum_window_height, settings.spectrum_window_x, settings.spectrum_window_y, WindowState);
         }
 
         // what is stored: the normal bounds (also while maximised or minimised) and the state
@@ -60,6 +62,13 @@ namespace opentuner
 
         protected override void OnMove(EventArgs e) { base.OnMove(e); if (IsHandleCreated && Visible) Remember(); }
         protected override void OnResize(EventArgs e) { base.OnResize(e); if (IsHandleCreated && Visible) Remember(); }
-        protected override void OnFormClosing(FormClosingEventArgs e) { Remember(); base.OnFormClosing(e); }
+        protected override void OnFormClosing(FormClosingEventArgs e)
+        {
+            Remember();
+            // the file is written with the main settings
+            Serilog.Log.Information("Spectrum window: closing, {Width} x {Height} at {X}, {Y}, state {State}", _settings.spectrum_window_width,
+                _settings.spectrum_window_height, _settings.spectrum_window_x, _settings.spectrum_window_y, WindowState);
+            base.OnFormClosing(e);
+        }
     }
 }
