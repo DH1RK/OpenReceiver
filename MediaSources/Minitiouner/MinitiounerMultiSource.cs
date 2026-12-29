@@ -24,6 +24,12 @@ namespace opentuner.MediaSources.Minitiouner
         public int FirstNumber = 0;
 
         // the tuners a connect would get now with this limit, from the boards on USB
+        // the boards of a connected source and their tuners, for the tuner table (#516): they are open, so they do not
+        // show up among the free ones
+        internal (int Tuners, string Names) Held => (GetVideoSourceCount(), string.Join(", ", Enumerable.Range(0, _boards.Count).Select(BoardLabel)));
+        // their chips: the USB driver can list an own open board like a free one
+        internal readonly HashSet<string> HeldChips = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+
         public static int PlanTuners(int limit) => Within(BoardSelection.Find(), limit).Sum(b => b.TsCount);
 
         // whole boards only, in the order of the board table
@@ -89,6 +95,7 @@ namespace opentuner.MediaSources.Minitiouner
                 _property_panels.RemoveAt(_property_panels.Count - 1);
             }
 
+            HeldChips.Clear();
             var selection = Within(BoardSelection.Find(), TunerLimit);
             _primary.TunerNumberOffset = FirstNumber;
 
@@ -119,6 +126,8 @@ namespace opentuner.MediaSources.Minitiouner
 
             if (total < 0)
                 return total;
+            if (first < selection.Count)
+                HeldChips.UnionWith(selection[first].ChipSerials);
 
             foreach (var board in selection.Skip(first + 1))
             {
@@ -145,6 +154,7 @@ namespace opentuner.MediaSources.Minitiouner
                     continue;
                 }
 
+                HeldChips.UnionWith(board.ChipSerials);
                 _boards.Add(child);
                 _offsets.Add(offset);
                 _property_panels.Add(properties_panel);
@@ -563,7 +573,8 @@ namespace opentuner.MediaSources.Minitiouner
             }
 
             // The dialogs of all boards side by side, each one with its own OK / Cancel, so every board can be seen and compared (#217).
-            var owner = System.Windows.Forms.Application.OpenForms.Cast<Form>().FirstOrDefault();
+            var main = System.Windows.Forms.Application.OpenForms.Cast<Form>().FirstOrDefault();
+            var owner = Form.ActiveForm ?? main;      // from the tuner table they belong to it, so they stay above it
             var forms = entries.Select(entry => entry.Value()).ToList();
 
             var work_area = Screen.FromControl(owner ?? forms[0]).WorkingArea;
@@ -580,8 +591,10 @@ namespace opentuner.MediaSources.Minitiouner
             }
             else
             {
-                left = work_area.Left + Math.Max(0, (work_area.Width - (step * (forms.Count - 1) + width)) / 2);
-                top = work_area.Top + (work_area.Height - height) / 2;
+                // in the middle of the application
+                var centre = main != null ? main.Bounds : work_area;
+                left = Math.Max(work_area.Left, centre.Left + (centre.Width - (step * (forms.Count - 1) + width)) / 2);
+                top = centre.Top + (centre.Height - height) / 2;
             }
 
             // Too narrow for all of them: first move the row to the left, then let them overlap.

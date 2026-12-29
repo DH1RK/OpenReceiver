@@ -10,6 +10,10 @@ using opentuner.Utilities;
 
 namespace opentuner.MediaSources
 {
+    // behind the number of a tuner: nothing (SDR, or one kind only), a square (MiniTiouner / PicoTuner on USB in a mix),
+    // an octagon (WinterHill, PicoTuner on Ethernet, Longmynd)
+    public enum TunerShape { None, Square, Octagon }
+
     public abstract class OTSource
     {
         public delegate void VideoChangeCallback(int video_number, bool start);
@@ -90,8 +94,8 @@ namespace opentuner.MediaSources
             TunerStopped?.Invoke(tuner);
         }
 
-        // true: a hardware tuner among the tuners of an SDR (mixed tuners, #408): its number has a dark grey square (video, spectrum, tiles)
-        public virtual bool IsHardwareTuner(int device) { return false; }
+        // what lies behind the number of this tuner (video, spectrum, tiles): it tells the kind of input apart (#408, #516)
+        public virtual TunerShape ShapeOf(int device) { return TunerShape.None; }
 
         // Symbol rate (kS) the tuner is set to, 0 if the source does not know it.
         public virtual uint GetSymbolRate(int device) { return 0; }

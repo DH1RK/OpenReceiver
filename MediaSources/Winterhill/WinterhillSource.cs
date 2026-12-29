@@ -16,6 +16,8 @@ namespace opentuner.MediaSources.WinterHill
         private WinterHillSettings _settings;
         private SettingsManager<WinterHillSettings> _settingsManager;
 
+        public override TunerShape ShapeOf(int device) => TunerShape.Octagon;
+
         public override event SourceDataChange OnSourceData;
 
         private bool _connected = false;
@@ -86,27 +88,60 @@ namespace opentuner.MediaSources.WinterHill
         }
 
 
+        // Mixed tuners (#516): global number (0 = first) of the first receiver and the most receivers it may have
+        internal int FirstNumber;
+        internal int TunerLimit = MaxReceivers;
+
+        private int _interface;             // 1 = WebSocket, 2 = PicoTuner on Ethernet, 0 = not chosen yet
+
+        // for the tuner table (#516): interface of the settings (0 = not chosen), where it is and its receivers
+        internal (int Kind, string Host, int Port, int Receivers) Target => _settings.DefaultInterface == 2
+            ? (2, _settings.WinterHillUdpHost, 0, (_settings.SecondPicoTuner ? 2 : 1) * ReceiversPerPicoTuner)
+            : (_settings.DefaultInterface, _settings.WinterHillWSHost, _settings.WinterHillWSPort, _settings.WinterHillWSReceivers);
+
+        // the interface of the settings, else asked for; false: cancelled
+        private bool ChooseInterface()
+        {
+            _interface = _settings.DefaultInterface;
+            if (_interface != 0)
+                return true;
+
+            ChooseWinterHillHardwareInterfaceForm chooseInterfaceForm = new ChooseWinterHillHardwareInterfaceForm();
+            if (chooseInterfaceForm.ShowDialog(Form.ActiveForm) != DialogResult.OK)
+                return false;
+
+            _interface = chooseInterfaceForm.comboHardwareInterface.SelectedIndex + 1;
+            return true;
+        }
+
+        // The number of receivers a start will give (mixed tuners: the other parts need it for their numbers), at most
+        // "limit"; a PicoTuner is used as a whole.
+        internal int PlanReceivers(int limit)
+        {
+            if (!ChooseInterface())
+                return 0;
+
+            int receivers = _interface == 1 ? _settings.WinterHillWSReceivers
+                          : (_settings.SecondPicoTuner ? 2 : 1) * ReceiversPerPicoTuner;
+            if (receivers > limit)
+                receivers = _interface == 1 ? Math.Max(0, limit) : Math.Max(0, limit) / ReceiversPerPicoTuner * ReceiversPerPicoTuner;
+
+            TunerLimit = receivers;
+            _planned = true;
+            return receivers;
+        }
+        private bool _planned;              // PlanReceivers chose the interface for the next start
+
         public override int Initialize(VideoChangeCallback VideoChangeCB, Control Parent)
         {
             _parent = Parent;
 
             int udp_port = _settings.WinterHillWSUdpBasePort;
 
-            int defaultInterface = _settings.DefaultInterface;
-
-            if (defaultInterface == 0)
-            {
-                ChooseWinterHillHardwareInterfaceForm chooseInterfaceForm = new ChooseWinterHillHardwareInterfaceForm();
-
-                if (chooseInterfaceForm.ShowDialog() == DialogResult.OK)
-                {
-                    defaultInterface = chooseInterfaceForm.comboHardwareInterface.SelectedIndex + 1;
-                }
-                else
-                {
-                    return -1;
-                }
-            }
+            if (!_planned && !ChooseInterface())
+                return -1;
+            _planned = false;
+            int defaultInterface = _interface;
 
             for (int c = 0; c < MaxReceivers; c++)
                 _current_offset[c] = (int)_settings.DefaultOffset[c];
@@ -140,12 +175,12 @@ namespace opentuner.MediaSources.WinterHill
                     SwitchLnbSupply();
                     connectWebsockets();
                     udp_port = _settings.WinterHillWSUdpBasePort;
-                    ts_devices = _settings.WinterHillWSReceivers;
+                    ts_devices = Math.Min(_settings.WinterHillWSReceivers, TunerLimit);
                     hw_device = 1;
 
                     break;
                 case 2: // udp pico wh, one or two devices (#301)
-                    ts_devices = _settings.SecondPicoTuner ? 2 * ReceiversPerPicoTuner : ReceiversPerPicoTuner;
+                    ts_devices = Math.Min(_settings.SecondPicoTuner ? 2 * ReceiversPerPicoTuner : ReceiversPerPicoTuner, TunerLimit);
                     hw_device = 2;
 
                     ConnectWinterHillUDP();
@@ -274,7 +309,7 @@ namespace opentuner.MediaSources.WinterHill
 
             string volt = _settings.LnbSupply == LnbSupplyBoard.Volt18 ? "18 V" : "13 V";
             string output = "LNB-" + (_settings.LnbSupplyOutput == 1 ? "B" : "A");
-            string failed = _lnb_supply.Open(_settings.LnbSupplyBoard, _settings.LnbSupplyOutput, _settings.LnbSupply, _settings.LnbSupplyDisplay, _settings.WinterHillWSHost, "WinterHill WS", "Ch1.." + _settings.WinterHillWSReceivers);
+            string failed = _lnb_supply.Open(_settings.LnbSupplyBoard, _settings.LnbSupplyOutput, _settings.LnbSupply, _settings.LnbSupplyDisplay, _settings.WinterHillWSHost, "WinterHill WS", "Ch1.." + Math.Min(_settings.WinterHillWSReceivers, TunerLimit));
             LnbSupplyText = failed == null ? volt + " on " + output : "not on: " + failed;
             if (failed != null)
                 Log.Warning("WinterHill: LNB supply (" + volt + ", " + output + ") " + LnbSupplyText);
@@ -285,7 +320,8 @@ namespace opentuner.MediaSources.WinterHill
             Log.Information("Closing WinterHill Source");
             StopDiagnostics();
 
-            int defaultInterface = _settings.DefaultInterface;
+            int defaultInterface = _interface;
+            _interface = 0;
             _settingsManager.SaveSettings(_settings);
 
             switch (defaultInterface)
@@ -371,7 +407,7 @@ namespace opentuner.MediaSources.WinterHill
 
         private void WinterHillSource_onVideoOut(object sender, MediaStatus e)
         {
-            int video_id = ((OTMediaPlayer)sender).getID();
+            int video_id = ((OTMediaPlayer)sender).getID() - FirstNumber;
 
             preMute[video_id] = (int)_settings.DefaultVolume[video_id];
             muted[video_id] = _settings.DefaultMuted[video_id];
@@ -503,7 +539,7 @@ namespace opentuner.MediaSources.WinterHill
         {
             WinterHillSettingsForm settingsForm = new WinterHillSettingsForm(_settings);
 
-            if (settingsForm.ShowDialog() == DialogResult.OK)
+            if (settingsForm.ShowDialog(Form.ActiveForm) == DialogResult.OK)
             {
                 _settingsManager.SaveSettings(_settings);
             }
@@ -533,7 +569,7 @@ namespace opentuner.MediaSources.WinterHill
             RememberStop(device);
 
             // the mark of the tuner is taken from the BATC spectrum
-            RaiseTunerStopped(device);
+            RaiseTunerStopped(FirstNumber + device);
             _tuner_properties?[device]?.FlashStopButton("media_controls_" + device.ToString());
         }
 

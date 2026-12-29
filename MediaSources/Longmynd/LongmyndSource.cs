@@ -42,6 +42,13 @@ namespace opentuner.MediaSources.Longmynd
         private TSRecorder _recorder;
         private TSUdpStreamer _streamer;
 
+        // for the tuner table (#516): what has to answer
+        internal (string Host, int Port) Target => _settings.DefaultInterface == 1
+            ? (_settings.LongmyndMqttHost, _settings.LongmyndMqttPort)
+            : (_settings.LongmyndWSHost, _settings.LongmyndWSPort);
+
+        public override TunerShape ShapeOf(int device) => TunerShape.Octagon;
+
         public override bool DeviceConnected => _connected;
 
         // properties
@@ -598,7 +605,7 @@ namespace opentuner.MediaSources.Longmynd
         public override void ShowSettings()
         {
             LongmyndSettingsForm settingsForm = new LongmyndSettingsForm(ref _settings);
-            if (settingsForm.ShowDialog() == DialogResult.OK)
+            if (settingsForm.ShowDialog(Form.ActiveForm) == DialogResult.OK)
             {
                 _settingsManager.SaveSettings(_settings);
             }

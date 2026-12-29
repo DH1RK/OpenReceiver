@@ -370,7 +370,7 @@ namespace opentuner
                 Rectangle area = Area(i);
                 using (var back = new SolidBrush(Color.FromArgb(63, 70, 76)))
                     g.FillRectangle(back, area);
-                TunerMarker.DrawStripe(g, new Rectangle(area.X, area.Y, 20, area.Height), tile.Free ? Color.Gray : TunerMarker.ColorOf(i), tile.Hardware);
+                TunerMarker.DrawStripe(g, new Rectangle(area.X, area.Y, 20, area.Height), tile.Free ? Color.Gray : TunerMarker.ColorOf(i), tile.Shape);
                 // a line under the name: this tuner has a video field
                 if (_grid_shown.Contains(i))
                 {

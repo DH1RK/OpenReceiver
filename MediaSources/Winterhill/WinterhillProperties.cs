@@ -119,7 +119,7 @@ namespace opentuner.MediaSources.WinterHill
 
             for (int c = ts_devices-1; c >= 0; c--)
             {
-                _tuner_properties[c] = new DynamicPropertyGroup("Tuner " +  (c+1).ToString(), _property_pages[c / ReceiversPerPage]);
+                _tuner_properties[c] = new DynamicPropertyGroup("Tuner " + (FirstNumber + c + 1), _property_pages[c / ReceiversPerPage]);
                 _tuner_properties[c].setID(c);  // set this before creating any items
                 _tuner_properties[c].OnSlidersChanged += WinterHillSource_OnSlidersChanged;
                 _tuner_properties[c].OnMediaButtonPressed += WinterHillSource_OnMediaButtonPressed;
@@ -178,7 +178,7 @@ namespace opentuner.MediaSources.WinterHill
             for (int c = 0; c < ts_devices; c++)
             {
                 int receiver = c;
-                _tsinfo_views[c] = new TsInfoTunerView("Tuner " + (c + 1).ToString(), _tsinfo_pages[c / ReceiversPerPage], () => _ts_parsers[receiver]);
+                _tsinfo_views[c] = new TsInfoTunerView("Tuner " + (FirstNumber + c + 1), _tsinfo_pages[c / ReceiversPerPage], () => _ts_parsers[receiver]);
             }
 
             // source properties
@@ -216,6 +216,7 @@ namespace opentuner.MediaSources.WinterHill
             for (int c = 0; c < ts_devices; c++)
             {
                 var tunerControl = new TunerControlForm(c, 0, 0, (uint)_current_offset[c], this);
+                tunerControl.Text = tunerControl.Text.Replace("Tuner " + (c + 1), "Tuner " + (FirstNumber + c + 1));
                 tunerControl.OnTunerChange += TunerControl_OnTunerChange;
 
                 _tuner_forms.Add(tunerControl);
@@ -687,7 +688,7 @@ namespace opentuner.MediaSources.WinterHill
 
         private void UpdateMediaProperties(int player, MediaStatus media_status)
         {
-            int tuner = player + 1;
+            int tuner = FirstNumber + player + 1;
 
             _tuner_properties[player].UpdateTitle("Tuner " + tuner.ToString() + " - " + _media_player[player].GetName());
 

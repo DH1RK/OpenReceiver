@@ -1,6 +1,7 @@
 ﻿using opentuner.MediaPlayers;
 using opentuner.MediaSources.Minitiouner;
 using opentuner.MediaSources.WbSdr;
+using opentuner.MediaSources.WinterHill;
 using opentuner.Utilities;
 using Serilog;
 using System.Collections.Generic;
@@ -10,20 +11,30 @@ using System.Windows.Forms;
 
 namespace opentuner.MediaSources.Mixed
 {
-    // Mixed tuners (#408): the WB SDR receiver with MiniTiouner / PicoTuner tuners in some of its places, presented as one
-    // source. The hardware tuners have the first or the last tuner numbers (WB SDR tuner settings); the automatics go by the
-    // tuner number as always, so that also decides whether they are filled first or last. Every call with a tuner number is passed to the part it belongs to with the number inside that part.
+    // Mixed tuners (#408, #516): the inputs of the tuner table presented as one source - the WB SDR receiver, MiniTiouner /
+    // PicoTuner boards on USB and the receivers of a WinterHill or PicoTuner on Ethernet. Their order in the table gives
+    // the tuner numbers. The automatics go by the tuner number as always. Every call with a tuner number is passed to the
+    // part it belongs to with the number inside that part.
     //
     // The tabs stay those of one source: "Properties", "Expert", "TS Info" and "Special" show the pages of the part (and
     // board) of the tuner that was selected last; "Monitor" is the SDR's.
     public class MixedSource : OTSource
     {
-        private readonly WbSdrSource _sdr;
-        private readonly MinitiounerMultiSource _hardware;
-        private int _sdr_first, _sdr_count, _hardware_first, _hardware_count;
+        private const int MaxTuners = MinitiounerMultiSource.MaxTuners;
+
         private Control _parent;
 
-        // one owner of pages: the SDR, or a hardware board; First .. are global tuner numbers
+        // one input with its tuners; First is a global tuner number
+        private class Part
+        {
+            public OTSource Source;
+            public int First, Count;
+            public Panel Properties;
+        }
+        private readonly List<Part> _inputs = new List<Part>();     // in the order of the table
+        private readonly List<Part> _parts = new List<Part>();      // those which could be started
+
+        // one owner of pages: a part, or a board of the USB hardware
         private class Owner
         {
             public int First, Count;
@@ -32,69 +43,136 @@ namespace opentuner.MediaSources.Mixed
         }
         private readonly List<Owner> _owners = new List<Owner>();
         private readonly List<List<(Owner Owner, Control Page)>> _hosts = new List<List<(Owner, Control)>>();
-        private Panel _sdr_properties, _hardware_properties;
 
         public override event SourceDataChange OnSourceData;
 
-        public MixedSource(WbSdrSource sdr, MinitiounerMultiSource hardware)
+        public MixedSource(IEnumerable<OTSource> sources)
         {
-            _sdr = sdr;
-            _hardware = hardware;
-            _sdr.OnSourceData += (nr, data, description) => OnSourceData?.Invoke(nr + _sdr_first, data, "Tuner " + (nr + _sdr_first + 1));
-            _sdr.StationTextButtonPressed += nr => RaiseStationTextButton(nr + _sdr_first);
-            _sdr.StationTextDeletePressed += nr => RaiseStationTextDelete(nr + _sdr_first);
-            _hardware.OnSourceData += (nr, data, description) => OnSourceData?.Invoke(nr + _hardware_first, data, description);
-            _hardware.StationTextButtonPressed += nr => RaiseStationTextButton(nr + _hardware_first);
-            _hardware.StationTextDeletePressed += nr => RaiseStationTextDelete(nr + _hardware_first);
+            foreach (OTSource source in sources)
+            {
+                var part = new Part { Source = source };
+                _inputs.Add(part);
+                // the MiniTiouner boards give their data with the number in the description already
+                bool numbered = source is MinitiounerMultiSource;
+                source.OnSourceData += (nr, data, description) => OnSourceData?.Invoke(nr + part.First, data, numbered ? description : "Tuner " + (nr + part.First + 1));
+                source.StationTextButtonPressed += nr => RaiseStationTextButton(nr + part.First);
+                source.StationTextDeletePressed += nr => RaiseStationTextDelete(nr + part.First);
+            }
         }
 
-        public double SpectrumLnbLoMHz => _sdr.LnbLoMHz;
+        private WbSdrSource Sdr => _inputs.Select(p => p.Source).OfType<WbSdrSource>().FirstOrDefault();
+        private Part SdrPart => _parts.FirstOrDefault(p => p.Source is WbSdrSource);
+
+        public bool HasSdr => Sdr != null;
+
+        // the USB hardware if it could be started, else null
+        public MinitiounerMultiSource Usb => _parts.Select(p => p.Source).OfType<MinitiounerMultiSource>().FirstOrDefault();
+
+        // the part which gives the mix its name and settings: the SDR, else the first one which could be started
+        private OTSource Lead => (OTSource)Sdr ?? (_parts.Count > 0 ? _parts[0].Source : _inputs[0].Source);
+
+        public double SpectrumLnbLoMHz => Sdr != null ? Sdr.LnbLoMHz : (GetFrequency(0, true) - GetFrequency(0, false)) / 1000.0;
 
         // ---- start / stop -------------------------------------------------------------------------------------------
 
         public override int Initialize(VideoChangeCallback VideoChangeCB, Control Parent)
         {
             _parent = Parent;
-            int total = _sdr.TunerCountSetting;
-            int wanted = _sdr.HardwareWanted;
-            bool first = _sdr.HardwarePosition == 1;
-            int planned = MinitiounerMultiSource.PlanTuners(wanted);
-            _hardware_count = 0;
+            _parts.Clear();
 
-            _sdr_properties = NewPage();
-            _hardware_properties = NewPage();
-            Parent.Controls.Add(_sdr_properties);
-            Parent.Controls.Add(_hardware_properties);
-
-            if (planned > 0)
+            // At most 12 tuners together: the boards and receivers get theirs first, the SDR takes what is left (it keeps
+            // at least one). Their numbers follow the table, whatever could be started.
+            int reserved = HasSdr ? 1 : 0;
+            int planned = 0;
+            var plan = new Dictionary<Part, int>();
+            foreach (Part part in _inputs.Where(p => !(p.Source is WbSdrSource)))
             {
-                _hardware.TunerLimit = wanted;
-                _hardware.FirstNumber = _hardware_first = first ? 0 : total - planned;
-                _hardware_count = System.Math.Max(0, _hardware.Initialize(Shifted(VideoChangeCB, _hardware_first), _hardware_properties));
+                int limit = MaxTuners - reserved - planned;
+                int count = 0;
+                if (part.Source is MinitiounerMultiSource usb)
+                {
+                    count = MinitiounerMultiSource.PlanTuners(limit);
+                    usb.TunerLimit = limit;
+                }
+                else if (part.Source is WinterHillSource network)
+                    count = network.PlanReceivers(limit);
+                plan[part] = count;
+                planned += count;
             }
 
-            if (_hardware_count == 0)
+            // what every part will have, so that each one knows its numbers before the ones in front of it are started
+            foreach (Part part in _inputs)
             {
-                Log.Warning("Mixed tuners: no MiniTiouner board or PicoTuner could be started, all " + total + " tuners are the SDR's");
-                MessageBox.Show("No MiniTiouner board or PicoTuner could be started.\n\nAll tuners are those of the SDR.", "OpenReceiver");
-                _sdr_first = 0;
-                _sdr.HardwarePlaces = 0;
+                if (part.Source is WbSdrSource sdr)
+                {
+                    sdr.HardwarePlaces = System.Math.Max(0, sdr.TunerCountSetting - (MaxTuners - planned));
+                    plan[part] = sdr.TunerCountSetting - sdr.HardwarePlaces;
+                }
             }
+
+            // The boards on USB are started first: they are tuners, and the SDR or the WinterHill would otherwise take one
+            // of them for the LNB supply.
+            var order = _inputs.OrderBy(p => p.Source is MinitiounerMultiSource ? 0 : 1).ToList();
+            var started = new HashSet<Part>();
+            foreach (Part part in order)
+            {
+                // in front of it: what was started counts as it is, the others as planned
+                part.First = _inputs.TakeWhile(p => p != part).Sum(p => started.Contains(p) ? p.Count : plan[p]);
+                if (plan[part] <= 0)
+                {
+                    Log.Warning("Mixed tuners: no tuners for " + part.Source.GetName());
+                    started.Add(part);
+                    continue;
+                }
+
+                if (part.Source is WbSdrSource sdr)
+                    sdr.FirstNumber = part.First;
+                else if (part.Source is MinitiounerMultiSource usb)
+                    usb.FirstNumber = part.First;
+                else if (part.Source is WinterHillSource network)
+                    network.FirstNumber = part.First;
+
+                Start(part, VideoChangeCB, Parent);
+                started.Add(part);
+                if (part.Count == 0)
+                {
+                    Log.Warning("Mixed tuners: " + part.Source.GetName() + " could not be started, the mix goes on without it");
+                    part.Source.Close();
+                }
+            }
+            _parts.Sort((x, y) => x.First.CompareTo(y.First));
+
+            // an input in front of the USB boards which failed leaves a gap in the numbers: the connect is given up
+            int number = 0;
+            foreach (Part part in _parts)
+            {
+                if (part.First != number)
+                {
+                    Log.Error("Mixed tuners: tuner " + (number + 1) + " is missing, take the input which failed out of the tuner table");
+                    MessageBox.Show("One input of the tuner table could not be started.\n\nTake it out of the table and try again.", "OpenReceiver");
+                    return -1;
+                }
+                number += part.Count;
+            }
+
+            if (_parts.Count == 0)
+                return -1;
+
+            Log.Information("Mixed tuners: " + string.Join(", ", _parts.Select(p => p.Source.GetName() + " tuner " + (p.First + 1) + " to " + (p.First + p.Count))));
+            return number;
+        }
+
+        // starts one part on its own "Properties" page; its number of tuners, 0 if it could not be started
+        private int Start(Part part, VideoChangeCallback callback, Control parent)
+        {
+            part.Properties = NewPage();
+            parent.Controls.Add(part.Properties);
+            part.Count = System.Math.Max(0, part.Source.Initialize(Shifted(callback, part.First), part.Properties));
+            if (part.Count > 0)
+                _parts.Add(part);
             else
-            {
-                _sdr_first = first ? _hardware_count : 0;
-                _sdr.HardwarePlaces = first ? _hardware_count : planned;
-            }
-            _sdr.FirstNumber = _sdr_first;
-
-            int sdr_count = _sdr.Initialize(Shifted(VideoChangeCB, _sdr_first), _sdr_properties);
-            if (sdr_count < 0)
-                return sdr_count;
-            _sdr_count = sdr_count;
-
-            Log.Information("Mixed tuners: SDR tuner " + (_sdr_first + 1) + " to " + (_sdr_first + _sdr_count)
-                + (_hardware_count > 0 ? ", hardware tuner " + (_hardware_first + 1) + " to " + (_hardware_first + _hardware_count) : ""));
-            return _sdr_count + _hardware_count;
+                parent.Controls.Remove(part.Properties);
+            return part.Count;
         }
 
         private static Panel NewPage()
@@ -112,11 +190,25 @@ namespace opentuner.MediaSources.Mixed
 
         public override void Close()
         {
-            _sdr.Close();
-            _hardware.Close();
+            foreach (Part part in _inputs)
+            {
+                part.Source.Close();
+
+                // the sources can be used again on their own
+                if (part.Source is MinitiounerMultiSource usb)
+                {
+                    usb.TunerLimit = MaxTuners;
+                    usb.FirstNumber = 0;
+                }
+                else if (part.Source is WinterHillSource network)
+                {
+                    network.TunerLimit = MaxTuners;
+                    network.FirstNumber = 0;
+                }
+            }
         }
 
-        public override bool DeviceConnected => _sdr.DeviceConnected || (_hardware_count > 0 && _hardware.DeviceConnected);
+        public override bool DeviceConnected => _parts.Any(p => p.Source.DeviceConnected);
 
         // ---- tabs ---------------------------------------------------------------------------------------------------
 
@@ -124,14 +216,18 @@ namespace opentuner.MediaSources.Mixed
         {
             _owners.Clear();
             _hosts.Clear();
-            _owners.Add(new Owner { First = _sdr_first, Count = _sdr_count, Properties = _sdr_properties, Tabs = _sdr.GetExtraTabs() });
-            if (_hardware_count > 0)
+            foreach (Part part in _parts)
             {
-                foreach (var board in _hardware.BoardPages())
+                if (!(part.Source is MinitiounerMultiSource usb))
+                {
+                    _owners.Add(new Owner { First = part.First, Count = part.Count, Properties = part.Properties, Tabs = part.Source.GetExtraTabs() });
+                    continue;
+                }
+                foreach (var board in usb.BoardPages())
                 {
                     if (board.Properties != null)
                         _parent.Controls.Add(board.Properties);
-                    _owners.Add(new Owner { First = _hardware_first + board.Offset, Count = board.Count, Properties = board.Properties ?? _hardware_properties, Tabs = board.Tabs });
+                    _owners.Add(new Owner { First = part.First + board.Offset, Count = board.Count, Properties = board.Properties ?? part.Properties, Tabs = board.Tabs });
                 }
             }
             _hosts.Add(_owners.Select(o => (o, o.Properties)).ToList());
@@ -186,9 +282,8 @@ namespace opentuner.MediaSources.Mixed
         {
             if (device >= 0)
                 Show(OwnerOf(device));
-            _sdr.SetTunerHighlight(device >= _sdr_first && device < _sdr_first + _sdr_count ? device - _sdr_first : -1, color);
-            if (_hardware_count > 0)
-                _hardware.SetTunerHighlight(IsHardwareTuner(device) ? device - _hardware_first : -1, color);
+            foreach (Part part in _parts)
+                part.Source.SetTunerHighlight(Has(part, device) ? device - part.First : -1, color);
         }
 
         public override string GetPropertiesTabTitle(int device) => Resolve(device, out var part, out int local) && part.GetPropertiesTabTitle(local) != null ? "Properties" : null;
@@ -197,22 +292,25 @@ namespace opentuner.MediaSources.Mixed
 
         // ---- routing by tuner number --------------------------------------------------------------------------------
 
-        public override bool IsHardwareTuner(int device) => device >= _hardware_first && device < _hardware_first + _hardware_count;
+        private static bool Has(Part part, int device) => device >= part.First && device < part.First + part.Count;
 
-        private bool Resolve(int device, out OTSource part, out int local)
+        // the boards on USB have a square among other inputs, every other input has its own shape
+        public override TunerShape ShapeOf(int device)
         {
-            if (IsHardwareTuner(device))
-            {
-                part = _hardware;
-                local = device - _hardware_first;
-                return true;
-            }
-            part = _sdr;
-            local = device - _sdr_first;
-            return local >= 0 && local < _sdr_count;
+            if (!Resolve(device, out var source, out int local))
+                return TunerShape.None;
+            return source is MinitiounerMultiSource ? TunerShape.Square : source.ShapeOf(local);
         }
 
-        public override int GetVideoSourceCount() => _sdr_count + _hardware_count;
+        private bool Resolve(int device, out OTSource source, out int local)
+        {
+            Part part = _parts.FirstOrDefault(p => Has(p, device));
+            source = part?.Source;
+            local = part == null ? 0 : device - part.First;
+            return part != null;
+        }
+
+        public override int GetVideoSourceCount() => _parts.Sum(p => p.Count);
 
         public override void SetFrequency(int device, uint frequency, uint symbol_rate, bool offset_included)
         {
@@ -346,73 +444,65 @@ namespace opentuner.MediaSources.Mixed
 
         public override void ConfigureVideoPlayers(List<OTMediaPlayer> MediaPlayers)
         {
-            _sdr.ConfigureVideoPlayers(MediaPlayers.Skip(_sdr_first).Take(_sdr_count).ToList());
-            if (_hardware_count > 0)
-                _hardware.ConfigureVideoPlayers(MediaPlayers.Skip(_hardware_first).Take(_hardware_count).ToList());
+            foreach (Part part in _parts)
+                part.Source.ConfigureVideoPlayers(MediaPlayers.Skip(part.First).Take(part.Count).ToList());
         }
 
         public override void ConfigureTSRecorders(List<TSRecorder> TSRecorders)
         {
-            _sdr.ConfigureTSRecorders(TSRecorders.Skip(_sdr_first).Take(_sdr_count).ToList());
-            if (_hardware_count > 0)
-                _hardware.ConfigureTSRecorders(TSRecorders.Skip(_hardware_first).Take(_hardware_count).ToList());
+            foreach (Part part in _parts)
+                part.Source.ConfigureTSRecorders(TSRecorders.Skip(part.First).Take(part.Count).ToList());
         }
 
         public override void ConfigureTSStreamers(List<TSUdpStreamer> TSStreamers)
         {
-            _sdr.ConfigureTSStreamers(TSStreamers.Skip(_sdr_first).Take(_sdr_count).ToList());
-            if (_hardware_count > 0)
-                _hardware.ConfigureTSStreamers(TSStreamers.Skip(_hardware_first).Take(_hardware_count).ToList());
+            foreach (Part part in _parts)
+                part.Source.ConfigureTSStreamers(TSStreamers.Skip(part.First).Take(part.Count).ToList());
         }
 
         public override void ConfigureMediaPath(string MediaPath)
         {
-            _sdr.ConfigureMediaPath(MediaPath);
-            if (_hardware_count > 0)
-                _hardware.ConfigureMediaPath(MediaPath);
+            foreach (Part part in _parts)
+                part.Source.ConfigureMediaPath(MediaPath);
         }
 
         public override void OverrideDefaultMuted(bool Override)
         {
-            _sdr.OverrideDefaultMuted(Override);
-            if (_hardware_count > 0)
-                _hardware.OverrideDefaultMuted(Override);
+            foreach (Part part in _parts)
+                part.Source.OverrideDefaultMuted(Override);
         }
 
         public override void UpdateFrequencyPresets(List<StoredFrequency> FrequencyPresets)
         {
-            _sdr.UpdateFrequencyPresets(FrequencyPresets);
-            if (_hardware_count > 0)
-                _hardware.UpdateFrequencyPresets(FrequencyPresets);
+            foreach (Part part in _parts)
+                part.Source.UpdateFrequencyPresets(FrequencyPresets);
         }
 
-        // ---- names and settings: those of the SDR --------------------------------------------------------------------
+        // ---- names and settings: those of the leading part, the others are reached through the tuner table -----------
 
-        public override string GetName() => _sdr.GetName();
+        public override string GetName() => Lead.GetName();
 
-        public override string GetDeviceName() => _hardware_count > 0 ? _sdr.GetDeviceName() + " + " + _hardware.GetDeviceName() : _sdr.GetDeviceName();
+        public override string GetDeviceName() => string.Join(" + ", _parts.Select(p => p.Source.GetDeviceName()));
 
-        public override string GetDescription() => _sdr.GetDescription();
+        public override string GetDescription() => Lead.GetDescription();
 
-        public override string GetMoreInfoLink() => _sdr.GetMoreInfoLink();
+        public override string GetMoreInfoLink() => Lead.GetMoreInfoLink();
 
         public override List<KeyValuePair<string, string>> GetHardwareInfo()
         {
-            var info = new List<KeyValuePair<string, string>>(_sdr.GetHardwareInfo() ?? new List<KeyValuePair<string, string>>());
-            if (_hardware_count > 0)
-                info.AddRange(_hardware.GetHardwareInfo() ?? new List<KeyValuePair<string, string>>());
+            var info = _parts.SelectMany(p => p.Source.GetHardwareInfo() ?? new List<KeyValuePair<string, string>>()).ToList();
             return info.Count > 0 ? info : null;
         }
 
-        public override void ShowSettings() => _sdr.ShowSettings();
+        public override void ShowSettings() => Lead.ShowSettings();
 
-        public override string ConnectedSettingsText => _sdr.ConnectedSettingsText;
-        public override string ConnectedSetupText => _sdr.ConnectedSetupText;
-        public override void ShowSetup() => _sdr.ShowSetup();
-        public override string ConnectedTunerSetupText => _sdr.ConnectedTunerSetupText;
-        public override void ShowTunerSetup() => _sdr.ShowTunerSetup();
-        public override bool VideoGridLocked => _sdr.VideoGridLocked;
-        public override bool VideoGridByColumns => _sdr.VideoGridByColumns;
-        public override bool VideoLayoutChoice => _sdr.VideoLayoutChoice;
+        public override string ConnectedSettingsText => Lead.ConnectedSettingsText;
+        public override string ConnectedSetupText => Lead.ConnectedSetupText;
+        public override void ShowSetup() => Lead.ShowSetup();
+        public override string ConnectedTunerSetupText => Lead.ConnectedTunerSetupText;
+        public override void ShowTunerSetup() => Lead.ShowTunerSetup();
+        public override bool VideoGridLocked => Lead.VideoGridLocked;
+        public override bool VideoGridByColumns => Lead.VideoGridByColumns;
+        public override bool VideoLayoutChoice => Lead.VideoLayoutChoice;
     }
 }
