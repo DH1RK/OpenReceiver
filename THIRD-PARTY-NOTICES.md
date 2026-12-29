@@ -83,6 +83,12 @@ terms). OpenTuner gives no warranty either (see `LICENSE`).
 
 If the user switches "Translate" on in the Wideband Chat, the text of the chat messages is sent to Azure Translator of Microsoft (https://azure.microsoft.com/products/ai-services/ai-translator, terms: https://www.microsoft.com/licensing/terms), with the user's own key, which is read from a file of the user (`.azure_translator_key` in the user directory by default) and is neither part of the program nor stored in its settings. No software of Microsoft for this is part of the zip. Without a key file nothing is sent. The translations are kept on the PC (`settings\translation_cache`).
 
+## Pictures
+
+The signs a station can show over its video (raised hand, thumbs up and so on, built into `OpenReceiver.exe` from
+`Data\signs\`) are "Fluent Emoji" of Microsoft, https://github.com/microsoft/fluentui-emoji, MIT license,
+Copyright (c) Microsoft Corporation: `licenses\MIT-fluentui-emoji.txt`.
+
 ## NuGet packages
 
 | Package | Version | License | Project |

@@ -4,16 +4,25 @@ using System.Text;
 
 namespace opentuner
 {
+    // Commands OpenTransmitter sends with the picture (#529): a private descriptor in the present event, tag 0xF0, length 8,
+    // "OTCM", version 1, command, number (2 bytes). It is repeated for some seconds: every number is acted on once.
+    // 2 and up are signs, shown over the video for a short time.
+    public enum GuideCommandCode : byte { Clear = 1, RaiseHand = 2, Like = 3, Heart = 4, Applause = 5, Laugh = 6, Surprised = 7 }
+
+    public readonly record struct GuideCommand(GuideCommandCode Code, ushort Number);
+
     // The text a station sends with its picture: title and text of the present event of the programme guide (#341).
     public sealed class GuideText
     {
         public readonly string Title;
         public readonly string Text;
+        public readonly GuideCommand[] Commands;
 
-        public GuideText(string title, string text)
+        public GuideText(string title, string text, GuideCommand[] commands = null)
         {
             Title = title;
             Text = text;
+            Commands = commands ?? Array.Empty<GuideCommand>();
         }
     }
 
@@ -146,6 +155,7 @@ namespace opentuner
             }
 
             string title = "", short_text = "";
+            var commands = new List<GuideCommand>();
             var parts = new SortedDictionary<int, string>();
 
             int descriptors_end = Math.Min(14 + 12 + (((p[24] & 0x0F) << 8) | p[25]), end);
@@ -168,6 +178,10 @@ namespace opentuner
                     if (body + 5 + name_length + text_length <= body_end)
                         short_text = Text(p, body + 5 + name_length, text_length);
                 }
+                else if (p[d] == 0xF0 && p[d + 1] == 8 && p[body] == 'O' && p[body + 1] == 'T' && p[body + 2] == 'C' && p[body + 3] == 'M' && p[body + 4] == 1)
+                {
+                    commands.Add(new GuideCommand((GuideCommandCode)p[body + 5], (ushort)((p[body + 6] << 8) | p[body + 7])));
+                }
                 else if (p[d] == 0x4E && body + 6 <= body_end)   // extended event: number, language, items, text
                 {
                     int text_at = body + 5 + p[body + 4];
@@ -185,10 +199,10 @@ namespace opentuner
 
             System.Threading.Interlocked.Exchange(ref _seen_ms, Environment.TickCount64);
 
-            if (title.Length == 0 && text.Length == 0)
+            if (title.Length == 0 && text.Length == 0 && commands.Count == 0)
                 _text = null;
-            else if (_text == null || _text.Title != title || _text.Text != text)
-                _text = new GuideText(title, text);
+            else if (_text == null || _text.Title != title || _text.Text != text || !_text.Commands.AsSpan().SequenceEqual(commands.ToArray()))
+                _text = new GuideText(title, text, commands.ToArray());
         }
 
         // DVB text (EN 300 468 annex A): a first byte below 0x20 selects the character set. UTF-8 and UTF-16 are decoded,
