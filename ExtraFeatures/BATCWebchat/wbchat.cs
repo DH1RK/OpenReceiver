@@ -353,6 +353,8 @@ namespace opentuner
             txtMessage.BackColor = Color.FromArgb(63, 70, 76);
             txtMessage.ForeColor = Color.FromArgb(204, 204, 204);
             txtMessage.Font = consoleFontBold;
+            // open from the start, as on the web page: /nick logs in; else what is typed lands in the filter (#497)
+            txtMessage.Enabled = true;
 
             AddMessage("", "", "Connecting...");
             client.ConnectAsync();
@@ -968,7 +970,7 @@ namespace opentuner
             SetConnectedLabel(true);
 
             // also after a reconnect, the server does not remember the nick
-            if (_settings.gui_autologin && !IsDisposed && IsHandleCreated)
+            if (_settings.gui_autologin && !_quit && !IsDisposed && IsHandleCreated)
             {
                 BeginInvoke(new Action(setNick));
             }
@@ -1020,6 +1022,7 @@ namespace opentuner
                     AddItem(lbChat, "*** Your nick is set to " + nick + " ***");
                     _settings.nickname = nick;
                     _logged_in = true;
+                    _quit = false;
                     ShowNickLink(false);
                 }
             }
@@ -1041,8 +1044,13 @@ namespace opentuner
             {
                 string msg = txtMessage.Text.Trim();
 
-                if (msg.Length > 0)
+                if (msg.Length > 0 && !RunCommand(msg))
                 {
+                    if (!_logged_in)
+                    {
+                        ChatHelp("You are not logged in, nothing was sent. Type /nick your_name or press Set Nick.");
+                        return;     // the text stays in the field
+                    }
                     client.EmitAsync("message", new object[] { new chatMessage { message = msg } });
                 }
 
@@ -1055,6 +1063,47 @@ namespace opentuner
                 AddMessage(DateTime.Now.ToString("HH:mm"), "Chat", "Not sent: no connection to the chat server.");
             }
         }
+
+        private bool _quit;     // left with /quit: no automatic login again until a nick is set
+
+        // The commands of the BATC web chat (#497). The web page handles them itself, the server does not know them: sent as
+        // a message they would only show up in the chat. false: not a command.
+        private bool RunCommand(string msg)
+        {
+            string[] parts = msg.Split(new[] { ' ' }, 2);
+            switch (parts[0].ToLowerInvariant())
+            {
+                case "/nick":
+                    string nick = parts.Length > 1 ? parts[1].Trim() : "";
+                    if (nick.Length == 0)
+                        ChatHelp("To change the nick: /nick your_name");
+                    else
+                    {
+                        txtNick.Text = nick;
+                        setNick();
+                    }
+                    return true;
+
+                case "/quit":
+                case "/exit":
+                case "/logout":
+                    client.EmitAsync("setnick", new object[] { new nickInfo { nick = "" } });
+                    _quit = true;
+                    _logged_in = false;
+                    ShowNickLink(true);
+                    ChatHelp("You have been logged out. Type /nick your_name to come back.");
+                    return true;
+
+                case "/help":
+                    ChatHelp("/nick your_name: change the nick. /quit, /exit, /logout: leave the user list, you can still read.");
+                    return true;
+
+                default:
+                    return false;
+            }
+        }
+
+        private void ChatHelp(string text) => AddMessage(DateTime.Now.ToString("HH:mm"), "Chat", text);
 
         private void txtMessage_KeyPress(object sender, KeyPressEventArgs e)
         {
