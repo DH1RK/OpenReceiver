@@ -215,6 +215,7 @@ namespace opentuner.MediaSources.WinterHill
             BuildSourceProperties();
 
             this.VideoChangeCB = VideoChangeCB;
+            StartDiagnostics();
 
             return ts_devices;
         }
@@ -239,6 +240,8 @@ namespace opentuner.MediaSources.WinterHill
         private void WinterHillSource_DataReceived(object sender, byte[] e)
         {
             int device = ((UDPClient)sender).getID();
+
+            DiagPacket(device, e.Length);
 
             if (!playing[device])
                 return;
@@ -279,6 +282,7 @@ namespace opentuner.MediaSources.WinterHill
         public override void Close()
         {
             Log.Information("Closing WinterHill Source");
+            StopDiagnostics();
 
             int defaultInterface = _settings.DefaultInterface;
             _settingsManager.SaveSettings(_settings);

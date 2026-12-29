@@ -23,7 +23,12 @@ namespace opentuner.Utilities
         public event EventHandler<byte[]> DataReceived;
         public event EventHandler<bool> ConnectionStatusChanged;
 
-        public int getID() { return _id; }  
+        public int getID() { return _id; }
+
+        // diagnostics (#436): the most bytes seen waiting in the socket, which grows when they are not taken fast enough
+        private int _max_backlog;
+        public int TakeMaxBacklog() { return Interlocked.Exchange(ref _max_backlog, 0); }
+        public int ReceiveBufferSize { get { return udpClient.Client.ReceiveBufferSize; } }
 
         // Stops the listener loop first, then closes the socket. Closing the socket under a running
         // loop made udpClient.Available throw a NullReferenceException on every exit (issue #16) -
@@ -117,8 +122,12 @@ namespace opentuner.Utilities
             {
                 while (isListening)
                 {
-                    if (0 != udpClient.Available)
+                    int available = udpClient.Available;
+                    if (0 != available)
                     {
+                        if (available > _max_backlog)
+                            _max_backlog = available;
+
                         byte[] receivedBytes = udpClient.Receive(ref remoteEndPoint);
 
                         try
