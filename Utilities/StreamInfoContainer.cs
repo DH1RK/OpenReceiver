@@ -66,6 +66,23 @@ namespace opentuner.Utilities
             }
         }
 
+        // the station raises its hand (#529): a hand left of the "T"
+        private bool _hand;
+
+        [System.ComponentModel.DesignerSerializationVisibility(System.ComponentModel.DesignerSerializationVisibility.Hidden)]
+        public bool Hand
+        {
+            get { return _hand; }
+            set
+            {
+                if (_hand == value)
+                    return;
+
+                _hand = value;
+                Invalidate();
+            }
+        }
+
         // new data of the tuner, after the line took it over (UI thread)
         public event Action<OTSourceData> DataUpdated;
 
@@ -144,6 +161,8 @@ namespace opentuner.Utilities
             (_audio_rect, _balance_rect, _udp_rect, _rec_rect, _text_rect, _hit_scale, _hit_offset_y) = places;
         }
 
+        private const string HandSign = "\u270B";
+
         private void PaintLine(Graphics g, int Width, bool picture)
         {
             int Height = LineHeight;
@@ -174,8 +193,9 @@ namespace opentuner.Utilities
             float man_width = last_info_data.fec_manual ? g.MeasureString("M", font).Width + 4 : 0;
             float pid_width = last_info_data.pid_manual ? g.MeasureString("P", font).Width + 4 : 0;
             float tele_width = picture ? 0 : g.MeasureString("T", font).Width + 4;
+            float hand_width = picture || !_hand ? 0 : g.MeasureString(HandSign, font).Width + 4;
             float needed = DrawContent(g, false);
-            float available = Width - 4 - udp_width - rec_width - man_width - pid_width - tele_width;
+            float available = Width - 4 - udp_width - rec_width - man_width - pid_width - tele_width - hand_width;
             float scale = 1f;
             if (needed > available && needed > 0)
                 scale = Math.Max(MinScale, available / needed);
@@ -199,7 +219,9 @@ namespace opentuner.Utilities
             if (!picture)
                 g.DrawString("T", font, tele_brush, new PointF(Width - tele_width - 2, 5));
             _text_rect = new RectangleF(Width - tele_width - 8, 0, tele_width + 8, Height);     // one letter: a wider place to click
-            float right = Width - tele_width;
+            if (hand_width > 0)
+                g.DrawString(HandSign, font, Brushes.Gold, new PointF(Width - tele_width - hand_width - 2, 5));
+            float right = Width - tele_width - hand_width;
 
             if (last_info_data.streaming)
             {
