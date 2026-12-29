@@ -548,6 +548,9 @@ namespace opentuner.MediaSources.WinterHill
                 case 5: // TELE: the station's text (#341)
                     RaiseStationTextButton(tuner);
                     break;
+                case 6: // right click on TELE: the text is deleted
+                    RaiseStationTextDelete(tuner);
+                    break;
                 case 4: // stop TS, only the virtual WinterHill (#355)
                     Log.Information("Stop TS: " + tuner.ToString());
                     StopTuner(tuner);
@@ -861,6 +864,13 @@ namespace opentuner.MediaSources.WinterHill
                     CultureInfo specific_culture = CultureInfo.CreateSpecificCulture("en-US");
 
                     var source_data = new OTSourceData();
+                    // the name comes from the WinterHill, the station text from the TS read here: a new name must not get the
+                    // text of the station before (#521)
+                    if (!string.IsNullOrEmpty(rx.service_name) && rx.service_name != _guide_station[c])
+                    {
+                        _guide_station[c] = rx.service_name;
+                        _ts_parsers[c]?.ResetGuide();
+                    }
                     Minitiouner.MinitiounerSource.FillTsHealth(source_data, _ts_parsers[c], ts_threads?[c]);
                     source_data.frequency = GetFrequency(c, true);
                     source_data.video_number = c;

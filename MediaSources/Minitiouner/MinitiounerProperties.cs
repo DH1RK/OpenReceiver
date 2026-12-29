@@ -487,6 +487,9 @@ namespace opentuner.MediaSources.Minitiouner
                 case 5: // TELE: the station's text (#341)
                     RaiseStationTextButton(tuner);
                     break;
+                case 6: // right click on TELE: the text is deleted
+                    RaiseStationTextDelete(tuner);
+                    break;
                 case 0: // mute
                     if (tuner == 0)
                     {

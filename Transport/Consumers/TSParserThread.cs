@@ -44,7 +44,12 @@ namespace opentuner
 
         // The text the station sends with its programme guide (#341), null without one.
         private readonly EitReader _guide = new EitReader();
-        public GuideText Guide { get { return _guide.Current; } }
+        public GuideText Guide { get { return _reset_guide ? null : _guide.Current; } }
+
+        // Another station, known from outside before its service table is read here (WinterHill, WB SDR): the text of the one before
+        // goes. The reader belongs to the parser thread, which does it with its next packet.
+        private volatile bool _reset_guide;
+        public void ResetGuide() { _reset_guide = true; }
 
         private readonly AudioWatch _audio;     // faults of the sound (#384)
 
@@ -222,6 +227,12 @@ namespace opentuner
                                 //Log.Information("Null Packet");
                                 ts_packet_null_count += 1;
                                 continue;
+                            }
+
+                            if (_reset_guide)
+                            {
+                                _guide.Reset();
+                                _reset_guide = false;
                             }
 
                             if (ts_pid == EitReader.PID)

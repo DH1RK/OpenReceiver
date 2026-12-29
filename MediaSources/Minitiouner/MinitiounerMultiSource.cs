@@ -71,6 +71,7 @@ namespace opentuner.MediaSources.Minitiouner
         {
             _primary.OnSourceData += (nr, data, description) => OnSourceData?.Invoke(nr, data, description);
             _primary.StationTextButtonPressed += RaiseStationTextButton;
+            _primary.StationTextDeletePressed += RaiseStationTextDelete;
             _boards.Add(_primary);
             _offsets.Add(0);
             _property_panels.Add(null);
@@ -125,6 +126,7 @@ namespace opentuner.MediaSources.Minitiouner
                 var child = new MinitiounerSource { TunerNumberOffset = FirstNumber + offset };
                 child.OnSourceData += (nr, data, description) => OnSourceData?.Invoke(nr + offset, data, description);
                 child.StationTextButtonPressed += nr => RaiseStationTextButton(nr + offset);
+                child.StationTextDeletePressed += nr => RaiseStationTextDelete(nr + offset);
 
                 Log.Information("Multi board: connecting " + board.Name + " as tuner " + (FirstNumber + offset + 1));
                 var properties_panel = new Panel { Dock = DockStyle.Fill, AutoScroll = true };

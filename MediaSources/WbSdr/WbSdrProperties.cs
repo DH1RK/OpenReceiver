@@ -61,6 +61,7 @@ namespace opentuner.MediaSources.WbSdr
 
         private readonly string[] _last_service_name = Enumerable.Repeat("", MaxTuners).ToArray();
         private readonly string[] _last_service_provider = Enumerable.Repeat("", MaxTuners).ToArray();
+        private readonly string[] _guide_station = new string[MaxTuners];     // whose station text the parser reads
         private readonly string[] _last_mer = Enumerable.Repeat("", MaxTuners).ToArray();
         private readonly string[] _last_margin = Enumerable.Repeat("", MaxTuners).ToArray();
         private readonly string[] _last_video_codec = Enumerable.Repeat("", MaxTuners).ToArray();
@@ -1160,6 +1161,13 @@ namespace opentuner.MediaSources.WbSdr
             _last_margin[c] = !locked || double.IsNaN(needed) ? "" : margin.ToString("0.0", CultureInfo.InvariantCulture);
 
             var source_data = new OTSourceData();
+            // the name comes from the SDR library, the station text from the TS read here: a new name must not get the text of
+            // the station before (#521)
+            if (service.Length > 0 && service != _guide_station[c])
+            {
+                _guide_station[c] = service;
+                _ts_parsers[c]?.ResetGuide();
+            }
             Minitiouner.MinitiounerSource.FillTsHealth(source_data, _ts_parsers[c], _ts_threads?[c]);
             source_data.video_number = c;
             source_data.frequency = _frequency[c];
@@ -1326,6 +1334,9 @@ namespace opentuner.MediaSources.WbSdr
             {
                 case 5: // TELE: the station's text (#341)
                     RaiseStationTextButton(tuner);
+                    break;
+                case 6: // right click on TELE: the text is deleted
+                    RaiseStationTextDelete(tuner);
                     break;
                 case 0: // mute
                     if (_media_player[tuner] == null)

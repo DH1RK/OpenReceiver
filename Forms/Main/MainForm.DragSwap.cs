@@ -10,7 +10,8 @@ namespace opentuner
     //   drag          move: the station goes to the target, the first tuner becomes free
     //   Shift + drag  swap: the two tuners exchange their stations
     //   Ctrl + drag   insert: the station goes to the target, the stations in its way shift by one up to the next free tuner
-    // UDP stream, volume, mute, balance and RF input stay with the tuner. Esc cancels.
+    // Volume, mute, balance and the station text (TELE) go with the station; UDP stream, recording and RF input stay with
+    // the tuner. Esc cancels.
     public partial class MainForm
     {
         private const int DragHoldMs = 500;     // a short click with a slip of the mouse is not a drag
@@ -20,7 +21,7 @@ namespace opentuner
         // what one drag does: the tuners that get a station and the tuner that is stopped afterwards (-1 = none)
         private sealed class DragPlan
         {
-            public readonly List<(int Tuner, uint Frequency, uint SymbolRate, bool Held)> Tunes = new List<(int, uint, uint, bool)>();
+            public readonly List<(int Tuner, int Origin, uint Frequency, uint SymbolRate, bool Held)> Tunes = new List<(int, int, uint, uint, bool)>();
             public int Stop = -1;
             public string Refused;
         }
@@ -144,8 +145,8 @@ namespace opentuner
 
             if (mode == DragMode.Swap && videoSource.TryGetStation(target, out uint other_frequency, out uint other_symbol_rate))
             {
-                plan.Tunes.Add((target, frequency, symbol_rate, held));
-                plan.Tunes.Add((from, other_frequency, other_symbol_rate, batc_spectrum?.IsHeld(target) == true));
+                plan.Tunes.Add((target, from, frequency, symbol_rate, held));
+                plan.Tunes.Add((from, target, other_frequency, other_symbol_rate, batc_spectrum?.IsHeld(target) == true));
             }
             else if (mode == DragMode.Insert)
             {
@@ -158,16 +159,16 @@ namespace opentuner
                 for (int nr = end; nr != target; nr -= step)
                 {
                     videoSource.TryGetStation(nr - step, out uint f, out uint sr);
-                    plan.Tunes.Add((nr, f, sr, batc_spectrum?.IsHeld(nr - step) == true));
+                    plan.Tunes.Add((nr, nr - step, f, sr, batc_spectrum?.IsHeld(nr - step) == true));
                 }
-                plan.Tunes.Add((target, frequency, symbol_rate, held));
+                plan.Tunes.Add((target, from, frequency, symbol_rate, held));
                 if (end != from)
                     plan.Stop = from;
             }
             else
             {
                 // move, and a swap with a free tuner
-                plan.Tunes.Add((target, frequency, symbol_rate, held));
+                plan.Tunes.Add((target, from, frequency, symbol_rate, held));
                 plan.Stop = from;
             }
 
@@ -202,6 +203,9 @@ namespace opentuner
             Log.Information(mode + " station: tuner " + (from + 1) + " -> " + (target + 1) + ", " + plan.Tunes.Count + " tuned"
                 + (plan.Stop >= 0 ? ", tuner " + (plan.Stop + 1) + " stopped" : ""));
 
+            // before the tuning: a player that starts again takes the stored volume and mute
+            MoveTunerSettings(plan);
+
             foreach (var tune in plan.Tunes)
                 videoSource.SetFrequency(tune.Tuner, tune.Frequency, tune.SymbolRate, true);
 
@@ -216,6 +220,66 @@ namespace opentuner
             }
 
             HighlightTuner(target);
+        }
+
+        // Volume, mute, balance and TELE go with the stations. A tuner that gives its station away without getting one takes
+        // over what is left, so nothing is lost.
+        private void MoveTunerSettings(DragPlan plan)
+        {
+            var origin_of = new Dictionary<int, int>();
+            foreach (var tune in plan.Tunes)
+                origin_of[tune.Tuner] = tune.Origin;
+
+            var involved = new SortedSet<int>(origin_of.Keys);
+            involved.UnionWith(origin_of.Values);
+
+            var left_tuners = new Queue<int>();
+            var left_origins = new Queue<int>();
+            foreach (int nr in involved)
+            {
+                if (!origin_of.ContainsKey(nr))
+                    left_tuners.Enqueue(nr);
+                if (!origin_of.ContainsValue(nr))
+                    left_origins.Enqueue(nr);
+            }
+            while (left_tuners.Count > 0 && left_origins.Count > 0)
+                origin_of[left_tuners.Dequeue()] = left_origins.Dequeue();
+
+            // read all first. A muted tuner is switched on for that: only then it tells its volume.
+            var settings = new Dictionary<int, (bool? Muted, int Volume, int Balance, Utilities.StationTextOverlay.State_ Text)>();
+            foreach (int nr in involved)
+            {
+                bool? muted = videoSource.IsMuted(nr);
+                if (muted == true)
+                    videoSource.ToggleMute(nr);
+                settings[nr] = (muted, videoSource.GetVolume(nr), videoSource.GetBalance(nr),
+                    nr < _text_overlays.Count ? _text_overlays[nr]?.Save() : null);
+            }
+
+            foreach (var pair in origin_of)
+            {
+                int nr = pair.Key;
+                var from = settings[pair.Value];
+
+                if (from.Muted.HasValue && from.Volume >= 0 && videoSource.GetVolume(nr) >= 0)
+                {
+                    videoSource.UpdateVolume(nr, from.Volume - videoSource.GetVolume(nr));
+                    if (videoSource.IsMuted(nr).HasValue && videoSource.IsMuted(nr) != from.Muted)
+                        videoSource.ToggleMute(nr);
+                }
+
+                if (videoSource.SupportsBalance(nr))
+                    videoSource.SetBalance(nr, from.Balance);
+
+                if (from.Text != null && nr < _text_overlays.Count && _text_overlays[nr] != null)
+                {
+                    _text_overlays[nr].Restore(from.Text);
+                    ShowTeleState(nr);
+                }
+
+                if (nr < info_display.Count && info_display[nr] != null)
+                    info_display[nr].SetVolume(videoSource.GetVolume(nr));
+            }
         }
 
         // false if no video is being dragged

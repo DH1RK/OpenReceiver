@@ -42,8 +42,10 @@ namespace opentuner.MediaSources.Mixed
             _hardware = hardware;
             _sdr.OnSourceData += (nr, data, description) => OnSourceData?.Invoke(nr + _sdr_first, data, "Tuner " + (nr + _sdr_first + 1));
             _sdr.StationTextButtonPressed += nr => RaiseStationTextButton(nr + _sdr_first);
+            _sdr.StationTextDeletePressed += nr => RaiseStationTextDelete(nr + _sdr_first);
             _hardware.OnSourceData += (nr, data, description) => OnSourceData?.Invoke(nr + _hardware_first, data, description);
             _hardware.StationTextButtonPressed += nr => RaiseStationTextButton(nr + _hardware_first);
+            _hardware.StationTextDeletePressed += nr => RaiseStationTextDelete(nr + _hardware_first);
         }
 
         public double SpectrumLnbLoMHz => _sdr.LnbLoMHz;
