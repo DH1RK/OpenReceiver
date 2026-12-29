@@ -65,10 +65,10 @@ With several instances of OpenReceiver on one PC, give each its own ports (for e
 The MPV player uses the `libmpv-2.dll` next to `OpenReceiver.exe` (it is in the zip) as long as
 **Settings > Playback Paths > libmpv Path** is empty or its folder has no `libmpv-2.dll`.
 To use a different (e.g. newer) 64-bit build, take one from
-https://sourceforge.net/projects/mpv-player-windows/files/libmpv/
+https://github.com/shinchiro/mpv-winbuild-cmake/releases
 The project publishes new builds regularly and removes old ones, so take the newest file
 `mpv-dev-x86_64-<date>-git-<hash>.7z` (the `-v3` variant needs a CPU with AVX2).
-**Tested against: `mpv-dev-x86_64-20261018-git-01e2533f31` (shinchiro/mpv-player-windows, 2026-10-18).**
+**Tested against: `mpv-dev-x86_64-20261210-git-afd386480c` (shinchiro/mpv-winbuild-cmake, 2026-12-10).**
 
 1. Download and extract a recent 64-bit `libmpv` build somewhere permanent (outside of
    OpenReceiver's own folder, so that an update does not remove it)
