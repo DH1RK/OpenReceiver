@@ -1,25 +1,41 @@
 using System;
+using System.Collections.Generic;
 using System.Drawing;
 using System.Windows.Forms;
 using Serilog;
 
 namespace opentuner
 {
-    // Ctrl + drag a video onto the field of another tuner (#438): the station moves there, replacing what that tuner had,
-    // and the first tuner becomes free. UDP stream, volume, mute, balance and RF input stay with the tuner, so the order of
-    // the retransmitted channels can be changed. Esc cancels.
+    // Click a video, hold and drag it onto another tuner (a video or a tile of the tuner bar), #438 and #521:
+    //   drag          move: the station goes to the target, the first tuner becomes free
+    //   Shift + drag  swap: the two tuners exchange their stations
+    //   Ctrl + drag   insert: the station goes to the target, the stations in its way shift by one up to the next free tuner
+    // UDP stream, volume, mute, balance and RF input stay with the tuner. Esc cancels.
     public partial class MainForm
     {
+        private const int DragHoldMs = 500;     // a short click with a slip of the mouse is not a drag
+
+        private enum DragMode { Move, Swap, Insert }
+
+        // what one drag does: the tuners that get a station and the tuner that is stopped afterwards (-1 = none)
+        private sealed class DragPlan
+        {
+            public readonly List<(int Tuner, uint Frequency, uint SymbolRate, bool Held)> Tunes = new List<(int, uint, uint, bool)>();
+            public int Stop = -1;
+            public string Refused;
+        }
+
         private int _drag_from = -1;
         private int _drag_over = -1;
         private Point _drag_start;
+        private DateTime _drag_pressed;
         private bool _drag_moved;
         private System.Windows.Forms.Timer _drag_timer;
         private TunerDragHint _drag_hint;
 
         private void video_player_MouseDown(object sender, MouseEventArgs e)
         {
-            if (e.Button != MouseButtons.Left || ModifierKeys != Keys.Control || _fullscreen_form != null || videoSource == null)
+            if (e.Button != MouseButtons.Left || _fullscreen_form != null || videoSource == null)
                 return;
 
             if (videoSource.GetVideoSourceCount() < 2 || !(((Control)sender).Tag is int nr) || !videoSource.TryGetStation(nr, out _, out _))
@@ -28,6 +44,7 @@ namespace opentuner
             CancelVideoDrag();
             _drag_from = nr;
             _drag_start = Cursor.Position;
+            _drag_pressed = DateTime.UtcNow;
 
             // a timer instead of the mouse events: the same for all three players, and the button release is never missed
             _drag_timer = new System.Windows.Forms.Timer { Interval = 30 };
@@ -37,27 +54,34 @@ namespace opentuner
 
         private void VideoDragTick()
         {
+            bool released = (MouseButtons & MouseButtons.Left) == 0;
+            if ((DateTime.UtcNow - _drag_pressed).TotalMilliseconds < DragHoldMs)
+            {
+                if (released)
+                    CancelVideoDrag();      // a click
+                return;
+            }
+
             Point position = Cursor.Position;
             Size threshold = SystemInformation.DragSize;
             if (Math.Abs(position.X - _drag_start.X) > threshold.Width || Math.Abs(position.Y - _drag_start.Y) > threshold.Height)
                 _drag_moved = true;
 
-            int target = VideoUnderMouse(position);
+            int target = TunerUnderMouse(position);
             if (target == _drag_from || target >= videoSource?.GetVideoSourceCount())
                 target = -1;
 
-            if ((MouseButtons & MouseButtons.Left) == 0)
+            DragMode mode = ModifierKeys == Keys.Shift ? DragMode.Swap : ModifierKeys == Keys.Control ? DragMode.Insert : DragMode.Move;
+
+            if (released)
             {
                 int from = _drag_from;
                 bool moved = _drag_moved;
                 CancelVideoDrag();
                 if (moved && target >= 0)
-                    MoveStation(from, target);
+                    DropStation(mode, from, target);
                 return;
             }
-
-            if (!_drag_moved)
-                return;
 
             Cursor.Current = Cursors.SizeAll;
 
@@ -72,67 +96,124 @@ namespace opentuner
 
             if (_drag_hint == null)
                 _drag_hint = new TunerDragHint();
-            _drag_hint.ShowAt(position, DragText(_drag_from, target), this);
+            _drag_hint.ShowAt(position, DragText(mode, _drag_from, target), this);
         }
 
-        private string DragText(int from, int target)
+        // a video, else a tile of the tuner bar (with "Dyn" a free tuner has no video)
+        private int TunerUnderMouse(Point position)
         {
-            // said at once, over the tuner the drag starts on
-            if (!videoSource.CanStopTuner(from))
-                return NotAllowed;
+            int video = VideoUnderMouse(position);
+            if (video >= 0)
+                return video;
 
+            int tile = _tuner_bar?.TunerAt(position) ?? -1;
+            return tile >= 0 ? tile : _tuner_bar_row?.TunerAt(position) ?? -1;
+        }
+
+        private string DragText(DragMode mode, int from, int target)
+        {
             if (target < 0)
-                return "Tuner " + (from + 1) + ": drop on another tuner (Esc: cancel)";
+                return "Tuner " + (from + 1) + ": drop on another tuner\nShift: swap, Ctrl: insert, Esc: cancel";
 
-            string refused = MoveRefused(from, target);
-            if (refused != null)
-                return refused;
+            DragPlan plan = PlanDrag(mode, from, target);
+            if (plan.Refused != null)
+                return plan.Refused;
 
-            return "Move tuner " + (from + 1) + " to " + (target + 1);
-        }
-
-        // of the sources with several tuners only the PicoTuner over Ethernet cannot stop one
-        private const string NotAllowed = "Not allowed with PicoTuner";
-
-        // null if the station can be dragged from the one tuner to the other
-        private string MoveRefused(int from, int target)
-        {
-            // moving has to free the first tuner
-            if (!videoSource.CanStopTuner(from))
-                return NotAllowed;
-
-            foreach (int nr in new[] { from, target })
+            switch (mode)
             {
-                if (videoSource.IsRecording(nr) == true)
-                    return "Tuner " + (nr + 1) + " is recording";
+                case DragMode.Swap:
+                    return "Swap tuner " + (from + 1) + " and " + (target + 1);
+                case DragMode.Insert:
+                    return "Insert tuner " + (from + 1) + " at " + (target + 1) + (plan.Tunes.Count > 1 ? ", " + (plan.Tunes.Count - 1) + " shift" : "");
+                default:
+                    return "Move tuner " + (from + 1) + " to " + (target + 1) + (videoSource.TryGetStation(target, out _, out _) ? ", replaces its station" : "");
             }
-
-            return null;
         }
 
-        private void MoveStation(int from, int target)
+        private DragPlan PlanDrag(DragMode mode, int from, int target)
         {
+            var plan = new DragPlan();
             if (videoSource == null || !videoSource.TryGetStation(from, out uint frequency, out uint symbol_rate))
-                return;
-
-            string refused = MoveRefused(from, target);
-            if (refused != null)
             {
-                Log.Information("Move station: " + refused);
-                return;
+                plan.Refused = "Tuner " + (from + 1) + " has no station";
+                return plan;
             }
 
-            Log.Information("Move station: tuner " + (from + 1) + " -> " + (target + 1));
-
-            // taken before the stop: the stop releases the tuner
+            // taken before anything is tuned or stopped: the stop releases the tuner
             bool held = batc_spectrum?.IsHeld(from) == true;
 
-            videoSource.SetFrequency(target, frequency, symbol_rate, true);
-            videoSource.StopTuner(from);
+            if (mode == DragMode.Swap && videoSource.TryGetStation(target, out uint other_frequency, out uint other_symbol_rate))
+            {
+                plan.Tunes.Add((target, frequency, symbol_rate, held));
+                plan.Tunes.Add((from, other_frequency, other_symbol_rate, batc_spectrum?.IsHeld(target) == true));
+            }
+            else if (mode == DragMode.Insert)
+            {
+                // the way from the target towards the first tuner, up to the next free one (the first tuner is free itself)
+                int step = from > target ? 1 : -1;
+                int end = target;
+                while (end != from && videoSource.TryGetStation(end, out _, out _))
+                    end += step;
 
-            if (batc_spectrum != null && batc_spectrum.IsInSpectrum(frequency))
-                batc_spectrum.MarkTuner(target, frequency, symbol_rate);
-            batc_spectrum?.TakeOver(target, held);
+                for (int nr = end; nr != target; nr -= step)
+                {
+                    videoSource.TryGetStation(nr - step, out uint f, out uint sr);
+                    plan.Tunes.Add((nr, f, sr, batc_spectrum?.IsHeld(nr - step) == true));
+                }
+                plan.Tunes.Add((target, frequency, symbol_rate, held));
+                if (end != from)
+                    plan.Stop = from;
+            }
+            else
+            {
+                // move, and a swap with a free tuner
+                plan.Tunes.Add((target, frequency, symbol_rate, held));
+                plan.Stop = from;
+            }
+
+            // of the sources with several tuners only the PicoTuner over Ethernet cannot stop one
+            if (plan.Stop >= 0 && !videoSource.CanStopTuner(plan.Stop))
+                plan.Refused = "Not allowed with PicoTuner";
+
+            var changed = new List<int>();
+            foreach (var tune in plan.Tunes)
+                changed.Add(tune.Tuner);
+            if (plan.Stop >= 0)
+                changed.Add(plan.Stop);
+
+            foreach (int nr in changed)
+            {
+                if (videoSource.IsRecording(nr) == true)
+                    plan.Refused = "Tuner " + (nr + 1) + " is recording";
+            }
+
+            return plan;
+        }
+
+        private void DropStation(DragMode mode, int from, int target)
+        {
+            DragPlan plan = PlanDrag(mode, from, target);
+            if (plan.Refused != null)
+            {
+                Log.Information(mode + " station: " + plan.Refused);
+                return;
+            }
+
+            Log.Information(mode + " station: tuner " + (from + 1) + " -> " + (target + 1) + ", " + plan.Tunes.Count + " tuned"
+                + (plan.Stop >= 0 ? ", tuner " + (plan.Stop + 1) + " stopped" : ""));
+
+            foreach (var tune in plan.Tunes)
+                videoSource.SetFrequency(tune.Tuner, tune.Frequency, tune.SymbolRate, true);
+
+            if (plan.Stop >= 0)
+                videoSource.StopTuner(plan.Stop);
+
+            foreach (var tune in plan.Tunes)
+            {
+                if (batc_spectrum != null && batc_spectrum.IsInSpectrum(tune.Frequency))
+                    batc_spectrum.MarkTuner(tune.Tuner, tune.Frequency, tune.SymbolRate);
+                batc_spectrum?.TakeOver(tune.Tuner, tune.Held);
+            }
 
             HighlightTuner(target);
         }

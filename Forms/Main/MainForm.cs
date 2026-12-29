@@ -1404,7 +1404,7 @@ namespace opentuner
 
         private void video_player_MouseDoubleClick(object sender, MouseEventArgs e)
         {
-            if (e.Button != MouseButtons.Left || ModifierKeys == Keys.Control)     // Ctrl: dragging (#438)
+            if (e.Button != MouseButtons.Left || ModifierKeys != Keys.None)     // with Shift / Ctrl: dragging (#521)
                 return;
 
             if (_fullscreen_form != null)
@@ -1520,7 +1520,7 @@ namespace opentuner
         // saved. Left click used to do this too, so an accidental click in the picture hid it for good (issue #19).
         private void video_player_MouseClick(object sender, MouseEventArgs e)
         {
-            if (e.Button == MouseButtons.Left && ModifierKeys == Keys.Control)     // dragging (#438)
+            if (e.Button == MouseButtons.Left && ModifierKeys != Keys.None)     // with Shift / Ctrl: dragging (#521)
                 return;
 
             if (e.Button == MouseButtons.Left)
@@ -3298,8 +3298,25 @@ namespace opentuner
             base.WndProc(ref m);
         }
 
+        // AltGr+M: Hardy's QO-100 wideband page in the browser (#521)
+        private const string WidebandPageUrl = "https://qo100-wb.inf.dhbw-ravensburg.de/";
+
         public bool PreFilterMessage(ref Message m)
         {
+            // AltGr is Ctrl+Alt; in a text field it stays what the keyboard types there
+            if (m.Msg == 0X0100 && (Keys)m.WParam.ToInt32() == Keys.M && ModifierKeys == (Keys.Control | Keys.Alt)
+                && !(Control.FromHandle(m.HWnd) is TextBoxBase))
+            {
+                try
+                {
+                    System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(WidebandPageUrl) { UseShellExecute = true });
+                }
+                catch (Exception ex)
+                {
+                    Log.Warning("The page " + WidebandPageUrl + " could not be opened: " + ex.Message);
+                }
+                return true;
+            }
             if (m.Msg == 0X0100 && (Keys)m.WParam.ToInt32() == Keys.P && ModifierKeys == Keys.Control)
             {
                 TogglePropertiesPanel(!properties_hidden);
