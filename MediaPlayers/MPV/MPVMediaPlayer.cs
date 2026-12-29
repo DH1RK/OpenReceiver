@@ -520,6 +520,16 @@ namespace opentuner.MediaPlayers.MPV
             if (profile_result < 0 || cache_result < 0)
                 Log.Warning("MPV: low-latency options not accepted, profile " + profile_result + ", cache " + cache_result);
 
+            // the picture is shown as it comes: never turned (#483 did this for the FFmpeg player), and mouse and keys
+            // over the video belong to OpenReceiver, not to mpv
+            foreach (var (name, value) in new[] { ("video-rotate", "no"), ("input-default-bindings", "no"),
+                ("input-vo-keyboard", "no"), ("input-cursor", "no") })
+            {
+                int result = mpv_set_option_string(_mpvHandle, LibMpv.GetUtf8Bytes(name), LibMpv.GetUtf8Bytes(value));
+                if (result < 0)
+                    Log.Warning("MPV: option " + name + " not accepted, " + result);
+            }
+
             string balance_filter = AudioBalance.MpvFilter(_balance);
             if (balance_filter.Length > 0)
                 mpv_set_option_string(_mpvHandle, LibMpv.GetUtf8Bytes("af"), LibMpv.GetUtf8Bytes(balance_filter));
