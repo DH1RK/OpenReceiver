@@ -79,6 +79,23 @@ namespace opentuner.Utilities
             Visible = show;
         }
 
+        // half transparent over the video (#525)
+        protected override CreateParams CreateParams
+        {
+            get
+            {
+                CreateParams cp = base.CreateParams;
+                cp.ExStyle |= OverlayWindow.WS_EX_LAYERED;
+                return cp;
+            }
+        }
+
+        protected override void OnHandleCreated(EventArgs e)
+        {
+            base.OnHandleCreated(e);
+            OverlayWindow.Apply(this);
+        }
+
         public void UpdateInfo(OTSourceData info_data)
         {
             last_info_data = info_data;

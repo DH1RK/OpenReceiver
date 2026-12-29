@@ -290,10 +290,7 @@ namespace opentuner
             if (_video_sizes.TryGetValue(_large_video, out Size size) && size.Width > 0 && size.Height > 0)
                 ratio = (double)size.Height / size.Width;
 
-            int info_line = _large_video < info_display.Count && info_display[_large_video] != null && info_display[_large_video].Visible
-                ? info_display[_large_video].Height : 0;
-
-            int wanted = (int)Math.Round(_big_grid.Width * ratio) + info_line;
+            int wanted = (int)Math.Round(_big_grid.Width * ratio);
             // the rows below keep at least a fifth of the area, two rows a third
             int below_rows = _big_grid.RowStyles.Count - 1;
             int smallest_below = below_rows > 1 ? _big_grid.Height / 3 : _big_grid.Height / 5;

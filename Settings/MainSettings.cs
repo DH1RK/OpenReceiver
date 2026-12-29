@@ -60,6 +60,8 @@ namespace opentuner
 
         // the size of the letters of the stream state at the top right of every video (#385)
         public int video_state_font = 11;
+        // info line and volume bar over the video: how opaque, in percent (30 to 100, #525)
+        public int overlay_opacity = 75;
 
         // set by the command line option --autoconnect for this start only
         public bool auto_connect = false;

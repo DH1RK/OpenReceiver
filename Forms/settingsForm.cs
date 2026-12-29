@@ -64,6 +64,7 @@ namespace opentuner
             txtStationTextSeconds.Text = _settings.station_text_seconds.ToString();
             txtStationTextFont.Text = _settings.station_text_font.ToString();
             txtVideoStateFont.Text = _settings.video_state_font.ToString();
+            txtOverlayOpacity.Text = _settings.overlay_opacity.ToString();
 
             txtFfmpegPath.Text = _settings.ffmpeg_path;
             txtLibmpvPath.Text = _settings.libmpv_path;
@@ -82,6 +83,7 @@ namespace opentuner
         private TextBox txtStationTextSeconds;
         private TextBox txtStationTextFont;
         private TextBox txtVideoStateFont;
+        private TextBox txtOverlayOpacity;
 
         private FlexComboBox comboLastHeard;    // place of the list of the stations heard last (#417)
 
@@ -91,7 +93,7 @@ namespace opentuner
         {
             groupBox2.Text = "Main Settings (Mute: after restart; a command line option wins over these)";
             groupBox2.Location = new Point(16, 15);
-            groupBox2.Size = new Size(892, 220);
+            groupBox2.Size = new Size(892, 256);
 
             label18.Text = "Default source:";
             label18.Location = new Point(24, 40);
@@ -135,11 +137,15 @@ namespace opentuner
             groupBox2.Controls.Add(txtVideoStateFont);
             txtVideoStateFont.Left = 640;
 
+            txtOverlayOpacity = new TextBox { Location = new Point(640, 216), Width = 40, MaxLength = 3 };
+            groupBox2.Controls.Add(new Label { Text = "Info line and volume bar over the video, opacity in % (30 to 100):", AutoSize = true, Location = new Point(24, 219) });
+            groupBox2.Controls.Add(txtOverlayOpacity);
+
             checkDiscardNotches = new FlexCheckBox { Text = "Discard notches at start", AutoSize = true, Location = new Point(695, 182) };
             groupBox2.Controls.Add(checkDiscardNotches);
 
             // these fields are added after DarkTheme.ApplyDialog, so they get the dark style here
-            foreach (TextBox box in new[] { txtStreamDeckPort, txtStationTextSeconds, txtStationTextFont, txtVideoStateFont })
+            foreach (TextBox box in new[] { txtStreamDeckPort, txtStationTextSeconds, txtStationTextFont, txtVideoStateFont, txtOverlayOpacity })
             {
                 box.BackColor = DarkTheme.Input;
                 box.ForeColor = Color.White;
@@ -231,6 +237,8 @@ namespace opentuner
                 _settings.station_text_font = text_font;
             if (int.TryParse(txtVideoStateFont.Text, out int state_font) && state_font >= 8 && state_font <= 24)
                 _settings.video_state_font = state_font;
+            if (int.TryParse(txtOverlayOpacity.Text, out int opacity) && opacity >= opentuner.Utilities.OverlayWindow.MinOpacity && opacity <= 100)
+                _settings.overlay_opacity = opacity;
 
             // Both also only take effect on the next app start (see Program.cs - read once via
             // early_settings, before Engine.Start()/first libmpv P/Invoke call).

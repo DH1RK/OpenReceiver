@@ -31,6 +31,23 @@ namespace opentuner.Utilities
             _timer.Interval = 1500;
         }
 
+        // half transparent over the video (#525)
+        protected override CreateParams CreateParams
+        {
+            get
+            {
+                CreateParams cp = base.CreateParams;
+                cp.ExStyle |= OverlayWindow.WS_EX_LAYERED;
+                return cp;
+            }
+        }
+
+        protected override void OnHandleCreated(EventArgs e)
+        {
+            base.OnHandleCreated(e);
+            OverlayWindow.Apply(this);
+        }
+
         private void _timer_Tick(object sender, EventArgs e)
         {
             _timer.Stop();

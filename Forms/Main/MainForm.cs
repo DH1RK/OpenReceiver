@@ -1093,6 +1093,13 @@ namespace opentuner
 
             if (settings_form.ShowDialog() == DialogResult.OK)
             {
+                // the new opacity at once, not only with the next connect
+                OverlayWindow.Opacity = _settings.overlay_opacity;
+                foreach (var line in info_display)
+                    OverlayWindow.Apply(line);
+                foreach (var bar in volume_display)
+                    OverlayWindow.Apply(bar);
+
                 // the window as it is now becomes the one that is kept
                 if (_settings.gui_window_locked && !was_locked)
                 {
@@ -1219,9 +1226,9 @@ namespace opentuner
             if (video_nr >= video_panels.Length || video_panels[video_nr] == null || video_nr >= _video_parts.Count)
                 return;
 
-            // the player first: in front, so it is laid out last and gets what the info line leaves
             var parts = new[] { video_control }.Concat(extra_controls).ToArray();
             PlaceVideo(video_panels[video_nr], parts);
+            video_control.SendToBack();      // info line and volume bar lie over the video
             _video_parts[video_nr] = parts;      // now a stream like the others for "Show large" and the grid
             FitLargeVideo();
             Log.Information("Own window of video " + (video_nr + 1) + " closed, back in the main window");
@@ -1235,6 +1242,7 @@ namespace opentuner
             StreamInfoContainer video_info_display = null;
             Control video_control = null;
 
+            OverlayWindow.Opacity = _settings.overlay_opacity;
             video_volume_display = new VolumeInfoContainer();
             video_volume_display.Tag = nr;
             int volume_nr = nr;
@@ -1348,25 +1356,11 @@ namespace opentuner
             {
                 info_display.Add(video_info_display);
 
-                // the info line takes room from the video: the large view has to follow its height (set when it is painted) and its visibility
-                int info_nr = nr;
-                video_info_display.SizeChanged += (s, e) => { if (info_nr == _large_video) FitLargeVideo(); };
-                video_info_display.VisibleChanged += (s, e) => { if (info_nr == _large_video) FitLargeVideo(); };
             }
 
-            // The player (Fill) has to be laid out last to get what is left below the info line (Top). Added last it is laid
-            // out first, fills the whole field and the info line hides the top of the picture.
+            // The player (Fill) is at the back: laid out first it gets the whole field, info line and volume bar lie over it (#525)
             if (!seperate_window)
-            {
-                foreach (Control part in video_panels[nr].Controls)
-                {
-                    if (part.Dock == DockStyle.Fill)
-                    {
-                        part.BringToFront();
-                        break;
-                    }
-                }
-            }
+                video_control?.SendToBack();
 
             // the controls of this video field (volume display, info line, player), for the large view of one stream
             while (_video_parts.Count <= nr)
@@ -1376,11 +1370,16 @@ namespace opentuner
             // after the parts were taken: the text is not one of them, it follows the video on its own
             StationTextOverlay text_overlay = video_control != null ? new StationTextOverlay(video_control, _settings) : null;
             _text_overlays.Add(text_overlay);
-            if (video_control != null)
-                _number_badges.Add(new TunerNumberBadge(video_control, nr, videoSource?.IsHardwareTuner(nr) == true));
+            TunerNumberBadge badge = video_control != null ? new TunerNumberBadge(video_control, nr, videoSource?.IsHardwareTuner(nr) == true) : null;
+            if (badge != null)
+                _number_badges.Add(badge);
             if (video_control != null && video_info_display != null)
             {
                 var state_overlay = new VideoStateOverlay(video_control, _settings);
+                // both sit below the info line: they follow its height (set when it is painted) and its visibility
+                EventHandler below_info_line = (s, e) => { badge.Place(); state_overlay.Place(); };
+                video_info_display.SizeChanged += below_info_line;
+                video_info_display.VisibleChanged += below_info_line;
                 OTMediaPlayer state_player = player;
                 state_overlay.PlayerFault = () => state_player?.Fault ?? "";
                 video_info_display.DataUpdated += state_overlay.UpdateData;
@@ -2296,11 +2295,7 @@ namespace opentuner
             if (_video_sizes.TryGetValue(_large_video, out var size) && size.Width > 0 && size.Height > 0)
                 ratio = (double)size.Height / size.Width;
 
-            // the video area is below the info line of the stream (docked at the top of the same panel): it has to fit in as well
-            int info_line = _large_video < info_display.Count && info_display[_large_video] != null && info_display[_large_video].Visible
-                ? info_display[_large_video].Height : 0;
-
-            int wanted = (int)Math.Round(splitContainer3.Width * ratio) + info_line;
+            int wanted = (int)Math.Round(splitContainer3.Width * ratio);
             int smallest_bottom = Math.Max(splitContainer3.Panel2MinSize, splitContainer3.Height / 5);
             int most = splitContainer3.Height - splitContainer3.SplitterWidth - smallest_bottom;
             int distance = Math.Max(splitContainer3.Panel1MinSize, Math.Min(wanted, most));
