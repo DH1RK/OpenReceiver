@@ -84,7 +84,8 @@ namespace opentuner
         // the status details start folded away, the station block starts unfolded
         public System.Collections.Generic.List<string> expert_open_status = new System.Collections.Generic.List<string>();
 
-        public int[] mediaplayer_preferences = { 1, 1, 1, 1 };
+        // player per video: 0 = VLC, 1 = FFMPEG, 2 = MPV (the default of a new installation)
+        public int[] mediaplayer_preferences = { 2, 2, 2, 2 };
 
         // Latency of the built-in FFMPEG player (#128): 0 = Normal (buffer 1.5 s, as before), 1 = Low, 2 = Custom (buffer from
         // ffmpeg_min_buffer_s). Read when the player is created, so it takes effect after a restart.
@@ -147,7 +148,7 @@ namespace opentuner
         public void FillVideoLists()
         {
             show_video_info = Fill(show_video_info, i => true);
-            mediaplayer_preferences = Fill(mediaplayer_preferences, i => mediaplayer_preferences != null && mediaplayer_preferences.Length > 0 ? mediaplayer_preferences[0] : 1);
+            mediaplayer_preferences = Fill(mediaplayer_preferences, i => mediaplayer_preferences != null && mediaplayer_preferences.Length > 0 ? mediaplayer_preferences[0] : 2);
             mediaplayer_windowed = Fill(mediaplayer_windowed, i => false);
             streamer_udp_hosts = Fill(streamer_udp_hosts, i => "127.0.0.1");
             streamer_udp_ports = Fill(streamer_udp_ports, i => 5000 + i);
