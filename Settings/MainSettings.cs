@@ -51,6 +51,7 @@ namespace opentuner
 
         public int default_source = 0;
         public bool mute_at_startup = true;
+        public System.Collections.Generic.List<opentuner.MediaSources.Mixed.InputRow> inputs;   // the tuner table (#516), null = not set up yet
 
         // The station's text over its video (#341): show a new text at once, hide it again after this time (0 = it stays),
         // and the size of the letters

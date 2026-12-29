@@ -39,10 +39,49 @@ namespace opentuner
             return IntPtr.Zero;
         }
 
+        // the tuner table was changed (#516): started again when the main window is closed
+        internal static bool RestartRequested;
+
+        // a restarted OpenReceiver waits until the one before has let go of the devices
+        private static void WaitForPrevious(string[] args)
+        {
+            int at = Array.IndexOf(args, "--wait-pid");
+            if (at < 0 || at + 1 >= args.Length || !int.TryParse(args[at + 1], out int pid))
+                return;
+            try
+            {
+                using (var previous = System.Diagnostics.Process.GetProcessById(pid))
+                    previous.WaitForExit(60000);
+            }
+            catch (ArgumentException)
+            {
+                // it has ended already
+            }
+        }
+
+        // the same options, plus the connect
+        private static void Restart(string[] args)
+        {
+            var start = new System.Diagnostics.ProcessStartInfo(Environment.ProcessPath) { UseShellExecute = false, WorkingDirectory = Environment.CurrentDirectory };
+            for (int i = 0; i < args.Length; i++)
+            {
+                if (args[i] == "--wait-pid")
+                    i++;
+                else if (args[i] != "--autoconnect")
+                    start.ArgumentList.Add(args[i]);
+            }
+            start.ArgumentList.Add("--autoconnect");
+            start.ArgumentList.Add("--wait-pid");
+            start.ArgumentList.Add(Environment.ProcessId.ToString());
+            System.Diagnostics.Process.Start(start);
+        }
+
         [STAThread]
 
         static void Main(string[] args)
         {
+            WaitForPrevious(args);
+
             // Before any Form (including the first-run PlaybackPathsSetupForm below) is shown.
             Application.EnableVisualStyles();
             Application.SetCompatibleTextRenderingDefault(false);
@@ -68,6 +107,10 @@ namespace opentuner
                             }
                             i += 1;
                         }
+                        break;
+
+                    case "--wait-pid":
+                        i += 1;     // WaitForPrevious
                         break;
 
                     case "--instance":
@@ -228,6 +271,9 @@ namespace opentuner
                 });
 
                 Application.Run(new MainForm(args));
+
+                if (RestartRequested)
+                    Restart(args);
             }
             catch (Exception ex)
             {

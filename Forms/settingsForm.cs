@@ -101,6 +101,9 @@ namespace opentuner
             comboDefaultSource.Location = new Point(140, 36);
             groupBox2.Controls.Add(comboDefaultSource);
             groupBox5.Visible = false;
+            // the tuner table says what is used (#516)
+            label18.Visible = false;
+            comboDefaultSource.Visible = false;
 
             checkBoxMuted.Text = "Mute at startup";
             checkBoxMuted.Location = new Point(420, 38);

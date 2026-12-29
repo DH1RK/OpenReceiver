@@ -2099,7 +2099,7 @@ namespace opentuner.MediaSources.Minitiouner
         // detected_tuners: tuners of the board found in the USB device list when not connected (0 = not known, two are shown)
         private void ShowSettingsDialog(int detected_tuners = 0)
         {
-            if (CreateSettingsForm(detected_tuners).ShowDialog() == DialogResult.OK)
+            if (CreateSettingsForm(detected_tuners).ShowDialog(Form.ActiveForm) == DialogResult.OK)
                 ApplySavedSettings();
         }
 

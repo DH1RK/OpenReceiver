@@ -26,6 +26,15 @@ namespace opentuner.MediaSources.WbSdr
         internal int FirstNumber;               // global number (0 = first) of the first tuner of the SDR
         internal int HardwarePlaces;            // tuners of the settings which hardware tuners take
         internal int TunerCountSetting => _settings.TunerCount;
+        internal WbSdrRadioProfile RadioProfile => _settings.GetProfile();    // for the tuner table (#516)
+        internal string RadioAddress => (_settings.SdrAddress ?? "").Trim();
+        // tuner table: the places the hardware tuners had among the tuners of the settings are given up once
+        internal void GiveUpPlaces(int places)
+        {
+            _settings.TunerCount = Math.Max(1, _settings.TunerCount - places);
+            _settings.HardwareTuners = 0;
+            _settingsManager.SaveSettings(_settings);
+        }
         internal int HardwarePosition => _settings.HardwareTuners;          // 0 none, 1 the first numbers, 2 the last ones
         internal int HardwareWanted => Math.Min(_settings.HardwareTunerCount, _settings.TunerCount - 1);
         internal double LnbLoMHz => _settings.LnbOffset / 1000.0;
@@ -121,8 +130,9 @@ namespace opentuner.MediaSources.WbSdr
             ShowTunerSettingsDialog(null);
         }
 
-        // the main window of the application: the owner of the dialogs, they are centred on it
-        private static System.Windows.Forms.IWin32Window MainWindow() => Application.OpenForms.OfType<MainForm>().FirstOrDefault();
+        // the owner of the dialogs, they are centred on it: the active window (the application, or its tuner table, #516),
+        // else the main window
+        private static System.Windows.Forms.IWin32Window MainWindow() => Form.ActiveForm ?? Application.OpenForms.OfType<MainForm>().FirstOrDefault();
 
         private void ShowTunerSettingsDialog(System.Windows.Forms.IWin32Window owner)
         {

@@ -110,8 +110,8 @@ namespace opentuner.ExtraFeatures.BATCSpectrum
                 StopByProgram(rx);
         }
 
-        // mixed tuners (#408): the marks of hardware tuners have a dark grey square
-        public Func<int, bool> HardwareTuner;
+        // the marks have the shape of the kind of input behind the number (#408, #516)
+        public Func<int, opentuner.MediaSources.TunerShape> ShapeOf;
 
         // the tuner the scan would get: the selected one, else the first free one
         public int NextScanTuner()

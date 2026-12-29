@@ -104,7 +104,7 @@ namespace opentuner
                     g.ScaleTransform(scale, scale);
                     g.TextRenderingHint = System.Drawing.Text.TextRenderingHint.AntiAliasGridFit;
                     g.FillRectangle(Brushes.Black, 0, 0, badge + line, height);
-                    TunerMarker.DrawNumber(g, tuner, new PointF(badge / 2f, height / 2f), true, null, videoSource.IsHardwareTuner(tuner));
+                    TunerMarker.DrawNumber(g, tuner, new PointF(badge / 2f, height / 2f), true, null, videoSource.ShapeOf(tuner));
                     g.TranslateTransform(badge, 0);
                     info.PaintPicture(g, line);
                 }

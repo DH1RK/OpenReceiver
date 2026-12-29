@@ -1,6 +1,7 @@
 using System;
 using System.Drawing;
 using System.Drawing.Drawing2D;
+using opentuner.MediaSources;
 using opentuner.MediaSources.Minitiouner;
 
 namespace opentuner
@@ -49,36 +50,63 @@ namespace opentuner
 
         public static float NumberDiameter => BaseNumberDiameter * Scale;
 
-        // Behind the number of a hardware tuner among the tuners of an SDR (mixed tuners, #408): a dark grey square
-        public static readonly Color HardwareSquare = Color.FromArgb(105, 105, 105);
+        // Behind the number of a tuner which is not the SDR's (#408, #516): a dark grey square or octagon (TunerShape)
+        public static readonly Color ShapeColor = Color.FromArgb(105, 105, 105);
 
-        // The number of a tuner on the coloured stripe of its tile (tuner bar, tuner picker): a hardware tuner has a dark grey
-        // stripe with a circle in its colour
-        public static void DrawStripe(Graphics g, Rectangle stripe, Color colour, bool hardware)
+        // the shape filling this rectangle
+        public static void FillShape(Graphics g, TunerShape shape, Brush brush, RectangleF area)
         {
-            using (var back = new SolidBrush(hardware ? HardwareSquare : colour))
+            if (shape == TunerShape.Square)
+            {
+                g.FillRectangle(brush, area);
+                return;
+            }
+            if (shape != TunerShape.Octagon)
+                return;
+
+            float cut = Math.Min(area.Width, area.Height) / (2f + (float)Math.Sqrt(2));     // a regular octagon
+            g.FillPolygon(brush, new[]
+            {
+                new PointF(area.Left + cut, area.Top), new PointF(area.Right - cut, area.Top),
+                new PointF(area.Right, area.Top + cut), new PointF(area.Right, area.Bottom - cut),
+                new PointF(area.Right - cut, area.Bottom), new PointF(area.Left + cut, area.Bottom),
+                new PointF(area.Left, area.Bottom - cut), new PointF(area.Left, area.Top + cut)
+            });
+        }
+
+        // The number of a tuner on the coloured stripe of its tile (tuner bar, tuner picker): a tuner with a shape has a dark
+        // grey stripe with a circle (USB) or an octagon (network) in its colour
+        public static void DrawStripe(Graphics g, Rectangle stripe, Color colour, TunerShape shape)
+        {
+            using (var back = new SolidBrush(shape != TunerShape.None ? ShapeColor : colour))
                 g.FillRectangle(back, stripe);
-            if (!hardware)
+            if (shape == TunerShape.None)
                 return;
 
             SmoothingMode old_smoothing = g.SmoothingMode;
             g.SmoothingMode = SmoothingMode.AntiAlias;
             int diameter = Math.Min(stripe.Width - 2, stripe.Height - 2);
+            var symbol = new RectangleF(stripe.X + (stripe.Width - diameter) / 2f, stripe.Y + (stripe.Height - diameter) / 2f, diameter, diameter);
             using (var disc = new SolidBrush(colour))
-                g.FillEllipse(disc, stripe.X + (stripe.Width - diameter) / 2f, stripe.Y + (stripe.Height - diameter) / 2f, diameter, diameter);
+            {
+                if (shape == TunerShape.Octagon)
+                    FillShape(g, shape, disc, symbol);
+                else
+                    g.FillEllipse(disc, symbol);
+            }
             g.SmoothingMode = old_smoothing;
         }
 
-        // The symbol of a hardware tuner as over its video, for a tile of the tuner picker: a dark grey square around the circle
-        // in the colour of the tuner, also while the tuner is free
-        public static void DrawHardwareSymbol(Graphics g, int tuner, Rectangle stripe)
+        // The symbol of a tuner with a shape as over its video, for a tile of the tuner picker: the dark grey shape around the
+        // circle in the colour of the tuner, also while the tuner is free
+        public static void DrawSymbol(Graphics g, int tuner, Rectangle stripe, TunerShape shape)
         {
             SmoothingMode old_smoothing = g.SmoothingMode;
             g.SmoothingMode = SmoothingMode.AntiAlias;
             float side = Math.Min(stripe.Width, stripe.Height);
             var square = new RectangleF(stripe.X + (stripe.Width - side) / 2f, stripe.Y + (stripe.Height - side) / 2f, side, side);
-            using (var back = new SolidBrush(HardwareSquare))
-                g.FillRectangle(back, square);
+            using (var back = new SolidBrush(ShapeColor))
+                FillShape(g, shape, back, square);
             square.Inflate(-side / 8f, -side / 8f);     // as the badge: 24 around a circle of 18
             using (var disc = new SolidBrush(ColorOf(tuner)))
                 g.FillEllipse(disc, square);
@@ -87,7 +115,7 @@ namespace opentuner
 
         // the number of the receiver in a framed circle around this point (the place is worked out by the spectrum: in the lower third
         // below the text of the signals, receivers on the same signal side by side)
-        public static void DrawNumber(Graphics g, int tuner, PointF centre, bool emphasised = true, Color? instead = null, bool hardware = false)
+        public static void DrawNumber(Graphics g, int tuner, PointF centre, bool emphasised = true, Color? instead = null, TunerShape shape = TunerShape.None)
         {
             Color colour = instead ?? ColorOf(tuner);     // orange while the automatic waits for the lock
             SmoothingMode old_smoothing = g.SmoothingMode;
@@ -102,11 +130,10 @@ namespace opentuner
                 using (var font = new Font("Segoe UI Semibold", 11f * Scale, FontStyle.Bold, GraphicsUnit.Pixel))
                 using (var digits = new GraphicsPath())
                 {
-                    if (hardware)
+                    if (shape != TunerShape.None)
                     {
-                        RectangleF square = RectangleF.Inflate(circle, 3f * Scale, 3f * Scale);
-                        using (var back = new SolidBrush(HardwareSquare))
-                            g.FillRectangle(back, square);
+                        using (var back = new SolidBrush(ShapeColor))
+                            FillShape(g, shape, back, RectangleF.Inflate(circle, 3f * Scale, 3f * Scale));
                     }
                     g.FillEllipse(disc, circle);
                     if (emphasised)         // the light frame only while the mouse is over the mark (#291)

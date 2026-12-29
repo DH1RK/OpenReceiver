@@ -47,17 +47,33 @@ namespace opentuner.MediaSources.Minitiouner
         }
 
         // The boards a connect would use now: those on USB which no other program holds, as chosen above.
-        public static List<MiniTiounerBoard> Find()
+        public static List<MiniTiounerBoard> Find() => Find(out _);
+
+        // leftOut: the other boards found on USB, each with the reason (for the tuner table, #516)
+        public static List<MiniTiounerBoard> Find(out List<string> leftOut)
         {
             BoardTable.Reload();   // another instance may have saved the table
 
             var devices = HardwareInfo.EnumerateFtdiDevices(out _);
             var boards = BoardDetection.Detect(devices, new List<string>());
-            boards.AddRange(PicoTunerInterface.ListDevices(null, true, out _)
-                .Where(d => d.State == "free")
-                .Select(d => MiniTiounerBoard.ForPicoTuner(d.Port)));
+            var picotuners = PicoTunerInterface.ListDevices(null, true, out _);
+            boards.AddRange(picotuners.Where(d => d.State == "free").Select(d => MiniTiounerBoard.ForPicoTuner(d.Port)));
 
-            return Choose(boards);
+            var chosen = Choose(boards);
+            leftOut = boards.Where(b => !chosen.Contains(b)).Select(b => b.Name + ": " + WhyLeftOut(b)).ToList();
+            return chosen;
+        }
+
+        private static string WhyLeftOut(MiniTiounerBoard board)
+        {
+            if (!board.Complete)
+                return "incomplete";
+            var row = BoardTable.Find(board.ChipSerials[0]);
+            if (row != null && row.Instance == BoardTable.Off)
+                return "off in Hardware Info";
+            if (row != null && row.Instance != BoardTable.AutoInstance && row.Instance != BoardTable.Instance)
+                return "instance " + row.Instance;
+            return "no tuner number left";
         }
 
         // FTDI devices are there, but none is recognised as a board by its description (an FTDI module with other names):

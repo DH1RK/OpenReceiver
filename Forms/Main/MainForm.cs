@@ -283,6 +283,7 @@ namespace opentuner
                         break;
 
                     case "--instance":
+                    case "--wait-pid":
                         i += 1;     // read in Program.Main
                         break;
 
@@ -337,6 +338,9 @@ namespace opentuner
             _source_setup_item.Click += (s, e) => videoSource?.ShowSetup();
             _source_tuner_item = new ToolStripMenuItem();
             _source_tuner_item.Click += (s, e) => videoSource?.ShowTunerSetup();
+
+            _input_table_item = new ToolStripMenuItem();
+            _input_table_item.Click += (s, e) => ShowInputTable(false);
 
             // all the settings dialogs are entries of the menu bar next to "Main" on the start page (#217)
             SettingsInMenuBar(true);
@@ -451,6 +455,7 @@ namespace opentuner
 
             comboAvailableSources.SelectedIndex = _settings.default_source;
             sourceInfo.Text = _availableSources[_settings.default_source].GetDescription();
+            SetUpInputTable();
             sourceInfo.MouseMove += (s, e) => sourceInfo.Cursor = UrlInSourceInfo(e.Location) != null ? Cursors.Hand : Cursors.IBeam;
             sourceInfo.MouseUp += (s, e) =>
             {
@@ -901,7 +906,16 @@ namespace opentuner
             StartStreamDeck();
             ApplyStatusPage();
 
-            // auto connect if specified
+            // the inputs are checked once the window is up, then auto connect if specified
+            BeginInvoke((Action)CheckInputsAndConnect);
+            // hide/show video overlay
+        }
+
+        private void CheckInputsAndConnect()
+        {
+            if (!PrepareInputs())
+                return;
+
             if (_settings.auto_connect || _settings.connect_at_start)
             {
                 // blue while the source connects (the UI thread is busy then), dark again when it did not work
@@ -912,7 +926,6 @@ namespace opentuner
 
             btnSourceConnect.Active = source_connected;
             }
-            // hide/show video overlay
         }
 
         private void Batc_spectrum_OnSignalSelected(int Receiver, uint Freq, uint SymbolRate)
@@ -1251,12 +1264,16 @@ namespace opentuner
         {
             // FTDI devices as the USB driver lists them, plus what the connected source knows (none before connect)
             var selected = (source_connected && videoSource != null) ? videoSource : _availableSources[comboAvailableSources.SelectedIndex];
+            // a mix without the SDR: the boards on USB are shown as with the MiniTiouner source alone (#516)
+            if (selected is opentuner.MediaSources.Mixed.MixedSource mix && !mix.HasSdr && mix.Usb != null)
+                selected = mix.Usb;
             string other_source = selected is MinitiounerMultiSource ? null : selected.GetName();
 
-            using (var info = new HardwareOverviewForm((source_connected && videoSource != null) ? videoSource : null, other_source))
+            using (var info = new HardwareOverviewForm(source_connected ? selected : null, other_source))
             {
                 info.ShowDialog(this);
             }
+            RecheckUsbInput();
         }
 
         private void qO100WidebandChatToolStripMenuItem_Click(object sender, EventArgs e)
@@ -1427,7 +1444,7 @@ namespace opentuner
             // after the parts were taken: the text is not one of them, it follows the video on its own
             StationTextOverlay text_overlay = video_control != null ? new StationTextOverlay(video_control, _settings) : null;
             _text_overlays.Add(text_overlay);
-            TunerNumberBadge badge = video_control != null ? new TunerNumberBadge(video_control, nr, videoSource?.IsHardwareTuner(nr) == true) : null;
+            TunerNumberBadge badge = video_control != null ? new TunerNumberBadge(video_control, nr, videoSource?.ShapeOf(nr) ?? opentuner.MediaSources.TunerShape.None) : null;
             if (badge != null)
                 _number_badges.Add(badge);
             if (video_control != null && video_info_display != null)
@@ -2713,11 +2730,13 @@ namespace opentuner
             _source_setup_item.Available = connected_setup != null;
             string connected_tuners = in_bar ? null : videoSource?.ConnectedTunerSetupText;
             _source_tuner_item.Available = connected_tuners != null;
+            _input_table_item.Available = !SingleSourceGiven;
 
             var entries = new (ToolStripMenuItem item, string bar_text, string menu_text)[]
             {
                 (settingsToolStripMenuItem, "Main Settings", "Main Settings..."),
                 (hardwareInfoToolStripMenuItem, "Hardware Info", "Hardware Info..."),
+                (_input_table_item, "Tuner Table", "Tuner Table..."),
                 (sourceSettingsToolStripMenuItem, "Source Settings", connected_settings ?? "Source Settings"),
                 (_source_setup_item, connected_setup, connected_setup + "..."),
                 (_source_tuner_item, connected_tuners, connected_tuners + "..."),
@@ -2805,10 +2824,12 @@ namespace opentuner
 
         private bool ConnectSelectedSourceCore()
         {
-            OTSource selected_source = _availableSources[comboAvailableSources.SelectedIndex];
-            // the WB SDR with hardware tuners in some of its places (#408)
-            if (selected_source is WbSdrSource sdr && sdr.HardwarePosition != 0 && sdr.HardwareWanted > 0)
-                selected_source = new opentuner.MediaSources.Mixed.MixedSource(sdr, _availableSources.OfType<MinitiounerMultiSource>().First());
+            OTSource selected_source = SourceFromInputs();
+            if (selected_source == null)
+            {
+                ShowInputTable(false);
+                return false;
+            }
             if (!SourceConnect(selected_source))
                 return false;
 
@@ -2835,7 +2856,7 @@ namespace opentuner
                     batc_spectrum.OnTunerSelected += SelectTuner;
                     batc_spectrum.StopTunerRequested = StopDecoder;
                     batc_spectrum.TunerLimit = GridTunerLimit;
-                    batc_spectrum.HardwareTuner = rx => videoSource?.IsHardwareTuner(rx) == true;
+                    batc_spectrum.ShapeOf = rx => videoSource?.ShapeOf(rx) ?? opentuner.MediaSources.TunerShape.None;
                     batc_spectrum.PopOutRequested = ToggleSpectrumWindow;
                     batc_spectrum.PlaceMenuRequested = ShowSpectrumPlaceMenu;
                     batc_spectrum.TunerPinned = rx => videoSource?.IsRecording(rx) == true || videoSource?.IsUdpStreaming(rx) == true;
@@ -2910,6 +2931,7 @@ namespace opentuner
             selected_source.SettingsDialogAnchor = SettingsDialogAnchor();
             selected_source.ShowSettings(() => btnSourceSettings.Active = false);
             sourceInfo.Text = _availableSources[comboAvailableSources.SelectedIndex].GetDescription();
+            ShowInputSummary();
         }
 
         private void comboAvailableSources_SelectedIndexChanged(object sender, EventArgs e)
