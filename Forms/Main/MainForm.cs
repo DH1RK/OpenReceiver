@@ -563,6 +563,10 @@ namespace opentuner
             if (video_nr >= 0 && video_nr < _tuner_locked.Length)
                 _tuner_locked[video_nr] = properties.demod_locked;
 
+            // switched on another way (button, key, slider): a later mute is a normal one again
+            if (_turned_to_zero.Count > 0 && videoSource?.IsMuted(video_nr) == false)
+                _turned_to_zero.Remove(video_nr);
+
             if (video_nr >= 0)    // for the signal report
                 _ts_errors[video_nr] = !properties.demod_locked ? "" : TSHealth.Describe(new TSHealthCounts
                 {
@@ -1233,6 +1237,8 @@ namespace opentuner
 
             video_volume_display = new VolumeInfoContainer();
             video_volume_display.Tag = nr;
+            int volume_nr = nr;
+            video_volume_display.VolumeChosen += (volume) => SetVolumeFromBar(volume_nr, volume);
 
             video_info_display = new StreamInfoContainer(_settings.show_video_info[nr]);
             video_info_display.Tag = nr;
@@ -1482,18 +1488,57 @@ namespace opentuner
             form.Dispose();
         }
 
+        private int _wheel_rest, _wheel_video = -1;
+
+        // tuners turned down to 0 (wheel, Stream Deck): that counts as muted, but turning on down must not switch them on
+        // again with the volume from before (#510). Turning up starts at the bottom.
+        private readonly HashSet<int> _turned_to_zero = new HashSet<int>();
+
+        private void TurnVolume(int video_nr, int delta)
+        {
+            videoSource.UpdateVolume(video_nr, delta);
+            if (videoSource.GetVolume(video_nr) == 0)
+                _turned_to_zero.Add(video_nr);
+            else
+                _turned_to_zero.Remove(video_nr);
+        }
+
+        // click or drag in the volume bar of the video (#510)
+        private void SetVolumeFromBar(int video_nr, int volume)
+        {
+            if (videoSource == null || videoSource.GetVolume(video_nr) < 0)
+                return;
+
+            // muted with the button or the key: switched on first, then set
+            if (videoSource.IsMuted(video_nr) == true && !_turned_to_zero.Contains(video_nr))
+                ToggleMuteAndShow(video_nr);
+
+            int current = videoSource.GetVolume(video_nr);
+            if (current != volume)
+                TurnVolume(video_nr, volume - current);
+
+            if (volume_display.Count > video_nr)
+                volume_display[video_nr].UpdateVolume(videoSource.GetVolume(video_nr));
+        }
+
         private void video_player_MouseWheel(object sender, MouseEventArgs e)
         {
             int video_nr = (int)((Control)sender).Tag;
 
             // one step of the volume scale per notch (#254): 1 % up to 20 %, then 5 %
+            if (video_nr != _wheel_video)
+            {
+                _wheel_video = video_nr;
+                _wheel_rest = 0;
+            }
             int current_volume = videoSource.GetVolume(video_nr);
             if (current_volume < 0)
                 return;   // no player
 
             // muted: the first movement switches on with the last volume, the next ones change it (#489)
-            if (videoSource.IsMuted(video_nr) == true)
+            if (videoSource.IsMuted(video_nr) == true && !_turned_to_zero.Contains(video_nr))
             {
+                _wheel_rest = 0;
                 if (e.Delta != 0)
                 {
                     ToggleMuteAndShow(video_nr);
@@ -1503,14 +1548,11 @@ namespace opentuner
                 return;
             }
 
-            if (e.Delta < 0)
-            {
-                videoSource.UpdateVolume(video_nr, VolumeSteps.Down(current_volume) - current_volume);
-            }
-            if (e.Delta > 0)
-            {
-                videoSource.UpdateVolume(video_nr, VolumeSteps.Up(current_volume) - current_volume);
-            }
+            int notches = VolumeSteps.Notches(ref _wheel_rest, e.Delta);
+            if (notches == 0)
+                return;
+
+            TurnVolume(video_nr, VolumeSteps.Turn(current_volume, notches) - current_volume);
 
             if (volume_display.Count > video_nr)
             {

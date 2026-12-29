@@ -12,6 +12,8 @@ namespace opentuner
     // the next press switches on only those again (if none is remembered, all of them). The right mouse button does the same, and when it switches on it sets the volume of the slider on every tuner again (#489). The symbol is the one of the info line (green loudspeaker, red = all muted).
     public partial class MainForm
     {
+        private int _volume_wheel_rest;
+
         private const string MuteAllSymbolOn = "🔊";    // loudspeaker, as in the info line
         private const string MuteAllSymbolMuted = "\U0001F507";   // muted loudspeaker
 
@@ -40,9 +42,10 @@ namespace opentuner
             {
                 if (e is HandledMouseEventArgs handled)
                     handled.Handled = true;
-                int value = _volume_slider.Value;
-                int next = e.Delta > 0 ? opentuner.Utilities.VolumeSteps.Up(value) : opentuner.Utilities.VolumeSteps.Down(value);
-                _volume_slider.Value = next;
+                int notches = opentuner.Utilities.VolumeSteps.Notches(ref _volume_wheel_rest, e.Delta);
+                if (notches == 0)
+                    return;
+                _volume_slider.Value = opentuner.Utilities.VolumeSteps.Turn(_volume_slider.Value, notches);
                 SetAllVolumes(_volume_slider.Value);
             };
 
