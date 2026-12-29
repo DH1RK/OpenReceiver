@@ -96,6 +96,22 @@ namespace opentuner.Utilities
             OverlayWindow.Apply(this);
         }
 
+        // the fixed UDP outputs this tuner feeds, for example "U1,3" (#520)
+        private string _outputs = "";
+
+        [System.ComponentModel.DesignerSerializationVisibility(System.ComponentModel.DesignerSerializationVisibility.Hidden)]
+        public string Outputs
+        {
+            get { return _outputs; }
+            set
+            {
+                if (_outputs == value)
+                    return;
+                _outputs = value;
+                Invalidate();
+            }
+        }
+
         public void UpdateInfo(OTSourceData info_data)
         {
             last_info_data = info_data;
@@ -186,7 +202,8 @@ namespace opentuner.Utilities
             // In a narrow window the right end (icons, U/R, TS error flags) used to be cut off:
             // measure first and shrink the whole line to fit, down to MinScale.
             // The "R" (recording) and the "U" (UDP stream) sit at the right edge and are not shrunk: the line gets the room it needs.
-            float udp_width = last_info_data.streaming ? g.MeasureString("U", font).Width + 4 : 0;
+            string udp_text = _outputs.Length > 0 ? _outputs : (last_info_data.streaming ? "U" : "");
+            float udp_width = udp_text.Length > 0 ? g.MeasureString(udp_text, font).Width + 4 : 0;
             float rec_width = last_info_data.recording ? g.MeasureString("R", font).Width + 4 : 0;
             float man_width = last_info_data.fec_manual ? g.MeasureString("M", font).Width + 4 : 0;
             float pid_width = last_info_data.pid_manual ? g.MeasureString("P", font).Width + 4 : 0;
@@ -218,11 +235,12 @@ namespace opentuner.Utilities
             _text_rect = new RectangleF(Width - tele_width - 8, 0, tele_width + 8, Height);     // one letter: a wider place to click
             float right = Width - tele_width;
 
-            if (last_info_data.streaming)
+            _udp_rect = RectangleF.Empty;
+            if (udp_text.Length > 0)
             {
                 // orange: a temporary UDP stream (U key), green: a steady one (Shift+U, or switched on in the Main Settings)
-                using (Brush udp_brush = new SolidBrush(last_info_data.streaming_steady ? CommonFunctions.UdpSteadyColor : CommonFunctions.UdpActiveColor))
-                    g.DrawString("U", font, udp_brush, new PointF(right - udp_width - 2, 5));
+                using (Brush udp_brush = new SolidBrush(_outputs.Length > 0 || last_info_data.streaming_steady ? CommonFunctions.UdpSteadyColor : CommonFunctions.UdpActiveColor))
+                    g.DrawString(udp_text, font, udp_brush, new PointF(right - udp_width - 2, 5));
                 _udp_rect = new RectangleF(right - udp_width - 2, 0, udp_width + 2, Height);
             }
             if (last_info_data.recording)

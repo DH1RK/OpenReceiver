@@ -25,6 +25,12 @@ namespace opentuner
         private readonly Label[] _udp_target = new Label[UdpTuners];
         private bool _udp_loading;
 
+        // "Output list" (#520): the same table then shows the fixed outputs; the values of the other view are kept here
+        private RadioButton _udp_list;
+        private bool _udp_showing_list;
+        private Label _udp_first_head, _udp_check_head;
+        private (string[] Hosts, string[] Ports, bool[] Ticks) _udp_tuner_values, _udp_output_values;
+
         private FlexCheckBox _status_page;
         private TextBox _status_page_port;
         private TextBox _status_page_callsign;
@@ -63,7 +69,20 @@ namespace opentuner
                                          "One input in the other program is enough. Some players have to be restarted when the programme changes.");
 
             foreach (var head in new (string text, int x)[] { ("Tuner", 14), ("IP address", 62), ("Port", 196), ("Steady", 258), ("Player opens", 308) })
-                groupBox1.Controls.Add(new Label { Text = head.text, AutoSize = true, Location = new Point(head.x, 92) });
+            {
+                var label = new Label { Text = head.text, AutoSize = true, Location = new Point(head.x, 92) };
+                groupBox1.Controls.Add(label);
+                if (head.x == 14)
+                    _udp_first_head = label;
+                if (head.x == 258)
+                    _udp_check_head = label;
+            }
+
+            _udp_list = new RadioButton { Text = "Output list (OBS, vMix)", AutoSize = true, Location = new Point(236, 70) };
+            groupBox1.Controls.Add(_udp_list);
+            tips.SetToolTip(_udp_list, "Fixed outputs, each with its own target; tick the ones in use. Which tuner feeds an output is chosen with a\n" +
+                                       "right click on its video (or U: the first free one). Changing that tunes nothing, and an output follows its\n" +
+                                       "station when it is moved with the mouse. There is no UDP stream per tuner then.");
 
             string steady_text = "Steady UDP stream: the stream is on from the start and stays on when the signal is lost or the tuner is stopped (Stop TS).\n" +
                                  "Data is sent only while a signal is received. Switch it off with the UDP button, the U key or a click on the U in the info line.\n" +
@@ -78,7 +97,7 @@ namespace opentuner
                 _udp_target[tuner] = new Label { AutoSize = true, Location = new Point(308, y + 3) };
                 tips.SetToolTip(_udp_steady[tuner], steady_text);
                 int number = tuner;
-                _udp_steady[tuner].CheckedChanged += (s, e) => OnlyOneSteady(number);
+                _udp_steady[tuner].CheckedChanged += (s, e) => { if (!_udp_showing_list) OnlyOneSteady(number); };
                 groupBox1.Controls.Add(_udp_steady[tuner]);
                 groupBox1.Controls.Add(_udp_target[tuner]);
             }
@@ -103,6 +122,39 @@ namespace opentuner
             _udp_single.CheckedChanged += (s, e) => { OnlyOneSteady(-1); ShowUdpTargets(); };
             foreach (TextBox box in new[] { _udp_one_host, _udp_one_port }.Concat(_udp_host).Concat(_udp_port))
                 box.TextChanged += (s, e) => ShowUdpTargets();
+            _udp_output_values = (_settings.udp_output_hosts.Take(UdpTuners).ToArray(),
+                                  _settings.udp_output_ports.Take(UdpTuners).Select(p => p.ToString()).ToArray(),
+                                  _settings.udp_output_on.Take(UdpTuners).ToArray());
+            _udp_list.CheckedChanged += (s, e) => ShowUdpView(_udp_list.Checked);
+            _udp_loading = false;
+            ShowUdpTargets();
+            if (_settings.udp_output_list)
+                _udp_list.Checked = true;
+        }
+
+        // the table changes between the tuners and the outputs
+        private void ShowUdpView(bool list)
+        {
+            if (list == _udp_showing_list)
+                return;
+
+            var current = (_udp_host.Select(b => b.Text).ToArray(), _udp_port.Select(b => b.Text).ToArray(), _udp_steady.Select(b => b.Checked).ToArray());
+            if (_udp_showing_list)
+                _udp_output_values = current;
+            else
+                _udp_tuner_values = current;
+
+            _udp_loading = true;
+            _udp_showing_list = list;
+            var values = list ? _udp_output_values : _udp_tuner_values;
+            for (int row = 0; row < UdpTuners; row++)
+            {
+                _udp_host[row].Text = values.Hosts[row];
+                _udp_port[row].Text = values.Ports[row];
+                _udp_steady[row].Checked = values.Ticks[row];
+            }
+            _udp_first_head.Text = list ? "Out" : "Tuner";
+            _udp_check_head.Text = list ? "On" : "Steady";
             _udp_loading = false;
             ShowUdpTargets();
         }
@@ -127,7 +179,7 @@ namespace opentuner
             _udp_one_host.Enabled = _udp_one_port.Enabled = one || single;
             for (int tuner = 0; tuner < UdpTuners; tuner++)
             {
-                _udp_host[tuner].Enabled = _udp_port[tuner].Enabled = _udp_each.Checked;
+                _udp_host[tuner].Enabled = _udp_port[tuner].Enabled = _udp_each.Checked || _udp_showing_list;
                 if (one || single)
                 {
                     _udp_host[tuner].Text = _udp_one_host.Text;
@@ -157,6 +209,41 @@ namespace opentuner
                     _udp_steady[other].Checked = false;
         }
 
+        private bool SaveUdpOutputs()
+        {
+            var hosts = new string[UdpTuners];
+            var ports = new int[UdpTuners];
+            for (int row = 0; row < UdpTuners; row++)
+            {
+                hosts[row] = _udp_host[row].Text.Trim();
+                if (!IPAddress.TryParse(hosts[row], out IPAddress address) || address.AddressFamily != AddressFamily.InterNetwork)
+                {
+                    MessageBox.Show("UDP output " + (row + 1) + ": \"" + hosts[row] + "\" is not an IP address (for example 127.0.0.1)");
+                    return false;
+                }
+                if (!int.TryParse(_udp_port[row].Text, out ports[row]) || ports[row] < 1 || ports[row] > 65535)
+                {
+                    MessageBox.Show("UDP output " + (row + 1) + ": the port must be 1 to 65535");
+                    return false;
+                }
+            }
+
+            var twice = DoubleUdpTargets().Where(i => _udp_steady[i].Checked).OrderBy(i => i).ToList();
+            if (twice.Count > 1 && MessageBox.Show("The outputs " + string.Join(", ", twice.Select(i => i + 1)) +
+                    " share a UDP target, their streams would mix in the player. Save anyway?", "UDP streaming",
+                    MessageBoxButtons.YesNo, MessageBoxIcon.Warning) != DialogResult.Yes)
+                return false;
+
+            _settings.udp_output_list = true;
+            for (int row = 0; row < UdpTuners; row++)
+            {
+                _settings.udp_output_hosts[row] = hosts[row];
+                _settings.udp_output_ports[row] = ports[row];
+                _settings.udp_output_on[row] = _udp_steady[row].Checked;
+            }
+            return true;
+        }
+
         private HashSet<int> DoubleUdpTargets() => new HashSet<int>(Enumerable.Range(0, UdpTuners)
             .GroupBy(i => _udp_host[i].Text.Trim() + ":" + _udp_port[i].Text.Trim())
             .Where(g => g.Count() > 1).SelectMany(g => g));
@@ -164,6 +251,9 @@ namespace opentuner
         // false: an entry is not usable (or the user wants to correct a double target), the dialog stays open
         private bool SaveUdpTargets()
         {
+            if (_udp_showing_list)
+                return SaveUdpOutputs();
+
             var hosts = new string[UdpTuners];
             var ports = new int[UdpTuners];
             for (int tuner = 0; tuner < UdpTuners; tuner++)
@@ -188,6 +278,7 @@ namespace opentuner
                     MessageBoxButtons.YesNo, MessageBoxIcon.Warning) != DialogResult.Yes)
                 return false;
 
+            _settings.udp_output_list = false;
             _settings.streamer_udp_exclusive = _udp_single.Checked;
             for (int tuner = 0; tuner < UdpTuners; tuner++)
             {

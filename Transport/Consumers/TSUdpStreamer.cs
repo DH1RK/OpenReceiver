@@ -39,6 +39,11 @@ namespace opentuner
 
         bool streaming = false;
 
+        // fixed outputs this tuner feeds (#520), besides its own stream
+        private volatile IPEndPoint[] _outputs = new IPEndPoint[0];
+
+        public void SetOutputs(IPEndPoint[] outputs) => _outputs = outputs;
+
         // where the stream goes; can be changed while running (Main Settings)
         private volatile IPEndPoint _target;
 
@@ -109,7 +114,10 @@ namespace opentuner
                 }
 
                 // if we are streaming, throw away data until synced
-                if (streaming == true && ts_sync == false) 
+                IPEndPoint[] outputs = _outputs;
+                bool sending = streaming || outputs.Length > 0;
+
+                if (sending && ts_sync == false) 
                 {
                     if (ts_data_queue.Count > 0)
                     {
@@ -126,7 +134,7 @@ namespace opentuner
                 }
 
                 // we are streaming and in sync
-                if (streaming && ts_sync)
+                if (sending && ts_sync)
                 {
                     if (ts_data_queue.Count >= 188)
                     {
@@ -155,8 +163,10 @@ namespace opentuner
                         }
 
                         IPEndPoint target = _target;
-                        if (target != null)
+                        if (streaming && target != null)
                             udpClient.Send(dt, count, target);
+                        foreach (IPEndPoint output in outputs)
+                            udpClient.Send(dt, count, output);
                     }
                     else  // streaming but not enough data yet
                     {

@@ -10,8 +10,8 @@ namespace opentuner
     //   drag          move: the station goes to the target, the first tuner becomes free
     //   Shift + drag  swap: the two tuners exchange their stations
     //   Ctrl + drag   insert: the station goes to the target, the stations in its way shift by one up to the next free tuner
-    // Volume, mute, balance and the station text (TELE) go with the station; UDP stream, recording and RF input stay with
-    // the tuner. Esc cancels.
+    // Volume, mute, balance, the station text (TELE) and the fixed UDP outputs (#520) go with the station; the UDP stream of
+    // the tuner, recording and RF input stay with the tuner. Esc cancels.
     public partial class MainForm
     {
         private const int DragHoldMs = 500;     // a short click with a slip of the mouse is not a drag
@@ -244,6 +244,8 @@ namespace opentuner
             }
             while (left_tuners.Count > 0 && left_origins.Count > 0)
                 origin_of[left_tuners.Dequeue()] = left_origins.Dequeue();
+
+            MoveUdpOutputs(origin_of);
 
             // read all first. A muted tuner is switched on for that: only then it tells its volume.
             var settings = new Dictionary<int, (bool? Muted, int Volume, int Balance, Utilities.StationTextOverlay.State_ Text)>();
