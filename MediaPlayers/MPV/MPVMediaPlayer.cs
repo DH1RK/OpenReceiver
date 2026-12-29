@@ -341,7 +341,8 @@ namespace opentuner.MediaPlayers.MPV
 
                     int timeout = 0;
 
-                    while (_videoBuffer.Count < 2000)
+                    // three TS packets are enough: waiting for more adds delay, most at a low symbol rate (#508)
+                    while (_videoBuffer.Count < 3 * 188)
                     {
                         if (stopFlag == true || (long)cookie != Interlocked.Read(ref _generation))
                         {

@@ -69,8 +69,8 @@ namespace opentuner
             {
                 int timeout = 0;
 
-                // wait for next data
-                while (ts_data_queue.Count < 1010)
+                // wait for next data: three TS packets are enough, waiting for more adds delay (#508)
+                while (ts_data_queue.Count < 3 * 188)
                 {
                     if (end == true)
                     {
