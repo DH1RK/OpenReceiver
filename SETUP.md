@@ -24,15 +24,16 @@ there is no disconnect.
    `OpenReceiver.exe`.
 2. Start `OpenReceiver.exe`. If you copied the settings and **Connect the source at start** was on, OpenReceiver connects at
    once: switch it off in **Main Settings**, close and start again.
-3. On the start page choose the source and tick the **Extra Features** you use (spectrum, chat, ...); their settings can
-   only be opened when they are ticked.
+3. The **Tuner Table** opens at the first start: tick the inputs you use and press **Save and restart** (see below). Then
+   tick the **Extra Features** you use on the start page (spectrum, chat, ...); their settings can only be opened when they
+   are ticked.
 4. Check **Main Settings**. The folders for snapshots and videos follow the program: the standard folders `Screenshots\`
    and `Videos\` next to `OpenReceiver.exe` are used, also with copied settings. A folder of your own elsewhere is kept.
-5. Source *Minitiouner Variant*, only if you want to set the order of the tuners, the instance of a device or the aux
+5. MiniTiouner / PicoTuner on USB, only if you want to set the order of the boards, the instance of a device or the aux
    chip of a MiniTiouner Pro: plug in all devices, close other OpenReceiver instances, set the table in **Hardware Info**
    and press **Save table**. Without an entry a device is used as `auto`.
-6. Then set **Source Settings** (one dialog per board, with the boards plugged in) and the settings of the Extra Features,
-   for example **BATC Spectrum Settings** and **Wideband Chat Settings**.
+6. Then set the settings of every input (**Settings...** in its line of the Tuner Table) and of the Extra Features, for
+   example **BATC Spectrum Settings** and **Wideband Chat Settings**.
 7. Close OpenReceiver, start it again and check your settings. Settings marked "after restart" take effect now.
 8. Press **Connect**. If everything works, you can switch **Connect the source at start** on.
 
@@ -41,16 +42,48 @@ page and the window position are saved when OpenReceiver closes, unless **Do not
 
 With several instances (`--instance 2` and so on) every instance has its own settings files: check each of them.
 
+## Tuner Table: inputs and tuner numbers
+
+All receivers of one instance are set up in the **Tuner Table** (start page, or the menu):
+
+| Input | Connection |
+|---|---|
+| WB SDR-Receiver | SDR on USB or over the network |
+| MiniTiouner / PicoTuner | USB |
+| WinterHill / PicoTuner | network |
+| Longmynd | network |
+
+The inputs can be used alone or together, at most 12 tuners. The order of the lines gives the tuner numbers. Saving the table
+restarts OpenReceiver. Every start checks the ticked inputs; if one is missing, the table comes up: plug it in and press
+**Check again**, go on with **Continue without**, or change the table. The command line option `--defaultsource` starts one
+source and leaves the table out.
+
+With USB tuners in the table, the LNB supply of the WB SDR-Receiver cannot take one of the boards which receive. The voltage
+then comes from the tuner settings of that board or from a board which is not used as a tuner.
+
+The square behind a tuner number marks a tuner on USB, the octagon one on the network.
+
+### TS address of Longmynd and WinterHill
+
+The receiver on the network sends the video to the **TS address** of its settings. This is the address of **this PC** in the
+network of the receiver, not the address of the receiver. Leave it empty only if the PC has one network: empty takes the first
+address found.
+
 ## UDP streams to other players
 
 Every tuner can send its transport stream by UDP to another program (VLC, ffplay, vMix, OBS): **U** with the mouse over
 the video or the UDP button, **Shift+U** for a steady stream. The targets are set under **Main Settings > UDP Streaming
-Settings**, in one of three ways:
+Settings**, in one of four ways:
 
 - **One port per tuner:** one IP address, the port counted up from the first one. Several tuners can stream at once.
 - **One output, the last U wins:** all tuners use the same address and port, only one streams at a time. Switching the
   stream of another tuner on takes the output over, so the other program needs only one input.
 - **A target for each tuner:** address and port free for every tuner.
+- **Output list (OBS, vMix):** up to 12 fixed outputs, each with its own target. Which tuner feeds an output is chosen with a
+  right click on its video (**U**: the next free one). Changing that tunes nothing, and an output follows its station when it
+  is moved with the mouse.
+
+Only one program can read a UDP port. An OBS Media Source keeps its port open unless **Close file when inactive** is ticked.
 
 The player opens `udp://@:<port>`. With the default settings (127.0.0.1, first port 5000):
 
@@ -59,6 +92,20 @@ The player opens `udp://@:<port>`. With the default settings (127.0.0.1, first p
 | Port | 5000 | 5001 | 5002 | 5003 | 5004 | 5005 | 5006 | 5007 | 5008 | 5009 | 5010 | 5011 |
 
 With several instances of OpenReceiver on one PC, give each its own ports (for example first port 5100 for instance 2).
+
+## Status line for OBS
+
+The UDP stream is the received stream without the info line. For OBS the line is a web page: tick **Status line for OBS** in
+the UDP Streaming Settings and add a Browser source with the address (this PC only; the port is set there):
+
+| Address | Shows |
+|---|---|
+| `http://127.0.0.1:<port>/status` | the first output in use, or the tuner which streams by UDP |
+| `/status?output=2` | the tuner which feeds output 2 (Output list) |
+| `/status?tuner=2` | tuner 2 |
+| `/status?own` | the tuner which receives your own callsign |
+
+`&width=1280` sets the width of the line, `&scale=2` enlarges it.
 
 ## Optional: another libmpv build
 
