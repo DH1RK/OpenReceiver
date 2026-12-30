@@ -739,6 +739,7 @@ namespace opentuner
             _uiWatchdog = null;
 
             StopStreamDeck();
+            StopDjConsole();
             StopStatusPage();
 
             Application.RemoveMessageFilter(this);
@@ -904,6 +905,7 @@ namespace opentuner
             SizeChanged += WindowPlaceChanged;
 
             StartStreamDeck();
+            StartDjConsole();
             ApplyStatusPage();
 
             // the inputs are checked once the window is up, then auto connect if specified

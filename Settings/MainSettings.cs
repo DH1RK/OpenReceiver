@@ -139,6 +139,8 @@ namespace opentuner
         // Stream Deck plugin (#88): WebSocket server on 127.0.0.1 for the plugin, off by default. Read once at startup.
         public bool streamdeck_enabled = false;
         public int streamdeck_port = 8765;
+        // Numark DJ2GO2 Touch as control console (#512), off by default. Read once at startup.
+        public bool dj_console_enabled = false;
         // the info line of the streaming tuner as a web page on 127.0.0.1 for OBS (#504), off by default
         public bool status_page_enabled = false;
         public int status_page_port = 8785;
