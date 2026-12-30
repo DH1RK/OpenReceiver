@@ -155,14 +155,12 @@ The pads choose the **active tuner**, the other controls act on it. A long press
 | Sync, left deck | Retune | Stop |
 | Headphone, left deck | Mute on / off | |
 | Load 1 | Signal report into the chat | |
-| Browse encoder | Tune the marked signal | |
 
 | Control | Function |
 |---|---|
 | Tempo slider, left deck | Volume of the active tuner |
 | Level knob, left deck | Audio balance of the active tuner, left to right |
 | Master Level | Volume of all tuners, muted ones stay muted |
-| Browse encoder | Turn: step through the signals of the spectrum (white frame) |
 
 The LEDs show the pad of the active tuner, a large video (Cue) and mute (headphone). All other controls have no function.
 

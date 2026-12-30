@@ -10,8 +10,7 @@ namespace opentuner
 {
     // What the controls of the DJ console do (#512). The pads choose the active tuner (1 to 8), the other controls act on it. The
     // console has no Shift button, so a button's second function is a long press. Used are the pads, Cue, Sync, headphone, tempo
-    // slider and level knob of the left deck, Load, Master Level and the browse encoder; Cue Level and the right Play button belong
-    // to OpenTransmitter.
+    // slider and level knob of the left deck, Load and Master Level; the browse encoder and the right Play button belong to OpenTransmitter.
     public partial class MainForm
     {
         private DjConsole _dj;
@@ -88,10 +87,7 @@ namespace opentuner
 
             if (kind == 0xB0)
             {
-                // the browse encoder reports steps: 1.. = right, ..127 = left
-                if (message.Data1 == 0x00 && channel == 0x0F)
-                    batc_spectrum?.BrowseStep(message.Data2 < 64 ? 1 : -1);
-                else if (message.Data1 != 0x06)     // the jog wheels have no function
+                if (message.Data1 != 0x06)     // the jog wheels have no function
                     _dj_values[(message.Status << 8) | message.Data1] = message.Data2;     // only the newest position counts
                 return;
             }
@@ -159,8 +155,6 @@ namespace opentuner
 
                 if (note == 0x02)                          // Load 1
                     SendSignalReport(active);
-                else if (note == 0x06)                      // the browse encoder pressed
-                    batc_spectrum?.BrowseTune(active);
                 return true;
             }
 
@@ -255,7 +249,8 @@ namespace opentuner
                 }
 
                 _dj.SetLed(0x90 + deck, 0x1B, deck == 0 && videoSource.IsMuted(active) == true);
-                _dj.SetLed(0x90 + deck, 0x00, false);
+                if (deck == 0)                              // the right Play LED belongs to OpenTransmitter
+                    _dj.SetLed(0x90 + deck, 0x00, false);
                 _dj.SetLed(0x90 + deck, 0x01, deck == 0 && _large_video == active);
             }
         }
