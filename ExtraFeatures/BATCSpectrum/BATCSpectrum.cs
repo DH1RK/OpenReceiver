@@ -761,6 +761,7 @@ namespace opentuner.ExtraFeatures.BATCSpectrum
                 }
                 DrawNotches();
                 DrawFreeSignals(signals);
+                DrawBrowseMark();
             }
 
             DrawSetupLabel();

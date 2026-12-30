@@ -30,6 +30,7 @@ namespace opentuner
             checkDiscardNotches.Checked = _settings.discard_notches_at_start;
             checkLockWindow.Checked = _settings.gui_window_locked;
             checkStreamDeck.Checked = _settings.streamdeck_enabled;
+            checkDjConsole.Checked = _settings.dj_console_enabled;
             comboLastHeard.SelectedIndex = Math.Max(0, Math.Min(MainForm.HeardPlaces.Length - 1, _settings.last_heard_place - 1));
             txtStreamDeckPort.Text = _settings.streamdeck_port.ToString();
 
@@ -79,6 +80,7 @@ namespace opentuner
         private FlexCheckBox checkDiscardNotches;
         private FlexCheckBox checkStreamDeck;
         private TextBox txtStreamDeckPort;
+        private FlexCheckBox checkDjConsole;
         private FlexCheckBox checkStationText;
         private TextBox txtStationTextSeconds;
         private TextBox txtStationTextFont;
@@ -125,6 +127,8 @@ namespace opentuner
             txtStreamDeckPort = new TextBox { Location = new Point(340, 108), Width = 70, MaxLength = 5 };
             groupBox2.Controls.Add(checkStreamDeck);
             groupBox2.Controls.Add(txtStreamDeckPort);
+            checkDjConsole = new FlexCheckBox { Text = "DJ console DJ2GO2", AutoSize = true, Location = new Point(430, 110) };
+            groupBox2.Controls.Add(checkDjConsole);
 
             checkStationText = new FlexCheckBox { Text = "Show station text (TELE) at once", AutoSize = true, Location = new Point(24, 146) };
             txtStationTextSeconds = new TextBox { Location = new Point(475, 144), Width = 50, MaxLength = 4 };
@@ -161,6 +165,8 @@ namespace opentuner
                                               "Else it waits for a click on TELE or the key T.");
             tips.SetToolTip(checkStreamDeck, "Switches on a server on 127.0.0.1 (this PC only) for the OpenReceiver plugin of the Stream Deck software. " +
                                              "Read at the start of OpenReceiver. If the port is used by another program the server does not start (see the log).");
+            tips.SetToolTip(checkDjConsole, "Controls OpenReceiver with a Numark DJ2GO2 Touch (USB MIDI), read at the start of OpenReceiver. " +
+                                            "The pads choose the active tuner (1 to 8); a long press is the second function of a button.");
             tips.SetToolTip(checkConnectAtStart, "Connects the selected source right after the start (command line: --autoconnect).");
             tips.SetToolTip(checkNoSave, "What changes while OpenReceiver runs (window, tuner values, ...) is not saved when it closes (command line: --nosave). " +
                                          "The Save button of this dialog still saves.");
@@ -224,6 +230,7 @@ namespace opentuner
             _settings.discard_notches_at_start = checkDiscardNotches.Checked;
             _settings.gui_window_locked = checkLockWindow.Checked;
             _settings.streamdeck_enabled = checkStreamDeck.Checked;
+            _settings.dj_console_enabled = checkDjConsole.Checked;
             _settings.last_heard_place = comboLastHeard.SelectedIndex + 1;
             if (int.TryParse(txtStreamDeckPort.Text, out int streamdeck_port) && streamdeck_port >= 1024 && streamdeck_port <= 65535)
                 _settings.streamdeck_port = streamdeck_port;
