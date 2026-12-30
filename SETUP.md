@@ -93,6 +93,32 @@ https://www.gyan.dev/ffmpeg/builds/). What changed in FFmpeg 9.0.2:
 [compare](https://github.com/FFmpeg/FFmpeg/compare/n9.0.1...n9.0.2). Point **ffmpeg Path** at its `bin\` folder (the one
 containing `avcodec-*.dll`, `avformat-*.dll`, etc.). Restart OpenReceiver afterwards.
 
+## Optional: DJ console (Numark DJ2GO2 Touch)
+
+OpenReceiver can be controlled with a Numark DJ2GO2 Touch (USB MIDI, no extra driver). Tick **DJ console DJ2GO2** in the Main
+Settings and restart OpenReceiver. The console can only be used by one program at a time. Its sound card is not needed.
+
+The pads choose the **active tuner**, the other controls act on it. A long press is the second function of a button.
+
+| Control | Short press | Long press |
+|---|---|---|
+| Pads 1 to 4, left deck | Tuner 1 to 4 becomes the active one | UDP stream of that tuner on / off |
+| Pads 1 to 4, right deck | Tuner 5 to 8 becomes the active one | UDP stream of that tuner on / off |
+| Cue, left deck | Video large, again: all videos | Only this video |
+| Sync, left deck | Retune | Stop |
+| Headphone, left deck | Mute on / off | |
+| Load 1 | Signal report into the chat | |
+| Browse encoder | Tune the marked signal | |
+
+| Control | Function |
+|---|---|
+| Tempo slider, left deck | Volume of the active tuner |
+| Level knob, left deck | Audio balance of the active tuner, left to right |
+| Master Level | Volume of all tuners, muted ones stay muted |
+| Browse encoder | Turn: step through the signals of the spectrum (white frame) |
+
+The LEDs show the pad of the active tuner, a large video (Cue) and mute (headphone). All other controls have no function.
+
 ## Optional: translation of the Wideband Chat
 
 **Translate** in the Wideband Chat uses **Azure Translator** (Microsoft) with your own key. The text of the chat
