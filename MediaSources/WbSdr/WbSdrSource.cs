@@ -190,6 +190,9 @@ namespace opentuner.MediaSources.WbSdr
                 if (changed)
                     _settingsManager.SaveSettings(_settings);
 
+                if (changed && _receiver != IntPtr.Zero)
+                    ApplySpectrumServer();
+
                 if (changed && _receiver != IntPtr.Zero && _opened_with != null && _opened_with != SettingsOfRadio())
                     MessageBox.Show("The new radio settings (SDR, address, sample rate, width) apply the next time you connect. The receiver keeps running with the old ones until then.",
                         "WB SDR-Receiver", MessageBoxButtons.OK, MessageBoxIcon.Information);
@@ -248,6 +251,7 @@ namespace opentuner.MediaSources.WbSdr
 
             // the spectrum display can take the spectrum of the receiver (#334); rate and centre are those of the capture
             double sample_rate_mhz = Capture.SampleRate / 1e6;
+            _opened_rate_mhz = sample_rate_mhz;
             SpectrumSetup.ReceiverFeedFactory = setup =>
             {
                 // the centre is the one of the window now: it may have been moved since the receiver was opened
@@ -256,6 +260,8 @@ namespace opentuner.MediaSources.WbSdr
                                                       _settings.CompensateFilterDroop && _settings.GetProfile().Library == "pluto");
                 return _spectrum_feed;
             };
+
+            ApplySpectrumServer();
 
             // the window of the capture for the spectrum display (#365): shown when the radio takes less than the whole band, the user can move it.
             // A PlutoSky / LibreSDR over the network takes the whole band: nothing to show, nothing to move.
@@ -449,6 +455,28 @@ namespace opentuner.MediaSources.WbSdr
         }
 
         private WbSdrSpectrumFeed _spectrum_feed;
+        private WbSdrSpectrumServer _spectrum_server;
+        private double _opened_rate_mhz;
+
+        // the spectrum for other programs on this PC (#543), independent of what the spectrum display shows: started, stopped or
+        // moved to another port as the settings say, at connect and at OK in the settings while connected
+        private void ApplySpectrumServer()
+        {
+            _spectrum_server?.Stop();
+            _spectrum_server = null;
+            if (!_settings.ServeSpectrum)
+                return;
+
+            double sample_rate_mhz = _opened_rate_mhz;     // the settings may already say another rate for the next connect
+            var defaults = new SpectrumSetup();
+            double lnb_lo_mhz = _settings.LnbOffset / 1000.0;
+            double center_if_mhz = ((double)_settings.CenterFrequency - _settings.LnbOffset) / 1000.0;
+            // the outer 5 % of a capture on each side fall off in the filter of the radio: not seen rather than free
+            var feed = new WbSdrSpectrumFeed(GetSpectrum, sample_rate_mhz, center_if_mhz, lnb_lo_mhz, defaults.IioAverageSeconds, defaults.IioSmoothBins,
+                                             _settings.CompensateFilterDroop && _settings.GetProfile().Library == "pluto", sample_rate_mhz * 0.45, true);
+            _spectrum_server = new WbSdrSpectrumServer(feed);
+            _spectrum_server.Start(_settings.SpectrumServerPort);
+        }
 
         // the whole signal (with its roll-off) lies inside the window: the same rule as in the library
         private static bool Fits(double frequency_khz, double symbol_rate_ks, double center_khz, double rate_khz)
@@ -503,6 +531,7 @@ namespace opentuner.MediaSources.WbSdr
             _settings.CenterFrequency = (uint)centre_khz;
             _settingsManager.SaveSettings(_settings);
             _spectrum_feed?.SetCenter((centre_khz - _settings.LnbOffset) / 1000.0);
+            _spectrum_server?.SetCenter((centre_khz - _settings.LnbOffset) / 1000.0);
 
             for (int c = 0; c < Tuners; c++)
             {
@@ -595,6 +624,8 @@ namespace opentuner.MediaSources.WbSdr
             SpectrumSetup.MoveReceiverWindow = null;
             SpectrumSetup.ReceiverInfo = null;
             _spectrum_feed = null;
+            _spectrum_server?.Stop();
+            _spectrum_server = null;
 
             if (_live_form != null && !_live_form.IsDisposed)
                 _live_form.Close();

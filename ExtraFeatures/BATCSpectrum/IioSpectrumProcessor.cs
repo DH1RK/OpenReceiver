@@ -242,6 +242,9 @@ namespace opentuner
             current_lin = lin;
         }
 
+        // bins outside the view get 0 instead of the noise floor, so that they are not taken for free (#543)
+        public bool MarkUnseen { get; set; }
+
         // the 922 values of the BATC format from the average over time of the blocks added so far
         public ushort[] GetFrame()
         {
@@ -293,7 +296,7 @@ namespace opentuner
             if (valid_count < 20)
             {
                 for (int i = 0; i < Bins; i++)
-                    data_out[i] = (ushort)FloorUnits;
+                    data_out[i] = MarkUnseen && !valid[i] ? (ushort)0 : (ushort)FloorUnits;
                 return data_out;
             }
 
@@ -310,7 +313,8 @@ namespace opentuner
             double[] local_floor = flat_floor ? UpdateLocalFloor(out_db, valid) : null;
             for (int i = 0; i < Bins; i++)
             {
-                double units = valid[i] ? FloorUnits + (out_db[i] - (local_floor != null ? local_floor[i] : floor_ema)) * UnitsPerDb : FloorUnits;
+                double units = valid[i] ? FloorUnits + (out_db[i] - (local_floor != null ? local_floor[i] : floor_ema)) * UnitsPerDb
+                             : MarkUnseen ? 0 : FloorUnits;
                 data_out[i] = (ushort)Math.Clamp(Math.Round(units), 0, 65535);
             }
             return data_out;

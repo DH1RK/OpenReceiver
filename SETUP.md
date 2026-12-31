@@ -107,6 +107,14 @@ the UDP Streaming Settings and add a Browser source with the address (this PC on
 
 `&width=1280` sets the width of the line, `&scale=2` enlarges it.
 
+## WB SDR spectrum for other programs
+
+The WB SDR-Receiver can serve its spectrum to programs on the same PC, for example to OpenTransmitter when the BATC server
+is down. In the **WB SDR-Receiver Settings** tick **Serve the spectrum to programs on this PC** and connect. The address is
+`ws://127.0.0.1:8096/wb/fft` (the port can be changed), the format that of the BATC server: 922 values of 16 bit over
+10490.5 - 10499.5 MHz. A value of 0 means that the receiver does not see this part, for example outside the window of a radio
+with a small sample rate. With several instances each one that serves its spectrum needs its own port.
+
 ## Optional: another libmpv build
 
 The MPV player uses the `libmpv-2.dll` next to `OpenReceiver.exe` (it is in the zip) as long as

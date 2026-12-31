@@ -25,13 +25,18 @@ namespace opentuner.MediaSources.WbSdr
         private volatile bool centre_changed;
         private readonly int smooth_bins;
         private readonly bool compensate_droop;        // the loss of the receive filter at the edge of the window is put back (#348)
+        private readonly double usable_mhz;            // the view is this far to both sides of the centre
+        private readonly bool mark_unseen;             // values outside the view are 0 (spectrum server, #543)
 
         private readonly object run_lock = new object();
         private CancellationTokenSource cts;
         private volatile string problem;
 
-        public WbSdrSpectrumFeed(Func<float[], int> get_spectrum, double sample_rate_mhz, double center_if_mhz, double lnb_lo_mhz, double average_seconds, int smooth_bins, bool compensate_droop)
+        public WbSdrSpectrumFeed(Func<float[], int> get_spectrum, double sample_rate_mhz, double center_if_mhz, double lnb_lo_mhz, double average_seconds, int smooth_bins, bool compensate_droop,
+                                 double usable_mhz = 7, bool mark_unseen = false)
         {
+            this.usable_mhz = usable_mhz;
+            this.mark_unseen = mark_unseen;
             this.get_spectrum = get_spectrum;
             this.sample_rate_mhz = sample_rate_mhz;
             this.center_if_mhz = center_if_mhz;
@@ -91,10 +96,16 @@ namespace opentuner.MediaSources.WbSdr
                 RaiseConnectionStatusChanged(false);
         }
 
+        private IioSpectrumProcessor NewProcessor()
+        {
+            return new IioSpectrumProcessor(OtSdrNative.SpectrumBins, sample_rate_mhz * 1e6, center_if_mhz, lnb_lo_mhz, usable_mhz, average_seconds, false)
+                   { SmoothBins = smooth_bins, CompensateDroop = compensate_droop, MarkUnseen = mark_unseen };
+        }
+
         private void RunLoop(CancellationToken ct)
         {
             centre_changed = false;
-            var processor = new IioSpectrumProcessor(OtSdrNative.SpectrumBins, sample_rate_mhz * 1e6, center_if_mhz, lnb_lo_mhz, 7, average_seconds, false) { SmoothBins = smooth_bins, CompensateDroop = compensate_droop };
+            var processor = NewProcessor();
             var db = new float[OtSdrNative.SpectrumBins];
             var clock = Stopwatch.StartNew();
             double next_delivery_ms = FrameIntervalMs;
@@ -109,7 +120,7 @@ namespace opentuner.MediaSources.WbSdr
                     {
                         // the window was moved: the old picture belongs to another part of the band
                         centre_changed = false;
-                        processor = new IioSpectrumProcessor(OtSdrNative.SpectrumBins, sample_rate_mhz * 1e6, center_if_mhz, lnb_lo_mhz, 7, average_seconds, false) { SmoothBins = smooth_bins, CompensateDroop = compensate_droop };
+                        processor = NewProcessor();
                         have_data = false;
                         fresh = false;
                     }
