@@ -38,7 +38,9 @@ namespace opentuner
             using (var edge = new Pen(Color.FromArgb(emphasised ? 220 : 90, colour), 1f))
             {
                 g.FillRectangle(fill, area);
-                g.DrawRectangle(edge, area.X, area.Y, area.Width, Math.Max(1, area.Height - 1));
+                // the sides only: no line at the top and the bottom of the area
+                g.DrawLine(edge, area.Left, area.Top, area.Left, area.Bottom);
+                g.DrawLine(edge, area.Right, area.Top, area.Right, area.Bottom);
             }
         }
 

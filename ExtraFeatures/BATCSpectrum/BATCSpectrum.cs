@@ -1110,10 +1110,9 @@ namespace opentuner.ExtraFeatures.BATCSpectrum
             points[0] = new PointF(0, height);
             points[points.Length - 1] = new PointF(spectrum_w, height);
 
-            // background like the panadapter of SmartSDR (FlexDefault.png): dark blue at the top, lighter blue towards the bottom,
-            // with a faint grid
-            using (var background = new LinearGradientBrush(new Point(0, 0), new Point(0, height), opentuner.MediaSources.Minitiouner.InstrumentLook.SpectrumTop, opentuner.MediaSources.Minitiouner.InstrumentLook.SpectrumBottom))
-            using (var grid_pen = new Pen(Color.FromArgb(45, 190, 220, 240)))
+            // background, grid and fill like the spectrum of OpenTransmitter: almost black, grey grid, a blue gradient under the curve
+            using (var background = new SolidBrush(Color.FromArgb(20, 20, 20)))
+            using (var grid_pen = new Pen(Color.FromArgb(51, 51, 51)))
             {
                 tmp.FillRectangle(background, 0, 0, spectrum_w, height);
 
@@ -1135,12 +1134,11 @@ namespace opentuner.ExtraFeatures.BATCSpectrum
             }
 
             //tmp.DrawPolygon(greenpen, points);
-            // like SmartSDR: the area below the curve is a translucent grey, the envelope (the curve itself) a bright line
-            using (var area_brush = new SolidBrush(opentuner.MediaSources.Minitiouner.InstrumentLook.SpectrumFill))
-            using (var envelope_pen = new Pen(Color.FromArgb(240, 245, 248, 250), 1.2f))
+            // below the data height (behind the bandplan) the gradient is mirrored, so it does not start again with its bright top
+            using (var area_brush = new LinearGradientBrush(new Rectangle(0, 0, (int)spectrum_w, spectrum_h + 2), Color.FromArgb(204, 79, 180, 255), Color.FromArgb(64, 0, 73, 129), LinearGradientMode.Vertical))
             {
+                area_brush.WrapMode = WrapMode.TileFlipXY;
                 tmp.FillPolygon(area_brush, points);
-                tmp.DrawLines(envelope_pen, points.Skip(1).Take(points.Length - 2).ToArray());
             }
 
             DrawBandplan();
