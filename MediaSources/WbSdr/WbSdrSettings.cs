@@ -28,6 +28,8 @@ namespace opentuner.MediaSources.WbSdr
         public bool UseGpu = true;                  // error correction on the graphics card
         public bool WarnMissingSamples = true;      // red bar in the spectrum (#447)
         public bool CompensateFilterDroop = true;   // the loss of the receive filter at the edge of the window is put back, in the spectrum and in the RF level (#348, Pluto radios)
+        public bool ServeSpectrum = false;          // the spectrum for other programs on this PC, ws://127.0.0.1:port/wb/fft (#543)
+        public int SpectrumServerPort = 8096;
 
         public int TunerCount = 4;                  // 1 .. 12 tuners (#337), from the next connect on
         // ticked: a chosen number of video fields stays, the automatics take no more tuners than that
