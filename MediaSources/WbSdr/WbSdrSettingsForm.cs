@@ -31,10 +31,10 @@ namespace opentuner.MediaSources.WbSdr
         private const double MinRate = 2;
         private readonly ComboBox comboSampleWidth = new ComboBox();
         private WbSdrRadioProfile _profile;
-        private readonly CheckBox checkUseGpu = new CheckBox();
-        private readonly CheckBox checkCompensateDroop = new CheckBox();
-        private readonly CheckBox checkWarnMissing = new CheckBox();
-        private readonly CheckBox checkServeSpectrum = new CheckBox();
+        private readonly CheckBox checkUseGpu = new FlexCheckBox();
+        private readonly CheckBox checkCompensateDroop = new FlexCheckBox();
+        private readonly CheckBox checkWarnMissing = new FlexCheckBox();
+        private readonly CheckBox checkServeSpectrum = new FlexCheckBox();
         private readonly NumericUpDown numericSpectrumPort = new NumericUpDown();
 
         public WbSdrSettingsForm(WbSdrSettings settings, Action<Form> showTunerSettings)

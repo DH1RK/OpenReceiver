@@ -142,7 +142,7 @@ namespace opentuner
 
         private void BuildBigGrid(int amount)
         {
-            _big_grid = new TableLayoutPanel { Dock = DockStyle.Fill, BackColor = splitContainer3.BackColor, Margin = Padding.Empty };
+            _big_grid = new TableLayoutPanel { Dock = DockStyle.Fill, BackColor = splitContainer4.BackColor, Margin = Padding.Empty };
 
             Array.Clear(video_panels, 0, video_panels.Length);
             for (int i = 0; i < amount; i++)

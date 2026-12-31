@@ -31,7 +31,7 @@ namespace opentuner.MediaSources.WbSdr
 
         private readonly Label _address = NewValue(), _capture = NewValue(), _range = NewValue(), _state = NewValue();
         private readonly Label _gain = NewValue(), _level = NewValue(), _lost = NewValue();
-        private readonly CheckBox _automatic = new CheckBox();
+        private readonly CheckBox _automatic = new FlexCheckBox();
         private readonly opentuner.MediaSources.Minitiouner.SpectrumSlider _slider = new opentuner.MediaSources.Minitiouner.SpectrumSlider();
         private readonly Label _sliderValue = new Label();
         private readonly Timer _apply = new Timer { Interval = 300 };

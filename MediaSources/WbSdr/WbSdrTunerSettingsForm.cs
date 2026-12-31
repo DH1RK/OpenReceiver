@@ -16,7 +16,7 @@ namespace opentuner.MediaSources.WbSdr
         private readonly WbSdrSettings _settings;
 
         private readonly ComboBox comboTunerCount = new ComboBox();
-        private readonly CheckBox checkLockGrid = new CheckBox();
+        private readonly CheckBox checkLockGrid = new FlexCheckBox();
         private readonly Control[][] tunerRow = new Control[WbSdrSource.MaxTuners][];
         private readonly NumericUpDown[] numericTunerFrequency = new NumericUpDown[WbSdrSource.MaxTuners];
         private readonly NumericUpDown[] numericTunerSymbolRate = new NumericUpDown[WbSdrSource.MaxTuners];

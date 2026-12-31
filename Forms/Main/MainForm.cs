@@ -1695,6 +1695,10 @@ namespace opentuner
                     }
                 }
 
+                // ... and all of them at once (#547)
+                if (udp_streaming.HasValue && videoSource.GetVideoSourceCount() > 1)
+                    menu.Items.Add(new ToolStripMenuItem("Stop all UDP streams", null, (s, ev) => StopAllUdpStreams()) { Enabled = AnyUdpStream() });
+
                 // ... and the recording below it
                 bool? recording = videoSource.IsRecording(video_nr);
                 if (recording.HasValue)
@@ -1827,6 +1831,35 @@ namespace opentuner
 
             if (video_nr >= 0 && video_nr < info_display.Count && info_display[video_nr] != null)
                 info_display[video_nr].SetStreaming(videoSource.IsUdpStreaming(video_nr) == true, videoSource.IsSteadyStream(video_nr) == true);
+        }
+
+        // With the output list: an output is fed by a tuner; else: the stream of a tuner is on
+        private bool AnyUdpStream()
+        {
+            int count = videoSource.GetVideoSourceCount();
+            return Enumerable.Range(0, count).Any(video_nr => _settings.udp_output_list
+                ? OutputsOfTuner(video_nr).Any()
+                : videoSource.IsUdpStreaming(video_nr) == true);
+        }
+
+        private void StopAllUdpStreams()
+        {
+            if (videoSource == null)
+                return;
+
+            Log.Information("UDP streams: stop all");
+            if (_settings.udp_output_list)
+            {
+                for (int output = 0; output < _settings.udp_output_tuner.Length; output++)
+                    if (_settings.udp_output_tuner[output] >= 0)
+                        SetOutputTuner(output, -1);
+                UdpOutputsChanged();
+                return;
+            }
+
+            for (int video_nr = 0; video_nr < videoSource.GetVideoSourceCount(); video_nr++)
+                if (videoSource.IsUdpStreaming(video_nr) == true)
+                    ToggleUdpStream(video_nr);
         }
 
         // One output for all tuners (#386): the stream just switched on takes it over, the others are switched off the same way
@@ -3385,7 +3418,7 @@ namespace opentuner
 
                 if (place == 3)
                 {
-                    _spectrum_cell = new Panel { Dock = DockStyle.Fill, Margin = new Padding(1), BackColor = System.Drawing.Color.Black };
+                    _spectrum_cell = new Panel { Dock = DockStyle.Fill, Margin = new Padding(1), BackColor = DarkTheme.Frame };
                     _big_grid.Controls.Add(_spectrum_cell);
                     _spectrum_cell.Controls.Add(spectrum);
                     spectrum.Dock = DockStyle.Fill;
@@ -3397,7 +3430,7 @@ namespace opentuner
                     if (_left_spectrum_panel == null)
                     {
                         _left_spectrum_splitter = new Splitter { Dock = DockStyle.Bottom, Height = 5, BackColor = splitContainer1.BackColor, MinSize = 120 };
-                        _left_spectrum_panel = new Panel { Dock = DockStyle.Bottom, BackColor = System.Drawing.Color.Black };
+                        _left_spectrum_panel = new Panel { Dock = DockStyle.Bottom, BackColor = DarkTheme.Frame };
                         // Dock order: the later a control is added the earlier it docks (the last one is the lowest), the tab control fills what is left
                         splitContainer1.Panel1.Controls.Add(_left_spectrum_splitter);
                         splitContainer1.Panel1.Controls.Add(_left_spectrum_panel);

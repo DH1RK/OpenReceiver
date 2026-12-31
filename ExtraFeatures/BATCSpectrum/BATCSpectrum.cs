@@ -355,7 +355,7 @@ namespace opentuner.ExtraFeatures.BATCSpectrum
 
         private void DrawNotReachable()
         {
-            tmp.Clear(Color.Black);
+            tmp.Clear(DarkTheme.Frame);
             tmp.DrawString("Spectrum server not reachable (" + web_socket.Description + ")", new Font("Segoe UI Semibold", 10), Brushes.Red, new PointF(10, 10));
 
             string retry_text;
@@ -1110,11 +1110,14 @@ namespace opentuner.ExtraFeatures.BATCSpectrum
             points[0] = new PointF(0, height);
             points[points.Length - 1] = new PointF(spectrum_w, height);
 
-            // background, grid and fill like the spectrum of OpenTransmitter: almost black, grey grid, a blue gradient under the curve
-            using (var background = new SolidBrush(Color.FromArgb(20, 20, 20)))
-            using (var grid_pen = new Pen(Color.FromArgb(51, 51, 51)))
+            // like the full view of OpenTransmitter (#547): a blue gradient behind a faint grid, the curve light grey;
+            // dark grey behind the bandplan
+            using (var background = new LinearGradientBrush(new Rectangle(0, 0, (int)spectrum_w, Math.Max(1, spectrum_h)), Color.FromArgb(4, 16, 28), Color.FromArgb(14, 70, 105), LinearGradientMode.Vertical))
+            using (var grid_pen = new Pen(Color.FromArgb(45, 190, 220, 240)))
             {
-                tmp.FillRectangle(background, 0, 0, spectrum_w, height);
+                tmp.Clear(DarkTheme.Frame);
+                background.WrapMode = WrapMode.TileFlipXY;
+                tmp.FillRectangle(background, 0, 0, spectrum_w, spectrum_h);
 
                 // a vertical line at every MHz of the 9 MHz wide spectrum (start_freq ...), the frequency at the top
                 using (var label_font = new Font("Segoe UI Semibold", 8))
@@ -1133,12 +1136,13 @@ namespace opentuner.ExtraFeatures.BATCSpectrum
                         tmp.DrawLine(grid_pen, 0, height * row / 8f, spectrum_w, height * row / 8f);
             }
 
-            //tmp.DrawPolygon(greenpen, points);
-            // below the data height (behind the bandplan) the gradient is mirrored, so it does not start again with its bright top
-            using (var area_brush = new LinearGradientBrush(new Rectangle(0, 0, (int)spectrum_w, spectrum_h + 2), Color.FromArgb(204, 79, 180, 255), Color.FromArgb(64, 0, 73, 129), LinearGradientMode.Vertical))
+            using (var area_brush = new SolidBrush(Color.FromArgb(120, 205, 215, 222)))
+            using (var curve_pen = new Pen(Color.FromArgb(240, 245, 248, 250), 1.2f))
             {
-                area_brush.WrapMode = WrapMode.TileFlipXY;
+                tmp.SetClip(new RectangleF(0, 0, spectrum_w, spectrum_h));
                 tmp.FillPolygon(area_brush, points);
+                tmp.DrawLines(curve_pen, points.Skip(1).Take(points.Length - 2).ToArray());
+                tmp.ResetClip();
             }
 
             DrawBandplan();

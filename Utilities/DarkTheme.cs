@@ -72,7 +72,11 @@ namespace opentuner
                 c.ForeColor = Color.White;
 
                 if (c is TextBoxBase text_box)
+                {
                     text_box.BorderStyle = BorderStyle.FixedSingle;
+                    if (text_box is TextBox single_line && !single_line.Multiline)
+                        new DisabledTextPainter(single_line);
+                }
                 else if (c is ListBox list_box)
                     list_box.BorderStyle = BorderStyle.FixedSingle;
                 else if (c is ListView list_view)
@@ -84,6 +88,11 @@ namespace opentuner
                 link.VisitedLinkColor = Color.FromArgb(86, 156, 255);
                 link.ActiveLinkColor = Color.White;
             }
+            else if (c is Label label)
+            {
+                label.Paint += PaintDisabledLabel;
+                label.EnabledChanged += (s, e) => label.Invalidate();
+            }
             else if (c is ToolStrip strip)
             {
                 strip.BackColor = Frame;
@@ -91,6 +100,63 @@ namespace opentuner
                 if (strip is MenuStrip || strip is StatusStrip || strip is ToolStrip)
                     strip.Renderer = new ToolStripProfessionalRenderer(new DarkColorTable());
                 ForeColorAll(strip.Items);
+            }
+        }
+
+        // Windows draws the text of a disabled label almost black on the dark background (#547): drawn again in the grey of
+        // the disabled check boxes, the text colour half way to the background.
+        private static void PaintDisabledLabel(object sender, PaintEventArgs e)
+        {
+            var label = (Label)sender;
+            if (label.Enabled)
+                return;
+
+            Color back = label.BackColor.A != 0 ? label.BackColor : Frame;
+            Color fore = label.ForeColor;
+            Color text = Color.FromArgb((fore.R + back.R) / 2, (fore.G + back.G) / 2, (fore.B + back.B) / 2);
+
+            var flags = TextFormatFlags.HidePrefix;
+            if (!label.AutoSize || label.MaximumSize.Width > 0)
+                flags |= TextFormatFlags.WordBreak;
+            string align = label.TextAlign.ToString();
+            flags |= align.StartsWith("Middle") ? TextFormatFlags.VerticalCenter : align.StartsWith("Bottom") ? TextFormatFlags.Bottom : TextFormatFlags.Top;
+            flags |= align.EndsWith("Center") ? TextFormatFlags.HorizontalCenter : align.EndsWith("Right") ? TextFormatFlags.Right : TextFormatFlags.Left;
+
+            e.Graphics.Clear(back);
+            TextRenderer.DrawText(e.Graphics, label.Text, label.Font, label.ClientRectangle, text, flags);
+        }
+
+        // A disabled text box draws its text in a dark grey that cannot be read on the dark field, and it takes no other
+        // colour: the text is drawn again over it, in the grey of the other disabled controls (#547).
+        private sealed class DisabledTextPainter : NativeWindow
+        {
+            private const int WM_PAINT = 0x000F;
+            private readonly TextBox _box;
+
+            public DisabledTextPainter(TextBox box)
+            {
+                _box = box;
+                box.HandleCreated += (s, e) => AssignHandle(box.Handle);
+                box.HandleDestroyed += (s, e) => ReleaseHandle();
+                if (box.IsHandleCreated)
+                    AssignHandle(box.Handle);
+            }
+
+            protected override void WndProc(ref Message m)
+            {
+                base.WndProc(ref m);
+                if (m.Msg != WM_PAINT || _box.Enabled)
+                    return;
+
+                using (Graphics g = Graphics.FromHwnd(_box.Handle))
+                using (var back = new SolidBrush(_box.BackColor))
+                {
+                    var field = _box.ClientRectangle;
+                    g.FillRectangle(back, field);
+                    Color text = Color.FromArgb((_box.ForeColor.R + _box.BackColor.R) / 2, (_box.ForeColor.G + _box.BackColor.G) / 2, (_box.ForeColor.B + _box.BackColor.B) / 2);
+                    string shown = _box.PasswordChar == '\0' ? _box.Text : new string(_box.PasswordChar, _box.Text.Length);
+                    TextRenderer.DrawText(g, shown, _box.Font, field, text, TextFormatFlags.Left | TextFormatFlags.Top | TextFormatFlags.NoPrefix);
+                }
             }
         }
 
