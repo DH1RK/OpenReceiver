@@ -407,31 +407,31 @@ namespace opentuner
             // 
             // splitContainer4
             // 
-            this.splitContainer4.BackColor = System.Drawing.Color.FromArgb(((int)(((byte)(48)))), ((int)(((byte)(48)))), ((int)(((byte)(48)))));
+            this.splitContainer4.BackColor = System.Drawing.Color.FromArgb(((int)(((byte)(80)))), ((int)(((byte)(80)))), ((int)(((byte)(80)))));
             resources.ApplyResources(this.splitContainer4, "splitContainer4");
             this.splitContainer4.Name = "splitContainer4";
             // 
             // splitContainer4.Panel1
             // 
-            this.splitContainer4.Panel1.BackColor = System.Drawing.Color.Black;
+            this.splitContainer4.Panel1.BackColor = System.Drawing.Color.FromArgb(((int)(((byte)(48)))), ((int)(((byte)(48)))), ((int)(((byte)(48)))));
             // 
             // splitContainer4.Panel2
             // 
-            this.splitContainer4.Panel2.BackColor = System.Drawing.Color.Black;
+            this.splitContainer4.Panel2.BackColor = System.Drawing.Color.FromArgb(((int)(((byte)(48)))), ((int)(((byte)(48)))), ((int)(((byte)(48)))));
             // 
             // splitContainer5
             // 
-            this.splitContainer5.BackColor = System.Drawing.Color.FromArgb(((int)(((byte)(48)))), ((int)(((byte)(48)))), ((int)(((byte)(48)))));
+            this.splitContainer5.BackColor = System.Drawing.Color.FromArgb(((int)(((byte)(80)))), ((int)(((byte)(80)))), ((int)(((byte)(80)))));
             resources.ApplyResources(this.splitContainer5, "splitContainer5");
             this.splitContainer5.Name = "splitContainer5";
             // 
             // splitContainer5.Panel1
             // 
-            this.splitContainer5.Panel1.BackColor = System.Drawing.Color.Black;
+            this.splitContainer5.Panel1.BackColor = System.Drawing.Color.FromArgb(((int)(((byte)(48)))), ((int)(((byte)(48)))), ((int)(((byte)(48)))));
             // 
             // splitContainer5.Panel2
             // 
-            this.splitContainer5.Panel2.BackColor = System.Drawing.Color.Black;
+            this.splitContainer5.Panel2.BackColor = System.Drawing.Color.FromArgb(((int)(((byte)(48)))), ((int)(((byte)(48)))), ((int)(((byte)(48)))));
             // 
             // ExtraToolsTab
             // 
@@ -443,14 +443,14 @@ namespace opentuner
             // 
             // ExtraSpectrumTab
             // 
-            this.ExtraSpectrumTab.BackColor = System.Drawing.Color.Black;
+            this.ExtraSpectrumTab.BackColor = System.Drawing.Color.FromArgb(((int)(((byte)(48)))), ((int)(((byte)(48)))), ((int)(((byte)(48)))));
             this.ExtraSpectrumTab.Controls.Add(this.spectrum);
             resources.ApplyResources(this.ExtraSpectrumTab, "ExtraSpectrumTab");
             this.ExtraSpectrumTab.Name = "ExtraSpectrumTab";
             // 
             // spectrum
             // 
-            this.spectrum.BackColor = System.Drawing.Color.Black;
+            this.spectrum.BackColor = System.Drawing.Color.FromArgb(((int)(((byte)(48)))), ((int)(((byte)(48)))), ((int)(((byte)(48)))));
             resources.ApplyResources(this.spectrum, "spectrum");
             this.spectrum.Name = "spectrum";
             this.spectrum.TabStop = false;
