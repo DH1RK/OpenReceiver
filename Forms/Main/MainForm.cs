@@ -1008,6 +1008,8 @@ namespace opentuner
             }
 
             batc_spectrum?.ClearTuner(tuner);
+            if (tuner >= 0 && tuner < _text_overlays.Count)
+                _text_overlays[tuner]?.Reset();     // its station text and signs go too (#553)
         }
 
         // The highlight is shown for a while only, then everything looks as before.
@@ -2023,7 +2025,7 @@ namespace opentuner
             if (!overlay.HasText && !overlay.Wanted)
                 return;   // nothing to show
 
-            overlay.Wanted = !overlay.Wanted;
+            overlay.Wanted = overlay.Away || !overlay.Wanted;   // hidden without lock: the key shows it again (#553)
             ShowTeleState(video_nr);
 
             Log.Information("Station text of video " + video_nr.ToString() + ": " + (overlay.Wanted ? "on" : "off"));

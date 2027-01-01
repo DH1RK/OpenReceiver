@@ -49,10 +49,19 @@ namespace opentuner.Utilities
             _settings = settings;
             _hide_timer.Tick += (s, e) =>
             {
-                Wanted = false;
+                _hide_timer.Stop();
+                _wanted = false;    // not Wanted: that is the user's switch, which also shows the texts of a station that is gone
+                Place();
                 StateChanged?.Invoke();
             };
             Disposed += (s, e) => _hide_timer.Dispose();
+            _away_timer.Tick += (s, e) =>
+            {
+                _away_timer.Stop();
+                SetAway(true);
+                StateChanged?.Invoke();
+            };
+            Disposed += (s, e) => _away_timer.Dispose();
             _sign_timer.Tick += (s, e) =>
             {
                 ShowSign();
@@ -104,6 +113,9 @@ namespace opentuner.Utilities
             _service = state.Service;
             _wanted = state.Wanted;
             _moved_until = DateTime.UtcNow.AddSeconds(15);
+            Away = false;
+            _away_timer.Stop();
+            _away_timer.Start();    // the new tuner has the same time to lock
             ShowSign();
         }
 
@@ -120,6 +132,7 @@ namespace opentuner.Utilities
             set
             {
                 _hide_timer.Stop();   // switched by the user: it stays as it is
+                Away = false;         // also the kept texts of a station that is gone
                 _wanted = value;
                 Place();
             }
@@ -156,6 +169,22 @@ namespace opentuner.Utilities
             Clear();
         }
 
+        // The tuner was stopped: nobody wants to see anything of its station any more (#553). _text stays, so a late report of
+        // the stopped reception does not bring the same text back.
+        public void Reset()
+        {
+            _hide_timer.Stop();
+            _away_timer.Stop();
+            _history.Clear();
+            _deleted = null;
+            _wanted = false;
+            _sign_until = DateTime.MinValue;
+            _hand = false;
+            Away = false;
+            ShowSign();
+            StateChanged?.Invoke();
+        }
+
         // Commands of the station (#529). The numbers acted on: a command is repeated for some seconds, and it stays done
         // when the station moves to another tuner (therefore one list for all videos).
         private static readonly HashSet<string> _done = new HashSet<string>();
@@ -169,6 +198,8 @@ namespace opentuner.Utilities
         private List<string> Signs()
         {
             var signs = new List<string>();
+            if (Away)
+                return signs;
             if (_hand)
                 signs.Add(SignOf(GuideCommandCode.RaiseHand));
             if (SignShown)
@@ -209,7 +240,35 @@ namespace opentuner.Utilities
 
         private readonly Timer _sign_timer = new Timer();     // takes a sign away again
 
-        private bool TextShown { get { return _wanted && HasText; } }
+        private bool TextShown { get { return _wanted && HasText && !Away; } }
+
+        // Without a report with lock for this long the station is taken as gone (#553): TELE, its text and its signs are hidden.
+        // All of it is kept and is there again with the next lock; a short fade changes nothing. A timer of its own, because a
+        // stopped tuner may report nothing at all any more.
+        private const int AwaySeconds = 30;
+        private readonly Timer _away_timer = new Timer { Interval = AwaySeconds * 1000 };     // runs from the last report with lock
+
+        [System.ComponentModel.Browsable(false)]
+        [System.ComponentModel.DesignerSerializationVisibility(System.ComponentModel.DesignerSerializationVisibility.Hidden)]
+        public bool Away { get; private set; }
+
+        // every report with lock: the station is there
+        private void StationThere()
+        {
+            _away_timer.Stop();
+            _away_timer.Start();
+            if (Away)
+                SetAway(false);
+        }
+
+        private void SetAway(bool away)
+        {
+            Away = away;
+            if (HasText || _hand)
+                Log.Information("Station text of {Station}: {State}", _service, away ? "hidden, no lock" : "locked again");
+            Place();
+            Invalidate();
+        }
 
         // shows or hides the sign, and hides it when its time is over
         private void ShowSign()
@@ -262,11 +321,14 @@ namespace opentuner.Utilities
             }
         }
 
-        public TeleState State { get { return !HasText ? TeleState.None : _wanted ? TeleState.Shown : TeleState.Available; } }
+        public TeleState State { get { return !HasText || Away ? TeleState.None : _wanted ? TeleState.Shown : TeleState.Available; } }
 
         // the data of the tuner, several times a second (UI thread)
         public void UpdateData(OTSourceData data)
         {
+            if (data.demod_locked)
+                StationThere();
+
             // just moved here: the tuner may still report its station from before, until the new one is received
             if (DateTime.UtcNow < _moved_until)
             {
