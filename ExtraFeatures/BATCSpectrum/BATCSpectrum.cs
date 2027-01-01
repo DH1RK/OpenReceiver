@@ -245,7 +245,7 @@ namespace opentuner.ExtraFeatures.BATCSpectrum
         int slow_retry_seconds = 15;
         DateTime last_slow_retry = DateTime.MinValue;
 
-        public void updateSignalCallsign(string callsign, double freq, float sr)
+        public void updateSignalCallsign(int tuner, string callsign, double freq, float sr)
         {
             // the name of a blacklisted station does not go into the spectrum (it would rename the channel there)
             if (spectrumSettings.blacklist.Count > 0 && NameBlacklisted(callsign))
@@ -254,7 +254,7 @@ namespace opentuner.ExtraFeatures.BATCSpectrum
                 return;
             }
 
-            sigs.updateCurrentSignal(callsign, freq, sr);
+            sigs.updateCurrentSignal(tuner, callsign, freq, sr);
         }
 
         public BATCSpectrum(PictureBox Spectrum, int Tuners, Func<double> lnb_lo_provider = null) 
