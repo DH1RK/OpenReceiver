@@ -183,6 +183,8 @@ namespace opentuner
                 if (!found)
                 {
                     //debug("Removing a signal");
+                    if (!string.IsNullOrEmpty(signalsData[x].callsign))
+                        debug?.Invoke("Spectrum: signal " + Describe(signalsData[x]) + " is gone, its name \"" + signalsData[x].callsign + "\" with it");
                     signalsData.Remove(signalsData[x]);
                 }
             }
@@ -213,7 +215,10 @@ namespace opentuner
 
         }
 
-        public void updateCurrentSignal(string callsign, double freq, float sr)
+        private static string Describe(Sig s) =>
+            s.frequency.ToString("0.000", System.Globalization.CultureInfo.InvariantCulture) + " MHz / " + (s.sr * 1000).ToString("0") + " kS";
+
+        public void updateCurrentSignal(int tuner, string callsign, double freq, float sr)
         {
             lock (list_lock)
             {
@@ -225,6 +230,9 @@ namespace opentuner
                         // keep the symbol rate of the BATC signal: a source reports a measured one (Longmynd 1.499 for 1.5), and
                         // updateSignalList compares the symbol rate exactly, so the signal would be new again with the next frame
                         // and lose its callsign
+                        if (signalsData[x].callsign != callsign)
+                            debug?.Invoke("Spectrum: tuner " + (tuner + 1) + " names the signal " + Describe(signalsData[x]) + " \"" + callsign
+                                + "\" (before \"" + signalsData[x].callsign + "\")");
                         signalsData[x] = new Sig(signalsData[x], callsign);
 
                         break;

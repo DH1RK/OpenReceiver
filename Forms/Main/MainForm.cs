@@ -622,7 +622,10 @@ namespace opentuner
 
                 //Log.Information(callsign.ToString() + "," + freq.ToString() + "," + sr.ToString());
 
-                batc_spectrum.updateSignalCallsign(callsign, freq/1000, sr/1000);
+                // only a locked tuner with a name writes it to its signal: the signal is found by its frequency, so an empty name of
+                // another tuner would erase the one that is there (#552)
+                if (properties.demod_locked && !string.IsNullOrWhiteSpace(callsign))
+                    batc_spectrum.updateSignalCallsign(video_nr, callsign, freq/1000, sr/1000);
                 batc_spectrum.SetTunerLock(video_nr, properties.demod_locked);
                 if (properties.demod_locked)
                     batc_spectrum.SetTunerName(video_nr, callsign);
