@@ -367,6 +367,17 @@ namespace opentuner.MediaSources.Minitiouner
             _chip_kbps = (float)chip_kbps;
         }
 
+        // AVM (#556): the TS is OR's own conversion, so the chart shows the radio link instead: link_kbps = what it can carry,
+        // rates = what was received in each of the last n seconds. rates = null: back to the TS.
+        private volatile Func<int, double[]> _link_rates;
+        private volatile float _link_kbps = float.NaN;
+
+        public void SetLink(double link_kbps, Func<int, double[]> rates)
+        {
+            _link_kbps = (float)link_kbps;
+            _link_rates = rates;
+        }
+
         private static string Kbps(double kbps)
         {
             return double.IsNaN(kbps) ? "-" : kbps.ToString("N3") + " kb/s";
@@ -535,14 +546,22 @@ namespace opentuner.MediaSources.Minitiouner
             double expected = _expected_kbps;
             double line = _show_common.Checked ? expected : double.NaN;   // the capacity is that of the whole TS
             Color color = _show_video.Checked ? Color.DeepSkyBlue : _show_audio.Checked ? Color.FromArgb(240, 150, 60) : Color.Yellow;
+            Func<int, double[]> link_rates = _link_rates;
+            if (link_rates != null)
+            {
+                kbps = chart_kbps = link_rates(packets.Length);
+                line = expected = _link_kbps;
+                color = Color.Yellow;
+            }
             _chart.SetData(chart_kbps, line, color);
             _scale_label.Text = "scale " + _chart.ScaleMin.ToString("0") + " ... " + _chart.ScaleMax.ToString("0") + " kb/s,  " + _chart.ScaleStep.ToString("0") + " / div" +
-                                (double.IsNaN(line) ? "" : "   (dashed: expected)");
+                                (double.IsNaN(line) ? "" : link_rates != null ? "   (AVM link, dashed: net rate)" : "   (dashed: expected)");
 
             // average of the last 3 complete seconds
             double sum = 0;
             int n = 0;
-            for (int i = kbps.Length - 3; i < kbps.Length; i++)
+            // (AVM's blocks come unevenly: a longer average)
+            for (int i = kbps.Length - (link_rates != null ? 10 : 3); i < kbps.Length; i++)
             {
                 if (i >= 0 && !double.IsNaN(kbps[i]))
                 {
@@ -550,7 +569,7 @@ namespace opentuner.MediaSources.Minitiouner
                     n++;
                 }
             }
-            _bitrate_label.Text = "TS bitrate:  " + Kbps(n > 0 ? sum / n : double.NaN);
+            _bitrate_label.Text = (link_rates != null ? "AVM bitrate:  " : "TS bitrate:  ") + Kbps(n > 0 ? sum / n : double.NaN);
             _expected_label.Text = "Bitrate expected:  " + Kbps(expected);
 
             _service_value.Text = _service_name == "" ? "-" : _service_name;

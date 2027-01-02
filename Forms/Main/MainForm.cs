@@ -1642,6 +1642,42 @@ namespace opentuner
 
         // Left click selects the tuner (SelectTuner). Right click toggles the info line above the video and the choice is
         // saved. Left click used to do this too, so an accidental click in the picture hid it for good (issue #19).
+        // "RX mode" of the video menu (#556): DVB or AVM for this tuner, for AVM also its mode, width and modulation
+        private void AddRxModeMenu(ContextMenuStrip menu, int video_nr)
+        {
+            if (!videoSource.TryGetRxMode(video_nr, out int mode, out string avm_mode, out int width, out string modulation))
+                return;
+
+            if (menu.Items.Count > 0)
+                menu.Items.Add(new ToolStripSeparator());
+
+            var rx = new ToolStripMenuItem("RX mode");
+            ToolStripMenuItem Item(ToolStripMenuItem parent, string text, bool chosen, int new_mode, string new_avm, int new_width, string new_modulation, bool possible = true)
+            {
+                var item = new ToolStripMenuItem(text, null, (s, ev) => videoSource.SetRxMode(video_nr, new_mode, new_avm, new_width, new_modulation)) { Checked = chosen, Enabled = possible };
+                parent.DropDownItems.Add(item);
+                return item;
+            }
+
+            Item(rx, "Auto (DVB + AVM)", mode == 0, 0, avm_mode, width, modulation);
+            Item(rx, "DVB-S", mode == 1, 1, avm_mode, width, modulation);
+            Item(rx, "DVB-S2", mode == 2, 2, avm_mode, width, modulation);
+            Item(rx, "AVM (" + avm_mode + " " + width + " kHz " + modulation + ")", mode == 3, 3, avm_mode, width, modulation);
+            rx.DropDownItems.Add(new ToolStripSeparator());
+
+            var modes = new ToolStripMenuItem("AVM mode");
+            foreach (string m in MediaSources.WbSdr.Avm.AvmModes.Modes)
+                Item(modes, m, m == avm_mode, 3, m, width, modulation);
+            var widths = new ToolStripMenuItem("AVM width");
+            foreach (int w in MediaSources.WbSdr.Avm.AvmModes.AllWidths)
+                Item(widths, w + " kHz", w == width, 3, avm_mode, w, modulation, MediaSources.WbSdr.Avm.AvmModes.Widths(avm_mode).Contains(w));
+            var modulations = new ToolStripMenuItem("AVM modulation");
+            foreach (string m in MediaSources.WbSdr.Avm.AvmModes.AllModulations)
+                Item(modulations, m, m == modulation, 3, avm_mode, width, m, MediaSources.WbSdr.Avm.AvmModes.Modulations(avm_mode).Contains(m));
+            rx.DropDownItems.AddRange(new ToolStripItem[] { modes, widths, modulations });
+            menu.Items.Add(rx);
+        }
+
         private void video_player_MouseClick(object sender, MouseEventArgs e)
         {
             if (e.Button == MouseButtons.Left && ModifierKeys != Keys.None)     // with Shift / Ctrl: dragging (#521)
@@ -1756,6 +1792,8 @@ namespace opentuner
                         menu.Items.Add(item);
                     }
                 }
+
+                AddRxModeMenu(menu, video_nr);
 
                 // audio shortcuts as a group of their own below the tabs: this stream on / off, only this stream, all streams off
                 bool? muted = videoSource.IsMuted(video_nr);
@@ -2008,6 +2046,12 @@ namespace opentuner
                     else if (videoSource != null && videoSource.IsUdpStreaming(video_nr) == true)
                         ToggleUdpStream(video_nr);
                     break;
+                case InfoLineItem.Manual:   // the "M": the RX mode set by hand goes back to "Auto" (sources with an RX mode)
+                    if (videoSource != null && videoSource.TryGetRxMode(video_nr, out int rx_mode, out string avm_mode, out int width, out string modulation)
+                        && rx_mode != 0)
+                        videoSource.SetRxMode(video_nr, 0, avm_mode, width, modulation);
+                    break;
+
                 case InfoLineItem.Record:
                     if (videoSource != null && videoSource.IsRecording(video_nr) == true)
                         ToggleRecording(video_nr);
@@ -2300,14 +2344,17 @@ namespace opentuner
                 }
 
                 System.Drawing.Point mouse = Cursor.Position;
-                System.Drawing.Rectangle bounds = menu.Bounds;   // screen coordinates
+                // the menu and its open submenus (#556): the mouse is on one of them, or near enough
+                bool too_far = true;
+                foreach (System.Drawing.Rectangle bounds in OpenMenuBounds(menu))    // screen coordinates
+                {
+                    if (bounds.Contains(mouse))
+                        return;
 
-                if (bounds.Contains(mouse))
-                    return;
-
-                int dx = Math.Max(Math.Max(bounds.Left - mouse.X, mouse.X - bounds.Right), 0);
-                int dy = Math.Max(Math.Max(bounds.Top - mouse.Y, mouse.Y - bounds.Bottom), 0);
-                bool too_far = dx * dx + dy * dy > VideoMenuCloseDistance * VideoMenuCloseDistance;
+                    int dx = Math.Max(Math.Max(bounds.Left - mouse.X, mouse.X - bounds.Right), 0);
+                    int dy = Math.Max(Math.Max(bounds.Top - mouse.Y, mouse.Y - bounds.Bottom), 0);
+                    too_far &= dx * dx + dy * dy > VideoMenuCloseDistance * VideoMenuCloseDistance;
+                }
 
                 int stream_under_mouse = VideoUnderMouse(mouse);
                 // _video_parts is cleared when the media players are rebuilt, while the menu may still be open
@@ -2319,6 +2366,15 @@ namespace opentuner
             };
             menu.Closed += (s, ev) => { timer.Stop(); timer.Dispose(); };
             timer.Start();
+        }
+
+        private static IEnumerable<System.Drawing.Rectangle> OpenMenuBounds(ToolStripDropDown menu)
+        {
+            yield return menu.Bounds;
+            foreach (ToolStripDropDownItem item in menu.Items.OfType<ToolStripDropDownItem>())
+                if (item.HasDropDownItems && item.DropDown.Visible)
+                    foreach (var bounds in OpenMenuBounds(item.DropDown))
+                        yield return bounds;
         }
 
         // The tabs of this tuner (name without the board suffix, page) for the right click menu: Properties, Expert, TS Info

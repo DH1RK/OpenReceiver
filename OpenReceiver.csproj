@@ -169,4 +169,10 @@
     <Copy SourceFiles="@(_OtSdrNativeSource)" DestinationFolder="$(OutDir)otsdr\" SkipUnchangedFiles="true" />
   </Target>
 
+  <!-- AVM reception (#556): avm.dll of https://github.com/DH1RK/ot-avm-core (M0DTS' AVM), not in the repository. AvmNativePath is set
+       like OtSdrNativePath and points at the folder with avm.dll; the build copies it into $(OutDir)avm\. -->
+  <Target Name="EnsureAvmBundled" AfterTargets="Build" Condition="'$(AvmNativePath)' != '' And Exists('$(AvmNativePath)avm.dll')">
+    <Copy SourceFiles="$(AvmNativePath)avm.dll" DestinationFolder="$(OutDir)avm\" SkipUnchangedFiles="true" />
+  </Target>
+
 </Project>
