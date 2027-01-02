@@ -14,7 +14,7 @@ namespace opentuner.MediaSources.WbSdr
     // PlutoSDR compatible radio. The DLL and the libraries it needs are in the otsdr\ folder next to the program.
     internal static class OtSdrNative
     {
-        public const int ApiVersion = 9;
+        public const int ApiVersion = 10;
 
         public const int Ok = 0;
         public const int ErrorArgument = -1;
@@ -165,6 +165,14 @@ namespace opentuner.MediaSources.WbSdr
         // changes the gain while the receiver runs: gain_db >= 0 by hand, below 0 the AGC of the radio (#325)
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
         public static extern int ots_set_gain(IntPtr receiver, double gain_db);
+
+        // A channel as a plain IQ tap (AVM, #556): freq at 0 Hz, resampled to rate samples per second; rate 0 switches it off.
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern int ots_set_iq_channel(IntPtr receiver, int channel, double freq, double rate);
+
+        // Waits for samples of an IQ channel (I, Q floats): the number of complex samples, 0 when none came, -1 when the channel is no IQ tap.
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern int ots_read_iq(IntPtr receiver, int channel, float[] iq, int max_samples, int timeout_ms);
 
         // The spectrum of the whole capture in dB (relative to full scale), lowest frequency first (DC in the middle), SpectrumBins values.
         // Returns the number of values, 0 as long as there is no spectrum yet (#334).

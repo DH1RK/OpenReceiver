@@ -371,7 +371,7 @@ namespace opentuner.MediaSources.WbSdr
             {
                 int length = OtSdrNative.ots_read_ts(_receiver, tuner, buffer, buffer.Length, 100);
 
-                if (length < 0)     // the tuner is off
+                if (length < 0)     // the tuner is off, or in AVM mode
                 {
                     Thread.Sleep(100);
                     continue;
@@ -433,7 +433,8 @@ namespace opentuner.MediaSources.WbSdr
             if (symbol_rate > 0 && !SpectrumSetup.AutoTuning && !Fits(frequency, symbol_rate, _settings.CenterFrequency, Capture.SampleRate / 1000.0))
                 MoveWindowTo(frequency, symbol_rate);
 
-            OtSdrNative.ots_set_standard(_receiver, device, StandardHint(device, frequency));
+            if (!IsAvm(device))
+                OtSdrNative.ots_set_standard(_receiver, device, StandardHint(device, frequency));
             int result = SetChannel(device);
             _refused[device] = null;
 
@@ -441,6 +442,7 @@ namespace opentuner.MediaSources.WbSdr
             {
                 _refused[device] = result == OtSdrNative.ErrorWindow ? "Outside the capture" : "Not possible";
                 Log.Warning("WB SDR: tuner " + (FirstNumber + device + 1) + " refused (" + result + "): " + _refused[device]);
+                StopAvm(device);
                 OtSdrNative.ots_set_channel(_receiver, device, 0, 0);   // the old channel would keep running
             }
 
@@ -451,7 +453,80 @@ namespace opentuner.MediaSources.WbSdr
         private int SetChannel(int device)
         {
             double correction_hz = _settings.FreqCorrectionPpm * ((double)_frequency[device] - _settings.LnbOffset) / 1000.0;
-            return OtSdrNative.ots_set_channel(_receiver, device, _frequency[device] * 1000.0 + correction_hz, _symbol_rate[device] * 1000.0);
+            double frequency_hz = _frequency[device] * 1000.0 + correction_hz;
+
+            StopAvm(device);
+            _auto_since[device] = DateTime.UtcNow;
+            if (IsAvm(device) && _symbol_rate[device] > 0)
+                return StartAvm(device, frequency_hz);
+
+            return OtSdrNative.ots_set_channel(_receiver, device, frequency_hz, _symbol_rate[device] * 1000.0);
+        }
+
+        // ---- AVM (#556): the tuner takes the samples of its channel from the library and receives them with AVM
+        private const int AvmMode = 3;
+        private readonly Avm.AvmChannel[] _avm = new Avm.AvmChannel[MaxTuners];
+
+        private bool IsAvm(int device) => _settings.DvbMode != null && _settings.DvbMode.Length > device && _settings.DvbMode[device] == AvmMode;
+
+        private int StartAvm(int device, double frequency_hz)
+        {
+            var (mode, width, modulation) = Avm.AvmModes.Valid(_settings.AvmMode[device], _settings.AvmWidth[device], _settings.AvmModulation[device]);
+            int result = OtSdrNative.ots_set_iq_channel(_receiver, device, frequency_hz, Avm.AvmModes.TapRate(width));
+            if (result != OtSdrNative.Ok)
+                return result;
+
+            var channel = new Avm.AvmChannel(_receiver, device, mode, width, modulation, () => _playing[device], data => AvmOutput(device, data));
+
+            if (!channel.Start(out string why))
+            {
+                Log.Warning("WB SDR: tuner " + (FirstNumber + device + 1) + ": " + why);
+                channel.Dispose();
+                return OtSdrNative.ErrorReceiver;
+            }
+
+            Log.Information("WB SDR: tuner " + (FirstNumber + device + 1) + " AVM " + mode + " " + width + " kHz " + modulation);
+            channel.StartInput();
+            _avm[device] = channel;
+            return OtSdrNative.Ok;
+        }
+
+        // the transport stream AVM's picture and sound became, on the thread of the channel
+        private void AvmOutput(int device, byte[] data)
+        {
+            if (!_playing[device])
+                return;
+
+            foreach (byte value in data)
+                _received_ts[device].Enqueue(value);
+            _ts_threads[device].NewDataPresent();
+        }
+
+        // ---- RX mode Auto: a narrow signal without DVB is tried with AVM too, by turns with DVB
+        private const int AutoDvbSeconds = 8;           // so long DVB is searched first
+        private const int AutoLostSeconds = 20;         // AVM found and then gone for so long: DVB again
+        private const uint AutoMaxSymbolRate = 250;     // kS: AVM is not wider than 250 kHz
+        private readonly Avm.AvmSearch[] _avm_search = new Avm.AvmSearch[MaxTuners];
+        private readonly DateTime[] _auto_since = new DateTime[MaxTuners];     // DVB was set up, or AVM last had a lock
+
+        private bool IsAuto(int device) => _settings.DvbMode == null || _settings.DvbMode.Length <= device || _settings.DvbMode[device] == 0;
+
+        private void StartAvmSearch(int device)
+        {
+            if (!Avm.AvmNative.TryLoad(out _))
+                return;
+
+            double correction_hz = _settings.FreqCorrectionPpm * ((double)_frequency[device] - _settings.LnbOffset) / 1000.0;
+            _avm_search[device] = new Avm.AvmSearch(_receiver, device, _frequency[device] * 1000.0 + correction_hz,
+                                                    () => _playing[device], data => AvmOutput(device, data));
+        }
+
+        private void StopAvm(int device)
+        {
+            _avm_search[device]?.Dispose();
+            _avm_search[device] = null;
+            _avm[device]?.Dispose();
+            _avm[device] = null;
         }
 
         private WbSdrSpectrumFeed _spectrum_feed;
@@ -598,6 +673,10 @@ namespace opentuner.MediaSources.WbSdr
 
             _settingsManager.SaveSettings(_settings);
             StopStatusTimer();
+
+            for (int c = 0; c < Tuners; c++)      // before the library is closed: they read from it
+                StopAvm(c);
+            Avm.AvmConstellation.SwitchOff();
             CloseDetails();
 
             _reading = false;

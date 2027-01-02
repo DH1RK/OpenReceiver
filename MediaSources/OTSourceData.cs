@@ -6,6 +6,7 @@
         public bool demod_locked = false;
         public string demode_state = "";
         public double db_margin = 0.0;
+        public bool avm = false;                // AVM (#556): no margin, and the width stands in the modcode instead of a symbol rate
         public double mer = 0.0;
         public long frequency = 0;
         public int symbol_rate = 0;

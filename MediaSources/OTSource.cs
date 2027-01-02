@@ -129,6 +129,16 @@ namespace opentuner.MediaSources
 
         // Whether the player of that tuner can set a balance (FFMPEG and MPV can, VLC can't): the slider is greyed out and the keys do nothing otherwise.
         public virtual bool SupportsBalance(int device) { return false; }
+
+        // What a tuner receives: 0 DVB automatic, 1 DVB-S, 2 DVB-S2, 3 AVM with its mode, width (kHz) and modulation (#556).
+        // false: the source has no such choice (only the SDR receiver can do AVM).
+        public virtual bool TryGetRxMode(int device, out int mode, out string avm_mode, out int width, out string modulation)
+        {
+            mode = 0; avm_mode = modulation = ""; width = 0;
+            return false;
+        }
+
+        public virtual void SetRxMode(int device, int mode, string avm_mode, int width, string modulation) { }
         public virtual void SetBalance(int device, int balance) { }
 
         // Whether that tuner's audio is muted, null if the source can't mute it with ToggleMute (no menu entry then).

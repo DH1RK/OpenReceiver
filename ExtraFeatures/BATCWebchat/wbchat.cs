@@ -1266,6 +1266,8 @@ namespace opentuner
             string report = WebChatSettings.UpgradeSigReport(_settings.sigreport_template);
 
             report = report.Replace("{SN}", Value("ServiceName"));
+            if (Value("ServiceProvider").Length == 0)     // no "/" left over behind the name (AVM has no provider)
+                report = report.Replace("/{SP}", "");
             report = report.Replace("{SP}", Value("ServiceProvider"));
 
             // the margin always with its "D", some sources deliver it without

@@ -592,7 +592,7 @@ namespace opentuner.MediaSources.Minitiouner
         // yet; viterbi_error_rate in 1/100 % (DVB-S only); bch_text: the BCH line.
         public void UpdateBasic(bool dvbs2, bool dvbs, double rf_dbm, bool rf_valid, double mer_db, double cn_needed_db, byte[,] constellation,
                                 double lock_time_ms, uint viterbi_error_rate, uint ldpc_errors, string bch_text, ushort agc2, string lna_text,
-                                string rf_text = null, int ldpc_iterations = -1, double carrier_snr = double.NaN)
+                                string rf_text = null, int ldpc_iterations = -1, double carrier_snr = double.NaN, string verror_text = null)
         {
             bool locked = dvbs2 || dvbs;
 
@@ -631,9 +631,9 @@ namespace opentuner.MediaSources.Minitiouner
             SetText(_lock_time_label, "Lock Time:  " + LockTimeText(lock_time_ms));
             if (dvbs2)
                 ReceiverHistory.Shared.SetLdpc(HistoryTuner, ldpc_iterations >= 0 ? ldpc_iterations : double.NaN, ldpc_errors);
-            SetText(_verror_label, dvbs
+            SetText(_verror_label, verror_text ?? (dvbs
                 ? "VERROR (Viterbi):  " + (viterbi_error_rate / 100.0).ToString("N2") + " %"
-                : "VERROR (Viterbi):  -   (DVB-S only)");
+                : "VERROR (Viterbi):  -   (DVB-S only)"));
             SetText(_agc_label, agc2 == ushort.MaxValue ? "" : "AGC2  " + agc2);
             SetText(_lna_label, agc2 == ushort.MaxValue ? "" : "LNA  " + lna_text);
             SetText(_bch_label, locked ? bch_text : "BCH:  -");

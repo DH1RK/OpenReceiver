@@ -12,7 +12,7 @@ using opentuner.ExtraFeatures.BATCSpectrum;
 namespace opentuner.Utilities
 {
     // The symbols of the info line that can be clicked
-    public enum InfoLineItem { Mute, Udp, Record, Text, Balance, TextDelete }
+    public enum InfoLineItem { Mute, Udp, Record, Text, Balance, TextDelete, Manual }
 
     public class StreamInfoContainer : Label
     {
@@ -24,6 +24,7 @@ namespace opentuner.Utilities
         private RectangleF _balance_rect = RectangleF.Empty;     // the L or R, same coordinates
         private RectangleF _udp_rect = RectangleF.Empty;
         private RectangleF _rec_rect = RectangleF.Empty;
+        private RectangleF _manual_rect = RectangleF.Empty;     // the "M": a click goes back to "Auto"
         private RectangleF _text_rect = RectangleF.Empty;
         private TeleState _tele = TeleState.None;
         private float _hit_scale = 1f;
@@ -172,9 +173,9 @@ namespace opentuner.Utilities
         public void PaintPicture(Graphics g, int width)
         {
             // the places which react to the mouse belong to the window: keep them
-            var places = (_audio_rect, _balance_rect, _udp_rect, _rec_rect, _text_rect, _hit_scale, _hit_offset_y);
+            var places = (_audio_rect, _balance_rect, _udp_rect, _rec_rect, _manual_rect, _text_rect, _hit_scale, _hit_offset_y);
             PaintLine(g, width, true);
-            (_audio_rect, _balance_rect, _udp_rect, _rec_rect, _text_rect, _hit_scale, _hit_offset_y) = places;
+            (_audio_rect, _balance_rect, _udp_rect, _rec_rect, _manual_rect, _text_rect, _hit_scale, _hit_offset_y) = places;
         }
 
         private void PaintLine(Graphics g, int Width, bool picture)
@@ -194,7 +195,7 @@ namespace opentuner.Utilities
                 }
             }
 
-            _audio_rect = _balance_rect = _udp_rect = _rec_rect = _text_rect = RectangleF.Empty;
+            _audio_rect = _balance_rect = _udp_rect = _rec_rect = _manual_rect = _text_rect = RectangleF.Empty;
 
             if (last_info_data == null)
                 return;
@@ -254,6 +255,7 @@ namespace opentuner.Utilities
                 // red: the tuner receives only the chosen MODCOD, not every stream
                 using (Brush man_brush = new SolidBrush(CommonFunctions.ManualFecColor))
                     g.DrawString("M", font, man_brush, new PointF(right - udp_width - rec_width - man_width - 2, 5));
+                _manual_rect = new RectangleF(right - udp_width - rec_width - man_width - 2, 0, man_width, Height);
             }
             if (last_info_data.pid_manual)
             {
@@ -271,6 +273,8 @@ namespace opentuner.Utilities
                 return InfoLineItem.Udp;
             if (_rec_rect.Contains(location))
                 return InfoLineItem.Record;
+            if (_manual_rect.Contains(location))
+                return InfoLineItem.Manual;
 
             // the content may have been shrunk to fit: back to its coordinates
             var content = new PointF(location.X / _hit_scale, (location.Y - _hit_offset_y) / _hit_scale);
@@ -350,7 +354,7 @@ namespace opentuner.Utilities
             string info = "";
 
             // service_name is still null right after the start, before the first value arrived (#163)
-            string locked_info = (string.IsNullOrEmpty(last_info_data.service_name) ? "Lock" : last_info_data.service_name) +" - " + " D" + last_info_data.db_margin.ToString("F1");
+            string locked_info = (string.IsNullOrEmpty(last_info_data.service_name) ? "Lock" : last_info_data.service_name) + " - " + " D" + last_info_data.db_margin.ToString("F1");
 
             if (last_info_data.demod_locked)
             {
@@ -373,7 +377,7 @@ namespace opentuner.Utilities
                 info_before_codec = info + " - ";
                 info = info + " - " + codec;
             }
-            info_after_codec = " - " + last_info_data.symbol_rate.ToString();
+            info_after_codec = last_info_data.avm ? "" : " - " + last_info_data.symbol_rate.ToString();
             // "AV1/Opus" (#312): the audio codec behind the video codec, without the colour of the video codec
             if (!string.IsNullOrEmpty(last_info_data.audio_codec))
                 info_after_codec = (codec.Length > 0 ? "/" : " - ") + last_info_data.audio_codec + info_after_codec;

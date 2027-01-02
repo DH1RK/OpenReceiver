@@ -299,6 +299,8 @@ namespace opentuner.MediaSources.WbSdr
                 view.MemoryRecall += slot => RecallMemory(tuner, slot);
                 view.MemoryStore += slot => StoreMemory(tuner, slot);
                 view.DvbModeSelected += mode => SetDvbMode(tuner, mode);
+                view.AvmSelected += (mode, width, modulation) => SetRxMode(tuner, AvmMode, mode, width, modulation);
+                view.EnableAvm(_settings.AvmMode[c], _settings.AvmWidth[c], _settings.AvmModulation[c]);
                 view.SetDvbMode((byte)(_settings.DvbMode != null && _settings.DvbMode.Length > c ? _settings.DvbMode[c] : 0));
                 view.PidChoiceChanged += (auto, video, audio) => { if (SetPidChoice(tuner, auto, video, audio)) RestartVideo(tuner); };
                 view.PidMemoryStore += (slot, video, audio) => StorePidMemory(slot, video, audio);
@@ -408,6 +410,33 @@ namespace opentuner.MediaSources.WbSdr
             view.SetStatusLed(9, locked && dvbs2 && status.frame_size == 2 ? Color.DodgerBlue : (Color?)null);
         }
 
+        // The Expert tab with AVM (#556): constellation, MER and margin as with DVB; the counters are those of AVM's blocks.
+        private void UpdateAvmExpert(int c, Avm.AvmChannel avm, OtSdrNative.ChannelStatus status, bool locked, double cn_needed)
+        {
+            ulong bad_now = (ulong)avm.BlocksBad;
+            uint bad_new = (uint)Math.Min(65535UL, bad_now >= _blocks_bad_before[c] ? bad_now - _blocks_bad_before[c] : 0);
+            _blocks_bad_before[c] = bad_now;
+
+            bool level_known = status.level_dbfs > -199 && _radio_gain > -999;
+            double level = level_known ? status.level_dbfs - _radio_gain + FilterDroopDb(c) : 0;
+            uint ber = locked && avm.Ber > 0 ? (uint)Math.Min(10000, avm.Ber * 10000) : 0;
+
+            ExpertTunerView view = _expert_views[c];
+            view.UpdateBasic(locked, false, level, level_known, locked ? avm.Mer : 0, cn_needed, locked ? avm.Constellation : null,
+                             -1, ber, bad_new, "Blocks:  good " + avm.BlocksOk.ToString("N0") + ",  bad " + avm.BlocksBad.ToString("N0"),
+                             ushort.MaxValue, "-", level_known ? level.ToString("0.0") + " dB" : null,
+                             // in the place of Viterbi: the errors in front of AVM's correction (it reports no LDPC iterations)
+                             carrier_snr: locked ? avm.CarrierSnr : double.NaN,
+                             verror_text: "BER (AVM):  " + (locked && !double.IsNaN(avm.Ber) ? (avm.Ber * 100).ToString("N2") + " %" : "-"));
+
+            view.SetStatusLed(0, locked ? Color.LimeGreen : (Color?)null);
+            foreach (int led in new[] { 1, 2, 3, 4, 5, 6, 9 })
+                view.SetStatusLed(led, null);
+            view.SetStatusLed(7, DateTime.UtcNow < _overload_until ? Color.Red : (Color?)null);
+            view.SetStatusLed(8, status.lost_samples > _lost_before[c] ? Color.Red : (Color?)null, true);
+            _lost_before[c] = status.lost_samples;
+        }
+
         // DVB mode of one tuner (Auto, DVB-S only, DVB-S2 only): remembered, and the tuner starts again with it
         private void SetDvbMode(int tuner, byte mode)
         {
@@ -419,11 +448,157 @@ namespace opentuner.MediaSources.WbSdr
 
             _settings.DvbMode[tuner] = mode;
             _settingsManager.SaveSettings(_settings);
-            Log.Information("WB SDR: DVB mode tuner " + (FirstNumber + tuner + 1) + ": " + (mode == 1 ? "DVB-S" : mode == 2 ? "DVB-S2" : "Auto"));
+            Log.Information("WB SDR: RX mode tuner " + (FirstNumber + tuner + 1) + ": " + (mode == 1 ? "DVB-S" : mode == 2 ? "DVB-S2" : mode == AvmMode ? "AVM" : "Auto"));
 
             // the channel is set up again with it
             if (_symbol_rate[tuner] > 0)
                 Tune(tuner, _frequency[tuner], _symbol_rate[tuner]);
+        }
+
+        // the video menu and the AVM row of the Special tab (#556)
+        public override bool TryGetRxMode(int device, out int mode, out string avm_mode, out int width, out string modulation)
+        {
+            bool known = device >= 0 && device < Tuners;
+            mode = known ? _settings.DvbMode[device] : 0;
+            avm_mode = known ? _settings.AvmMode[device] : "S";
+            width = known ? _settings.AvmWidth[device] : 40;
+            modulation = known ? _settings.AvmModulation[device] : "QPSK";
+            return known && _receiver != IntPtr.Zero;
+        }
+
+        public override void SetRxMode(int device, int mode, string avm_mode, int width, string modulation)
+        {
+            if (device < 0 || device >= Tuners)
+                return;
+
+            (avm_mode, width, modulation) = Avm.AvmModes.Valid(avm_mode, width, modulation);
+            bool changed = _settings.AvmMode[device] != avm_mode || _settings.AvmWidth[device] != width || _settings.AvmModulation[device] != modulation;
+            _settings.AvmMode[device] = avm_mode;
+            _settings.AvmWidth[device] = width;
+            _settings.AvmModulation[device] = modulation;
+            _frequency_views[device]?.SetDvbMode((byte)mode);
+            _frequency_views[device]?.SetAvm(avm_mode, width, modulation);
+
+            if (_settings.DvbMode[device] != mode)
+                SetDvbMode(device, (byte)mode);
+            else if (changed && mode == AvmMode)
+            {
+                _settingsManager.SaveSettings(_settings);
+                if (_symbol_rate[device] > 0)
+                    Tune(device, _frequency[device], _symbol_rate[device]);
+            }
+        }
+
+        private void UpdateAvmTuner(int c, Avm.AvmChannel avm, OtSdrNative.ChannelStatus status)
+        {
+            bool locked = avm.Locked;
+            _locked_now[c] = locked;
+
+            if (locked)
+            {
+                _unlocked_polls[c] = 0;
+                if (!_playing[c])
+                {
+                    Log.Information("WB SDR: playing tuner " + (FirstNumber + c + 1) + " (AVM)");
+                    _playing[c] = true;
+                    _videoChangeCB?.Invoke(c + 1, true);
+                }
+            }
+            else if (_playing[c] && ++_unlocked_polls[c] >= UnlockedPolls)
+                SignalLost(c);
+
+            string state = locked ? "Lock AVM" : "Hunting AVM";
+            bool single_carrier = avm.Mode == "S" || avm.Mode == "SH";
+            string modcod = avm.Mode + " " + avm.Width + " kHz " + avm.Modulation;
+            double mer = locked ? avm.Mer : 0;
+            string service = locked ? avm.Station : "";
+            string video = avm.VideoSize.Length > 0 ? "Wavelet" : "";
+            string bit_rate = (avm.LinkBitRate / 1000.0).ToString("0.0") + " kbit/s";
+
+            _last_service_name[c] = service;
+            _last_service_provider[c] = "";
+            _last_mer[c] = locked ? mer.ToString("0.0", CultureInfo.InvariantCulture) : "";
+            _mer_locked[c] = locked;
+            _mer_now[c] = mer;
+            double needed = locked ? Avm.AvmThresholds.NeededMer(avm.Mode, avm.Width, avm.Modulation) : double.NaN;
+            double margin = double.IsNaN(needed) ? 0 : mer - needed;
+            _last_margin[c] = double.IsNaN(needed) ? "" : margin.ToString("0.0", CultureInfo.InvariantCulture);
+            _last_video_codec[c] = locked ? video : "";
+            _last_audio_codec[c] = locked ? avm.AudioCodec : "";
+
+            string input_level = "-";
+            if (status.level_dbfs > -199 && _radio_gain > -999)
+            {
+                double total = status.level_dbfs - _radio_gain + FilterDroopDb(c);
+                input_level = total.ToString("0.0") + " dB  |  " + (total - 10.0 * Math.Log10(avm.Width / 1000.0)).ToString("0.0") + " dB/MHz";
+            }
+
+            // the Special tab: the carrier beside the tuned frequency; the scale is much finer than with DVB
+            if (_frequency_views[c] != null)
+            {
+                int scale_hz = Math.Max(1000, avm.Width * 50);
+                double local_khz = _frequency[c] > _settings.LnbOffset ? _frequency[c] - _settings.LnbOffset : 0;
+                _frequency_views[c].UpdateAvm(locked, locked ? (int)Math.Round(avm.TapOffsetHz + avm.CarrierOffsetHz) : 0, -scale_hz, scale_hz, _frequency[c], local_khz);
+            }
+
+            DynamicPropertyGroup group = _tuner_properties[c];
+            group.UpdateValue("demodstate", state);
+            group.UpdateColor("demodstate", locked ? Color.PaleGreen : Color.PaleVioletRed);
+            group.UpdateValue("mer", locked ? mer.ToString("N1") + " dB" : "-");
+            group.UpdateValue("ber", locked && !double.IsNaN(avm.Ber) ? (avm.Ber * 100).ToString("0.000") + " %" : "-");
+            group.UpdateValue("cn_needed", double.IsNaN(needed) ? "-" : needed.ToString("N1") + " dB [D " + margin.ToString("N1") + "]");
+            group.UpdateBigLabel(double.IsNaN(needed) ? "" : "D" + margin.ToString("N1"));
+            group.UpdateValue("rf_input_level", input_level);
+            group.UpdateValue("frequency", _frequency[c].ToString("#,##0") + "  (" + GetFrequency(c, false).ToString("#,##0") + ") kHz");
+            group.UpdateValue("carrier_offset", locked ? ((avm.TapOffsetHz + avm.CarrierOffsetHz) / 1000.0).ToString("N2") + " kHz" : "-");
+            group.UpdateValue("symbol_rate", "AVM " + avm.Width + " kHz");
+            group.UpdateValue("measured_sr", single_carrier ? (avm.Width / 1.25).ToString("0.#") + " KS" : "OFDM");
+            group.UpdateValue("modcod", locked ? "AVM " + avm.Mode + " " + avm.Modulation + " LDPC 1/2" : "-");
+            group.UpdateValue("roll_off", locked && single_carrier ? "0.25" : "-");
+            group.UpdateValue("signal_note", locked && avm.Message.Length > 0 ? avm.Message : "-");
+            group.UpdateValue("service_name", service);
+            group.UpdateValue("service_name_provider", "");
+            group.UpdateValue("bitrate", locked ? bit_rate : "-");
+            group.UpdateValue("null_packets", "-");
+            group.UpdateValue("errors", locked ? avm.BlocksBad + " bad / " + avm.BlocksOk + " good blocks" : "-");
+            group.UpdateValue("video_codec", locked ? video : "");
+            group.UpdateValue("video_resolution", locked && video.Length > 0 ? avm.VideoSize + ", " + avm.FramesPerSecond.ToString("0.#") + " fps" : "");
+            group.UpdateValue("audio_info", !locked || avm.AudioCodec.Length == 0 ? ""
+                : avm.AudioCodec == "Codec2" ? "Codec2 3200, 8000 Hz, 1 CH" : "Opus, 48000 Hz, 1 CH");
+
+            _tsinfo_views[c]?.SetLink(avm.LinkBitRate / 1000.0, avm.BitRates);
+            if (_expert_views[c] != null)
+                UpdateAvmExpert(c, avm, status, locked, needed);
+
+            var source_data = new OTSourceData();
+            source_data.avm = true;
+            source_data.fec_manual = !IsAuto(c);
+            source_data.pid_manual = _settings.PidAuto != null && _settings.PidAuto.Length > c && !_settings.PidAuto[c];
+            source_data.video_number = c;
+            source_data.frequency = _frequency[c];
+            source_data.symbol_rate = (int)_symbol_rate[c];
+            source_data.demod_locked = locked;
+            source_data.demode_state = state;
+            source_data.mer = mer;
+            source_data.db_margin = margin;
+            source_data.service_name = service;
+            source_data.modcode = modcod;
+            source_data.video_codec = _last_video_codec[c];
+            source_data.audio_codec = _last_audio_codec[c];
+            if (status.level_dbfs > -199 && _radio_gain > -999)
+                source_data.input_level = status.level_dbfs - _radio_gain + FilterDroopDb(c);
+            if (locked && !double.IsNaN(avm.Ber))
+                source_data.ber = avm.Ber * 100;
+            source_data.adc_peak = _radio_peak > -199 ? _radio_peak : double.NaN;
+            source_data.lost_samples = _radio_lost;
+            source_data.sample_warning = _settings.WarnMissingSamples ? _sample_warning : "";
+            if (_media_player[c] != null)
+            {
+                source_data.volume = _media_player[c].GetVolume();
+                source_data.balance = _media_player[c].GetBalance();
+            }
+
+            OnSourceData?.Invoke(c, source_data, "Tuner " + (FirstNumber + c + 1));
         }
 
         // ---- PID choice and PID memories (Special tab) ----
@@ -986,6 +1161,54 @@ namespace opentuner.MediaSources.WbSdr
             if (OtSdrNative.ots_get_channel_status(_receiver, c, ref status) != OtSdrNative.Ok)
                 return;
 
+            // the Special tab: "AVM" and its row follow what is received; what Auto found is also what "AVM" takes over
+            Avm.AvmChannel received = _avm[c] != null && _avm[c].Locked ? _avm[c] : null;
+            if (received != null && IsAuto(c))
+            {
+                _settings.AvmMode[c] = received.Mode;
+                _settings.AvmWidth[c] = received.Width;
+                _settings.AvmModulation[c] = received.Modulation;
+            }
+            _frequency_views[c]?.ShowAvm(received != null, received?.Mode ?? _settings.AvmMode[c], received?.Width ?? _settings.AvmWidth[c],
+                                         received?.Modulation ?? _settings.AvmModulation[c]);
+
+            if (_avm[c] == null)
+                _tsinfo_views[c]?.SetLink(double.NaN, null);
+
+            if (_avm_search[c] is Avm.AvmSearch search)
+            {
+                if (!search.Finished)
+                {
+                    _tuner_properties[c].UpdateValue("demodstate", "Searching AVM");
+                    return;
+                }
+
+                Avm.AvmChannel winner = search.TakeWinner();
+                _avm_search[c] = null;
+                if (winner == null)
+                {
+                    SetChannel(c);      // DVB again
+                    return;
+                }
+                _avm[c] = winner;
+                _auto_since[c] = DateTime.UtcNow;
+            }
+
+            if (_avm[c] is Avm.AvmChannel avm)
+            {
+                if (avm.Locked)
+                    _auto_since[c] = DateTime.UtcNow;
+                else if (IsAuto(c) && (DateTime.UtcNow - _auto_since[c]).TotalSeconds > AutoLostSeconds)
+                {
+                    SignalLost(c);
+                    SetChannel(c);
+                    return;
+                }
+
+                UpdateAvmTuner(c, avm, status);
+                return;
+            }
+
             bool active = status.active != 0;
             bool locked = active && status.state == 2;
 
@@ -1106,6 +1329,18 @@ namespace opentuner.MediaSources.WbSdr
             if (locked)
                 UpdateFoundPids(c);
 
+            // Auto, narrow, and DVB finds neither a lock nor a frame header: try AVM
+            if (!IsAuto(c) || locked || header || !active || _refused[c] != null || _symbol_rate[c] > AutoMaxSymbolRate)
+            {
+                if (locked || header)
+                    _auto_since[c] = DateTime.UtcNow;
+            }
+            else if ((DateTime.UtcNow - _auto_since[c]).TotalSeconds > AutoDvbSeconds)
+            {
+                SignalLost(c);
+                StartAvmSearch(c);
+            }
+
             // the Expert tab: constellation, MER and the counters of the receiver
             if (_expert_views[c] != null)
                 UpdateExpert(c, status, locked, header, needed);
@@ -1118,7 +1353,7 @@ namespace opentuner.MediaSources.WbSdr
                 byte demod_standard = !locked ? (byte)0 : status.standard == 1 ? stv0910.DEMOD_S : stv0910.DEMOD_S2;
                 double local_khz = _frequency[c] > _settings.LnbOffset ? _frequency[c] - _settings.LnbOffset : 0;
                 _frequency_views[c].Update(demod_standard, (int)Math.Round(status.carrier_offset_hz), -scale_hz, scale_hz, (uint)Math.Max(0, status.measured_symbol_rate),
-                    _frequency[c], local_khz, status.carrier_snr_db > 6 ? (ushort)20 : (ushort)200);
+                    _frequency[c], local_khz, locked || status.carrier_snr_db > 6 ? (ushort)20 : (ushort)200);
             }
             group.UpdateValue("ber", locked && status.pre_fec_ber >= 0 ? (status.pre_fec_ber * 100).ToString("0.00") + " %" : "-");
             group.UpdateValue("modcod", modcod);
@@ -1174,7 +1409,7 @@ namespace opentuner.MediaSources.WbSdr
             source_data.symbol_rate = (int)_symbol_rate[c];
             source_data.demod_locked = locked;
             // the red "M" and "P" of the info line: the "Special" tab of the tuner is not on its defaults
-            source_data.fec_manual = _settings.DvbMode != null && _settings.DvbMode.Length > c && (_settings.DvbMode[c] == 1 || _settings.DvbMode[c] == 2);
+            source_data.fec_manual = _settings.DvbMode != null && _settings.DvbMode.Length > c && _settings.DvbMode[c] != 0;
             source_data.pid_manual = _settings.PidAuto != null && _settings.PidAuto.Length > c && !_settings.PidAuto[c];
             source_data.demode_state = state;
             source_data.mer = mer;
@@ -1188,7 +1423,7 @@ namespace opentuner.MediaSources.WbSdr
             if (active && status.level_dbfs > -199 && _radio_gain > -999)
                 source_data.input_level = status.level_dbfs - _radio_gain + FilterDroopDb(c);
             if (active && locked)
-                source_data.carrier_snr = status.carrier_snr_db;
+                source_data.carrier_snr = status.carrier_snr_db > 0 ? status.carrier_snr_db : double.NaN;   // 0: no usable measurement
             if (active && locked && status.pre_fec_ber >= 0)
                 source_data.ber = status.pre_fec_ber * 100;
             source_data.adc_peak = _radio_peak > -199 ? _radio_peak : double.NaN;
@@ -1281,6 +1516,8 @@ namespace opentuner.MediaSources.WbSdr
             DynamicPropertyGroup group = _tuner_properties[tuner];
 
             group.UpdateTitle("Tuner " + (FirstNumber + tuner + 1) + " - " + _media_player[tuner].GetName());
+            if (_avm[tuner] != null)
+                return;     // the player gets OR's conversion (H.264, AAC): UpdateAvmTuner shows what AVM really sends
             group.UpdateValue("video_codec", MediaStatus.CodecDisplayName(media_status.VideoCodec));
             group.UpdateValueTextColor("video_codec", MediaStatus.VideoCodecColor(_ts_parsers[tuner] != null ? _ts_parsers[tuner].Analyzer.Av1Label : 0));
             group.UpdateValue("video_resolution", media_status.ResolutionText());
@@ -1300,10 +1537,12 @@ namespace opentuner.MediaSources.WbSdr
             data.Add("ServiceProvider", _last_service_provider[device]);
             data.Add("dbMargin", _last_margin[device]);
             data.Add("Mer", _last_mer[device]);
-            data.Add("SR", _symbol_rate[device].ToString());
+            // AVM has no symbol rate: the signal report says mode, width and modulation in its place (#556)
+            data.Add("SR", _avm[device] is Avm.AvmChannel avm ? "AVM " + avm.Mode + " " + avm.Width + " kHz " + avm.Modulation
+                                                             : _symbol_rate[device].ToString());
             data.Add("VideoCodec", _last_video_codec[device]);
             data.Add("AudioCodec", _last_audio_codec[device]);
-            data.Add("Frequency", (_frequency[device] / 1000.0).ToString("F", CultureInfo.InvariantCulture));
+            data.Add("Frequency", (_frequency[device] / 1000.0).ToString("F3", CultureInfo.InvariantCulture));
 
             return data;
         }

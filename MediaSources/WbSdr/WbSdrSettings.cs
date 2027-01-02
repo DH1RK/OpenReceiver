@@ -50,7 +50,11 @@ namespace opentuner.MediaSources.WbSdr
         public const int MemorySlots = 7;
 
         // PID choice per tuner (Special tab): automatic = the whole stream reaches the player, else only the video and audio PID typed in
-        public int[] DvbMode = new int[] { 0, 0, 0, 0 };      // per tuner: 0 Auto, 1 DVB-S only, 2 DVB-S2 only (Special tab)
+        public int[] DvbMode = new int[] { 0, 0, 0, 0 };      // per tuner: 0 Auto, 1 DVB-S only, 2 DVB-S2 only, 3 AVM (Special tab, video menu)
+        // what a tuner in AVM mode expects (#556): AVM does not say it in its signal
+        public string[] AvmMode = new string[] { "S", "S", "S", "S" };
+        public int[] AvmWidth = new int[] { 40, 40, 40, 40 };                // kHz
+        public string[] AvmModulation = new string[] { "QPSK", "QPSK", "QPSK", "QPSK" };
         public bool[] PidAuto = new bool[] { true, true, true, true };
         public int[] VideoPid = new int[4];
         public int[] AudioPid = new int[4];
@@ -105,6 +109,9 @@ namespace opentuner.MediaSources.WbSdr
             DefaultFrequency = Fill(DefaultFrequency, 10491500u);
             DefaultSR = Fill(DefaultSR, 0u);
             DvbMode = Fill(DvbMode, 0);
+            AvmMode = Fill(AvmMode, "S");
+            AvmWidth = Fill(AvmWidth, 40);
+            AvmModulation = Fill(AvmModulation, "QPSK");
             PidAuto = Fill(PidAuto, true);
             VideoPid = Fill(VideoPid, 0);
             AudioPid = Fill(AudioPid, 0);

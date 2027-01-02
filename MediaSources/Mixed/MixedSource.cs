@@ -361,6 +361,20 @@ namespace opentuner.MediaSources.Mixed
 
         public override bool SupportsBalance(int device) => Resolve(device, out var part, out int local) && part.SupportsBalance(local);
 
+        public override bool TryGetRxMode(int device, out int mode, out string avm_mode, out int width, out string modulation)
+        {
+            if (Resolve(device, out var part, out int local))
+                return part.TryGetRxMode(local, out mode, out avm_mode, out width, out modulation);
+
+            return base.TryGetRxMode(device, out mode, out avm_mode, out width, out modulation);
+        }
+
+        public override void SetRxMode(int device, int mode, string avm_mode, int width, string modulation)
+        {
+            if (Resolve(device, out var part, out int local))
+                part.SetRxMode(local, mode, avm_mode, width, modulation);
+        }
+
         public override void SetBalance(int device, int balance)
         {
             if (Resolve(device, out var part, out int local))

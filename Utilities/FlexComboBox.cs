@@ -38,16 +38,45 @@ namespace opentuner
 
         private const string StandardFont = "Segoe UI Semibold";
 
+        // null: every item can be chosen; else the ones it says no to are greyed out, and choosing one is not taken over
+        [System.ComponentModel.Browsable(false), System.ComponentModel.DesignerSerializationVisibility(System.ComponentModel.DesignerSerializationVisibility.Hidden)]
+        public Func<object, bool> ItemEnabled { get; set; }
+        private int _chosen = -1;
+
+        protected override void OnSelectedIndexChanged(EventArgs e)
+        {
+            if (ItemEnabled != null && SelectedIndex >= 0 && !ItemEnabled(Items[SelectedIndex]))
+            {
+                // the next one that can be chosen in the same direction (keyboard, mouse wheel), else back
+                int step = SelectedIndex > _chosen ? 1 : -1;
+                for (int i = SelectedIndex + step; i >= 0 && i < Items.Count; i += step)
+                    if (ItemEnabled(Items[i]))
+                    {
+                        SelectedIndex = i;
+                        return;
+                    }
+                SelectedIndex = _chosen;
+                return;
+            }
+
+            if (ItemEnabled != null && _chosen == SelectedIndex)
+                return;
+
+            _chosen = SelectedIndex;
+            base.OnSelectedIndexChanged(e);
+        }
+
         protected override void OnDrawItem(DrawItemEventArgs e)
         {
             if (e.Index < 0)
                 return;
 
             bool selected = (e.State & DrawItemState.Selected) != 0 && (e.State & DrawItemState.ComboBoxEdit) == 0;
-            using (var back = new SolidBrush(selected ? SelectedColor : BoxColor))
+            bool enabled = Enabled && (ItemEnabled == null || ItemEnabled(Items[e.Index]));
+            using (var back = new SolidBrush(selected && enabled ? SelectedColor : BoxColor))
                 e.Graphics.FillRectangle(back, e.Bounds);
 
-            TextRenderer.DrawText(e.Graphics, GetItemText(Items[e.Index]), Font, e.Bounds, Enabled ? Color.White : Color.Gray,
+            TextRenderer.DrawText(e.Graphics, GetItemText(Items[e.Index]), Font, e.Bounds, enabled ? Color.White : Color.Gray,
                                   TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis | TextFormatFlags.NoPrefix);
         }
 

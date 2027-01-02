@@ -1,3 +1,4 @@
+using System.Linq;
 using System;
 using System.Collections.Generic;
 using System.Drawing;
@@ -554,7 +555,7 @@ namespace opentuner.MediaSources.Minitiouner
             row.MinimumSize = new Size(0, ModeRowHeight);
 
             // DVB mode
-            FlowLayoutPanel dvb = RadioGroup("DVB mode:", 90);
+            FlowLayoutPanel dvb = RadioGroup("RX mode:", 90);
             var modes = new[] { new KeyValuePair<RadioButton, byte>(_mode_s, 1), new KeyValuePair<RadioButton, byte>(_mode_s2, 2), new KeyValuePair<RadioButton, byte>(_mode_auto, 0) };
             var texts = new[] { "DVB-S", "DVB-S2", "Auto" };
 
@@ -575,6 +576,8 @@ namespace opentuner.MediaSources.Minitiouner
 
             tips.SetToolTip(_mode_s, "Search DVB-S only (the demodulator no longer looks for DVB-S2). Green: the demodulator has detected DVB-S, even if the carrier is not locked yet.");
             tips.SetToolTip(_mode_s2, "Search DVB-S2 only (the demodulator no longer looks for DVB-S). Green: the demodulator has detected DVB-S2, even if the carrier is not locked yet.");
+            _dvb_group = dvb;
+            _mode_tips = tips;
             tips.SetToolTip(_mode_auto, "The default. Searches both standards, except in the QO-100 wideband range (10491 to 10499.5 MHz): DVB-S2 only there. Select DVB-S by hand if needed.");
             _mode_auto.Checked = true;
             row.Controls.Add(dvb);
@@ -652,13 +655,127 @@ namespace opentuner.MediaSources.Minitiouner
             }
         }
 
+        // ---- AVM (#556), only where the source can receive it: a fourth RX mode with its own row
+        private readonly RadioButton _mode_avm = new RadioButton();
+        private FlowLayoutPanel _dvb_group;
+        private ToolTip _mode_tips;
+        private FlowLayoutPanel _avm_group;
+        private readonly FlexComboBox _avm_mode = new FlexComboBox(), _avm_width = new FlexComboBox(), _avm_modulation = new FlexComboBox();
+        private bool _avm_loading;
+
+        // mode, width (kHz) or modulation of AVM was picked
+        public event Action<string, int, string> AvmSelected;
+
+        public void EnableAvm(string mode, int width, string modulation)
+        {
+            _mode_avm.Text = "AVM";
+            _mode_avm.AutoSize = true;
+            _mode_avm.Margin = new Padding(3, 3, 8, 0);
+            _mode_avm.CheckedChanged += (s, e) =>
+            {
+                _avm_group.Visible = _mode_avm.Checked;
+                if (_mode_avm.Checked && !_mode_loading)
+                    DvbModeSelected?.Invoke(3);
+            };
+            _dvb_group.Controls.Add(_mode_avm);
+            _dvb_group.Controls.SetChildIndex(_mode_avm, _dvb_group.Controls.IndexOf(_mode_auto));     // left of "Auto"
+            _mode_tips.SetToolTip(_mode_auto, "The default. Searches DVB-S and DVB-S2 (QO-100 wideband: DVB-S2 only). Up to 250 kS, if DVB finds nothing for 8 s, it also searches AVM.");
+
+            _avm_group = RadioGroup("AVM:", 50);
+            foreach (FlexComboBox combo in new[] { _avm_mode, _avm_width, _avm_modulation })
+            {
+                combo.DropDownStyle = ComboBoxStyle.DropDownList;
+                combo.Width = 80;
+                combo.Margin = new Padding(3, 1, 6, 0);
+                _avm_group.Controls.Add(combo);
+            }
+            _avm_mode.Items.AddRange(opentuner.MediaSources.WbSdr.Avm.AvmModes.Modes);
+            foreach (int w in opentuner.MediaSources.WbSdr.Avm.AvmModes.AllWidths)
+                _avm_width.Items.Add(w + " kHz");
+            _avm_modulation.Items.AddRange(opentuner.MediaSources.WbSdr.Avm.AvmModes.AllModulations);
+            _avm_width.ItemEnabled = item => opentuner.MediaSources.WbSdr.Avm.AvmModes.Widths((string)_avm_mode.SelectedItem)
+                .Contains(int.Parse(((string)item).Split(' ')[0]));
+            _avm_modulation.ItemEnabled = item => opentuner.MediaSources.WbSdr.Avm.AvmModes.Modulations((string)_avm_mode.SelectedItem)
+                .Contains((string)item);
+            _avm_group.Margin = new Padding(0, 0, 12, 6);     // room above the memory buttons
+            // the drop-down boxes are higher than the row works out on its own: their lower edge was cut off
+            EventHandler fit = (s, e) => _avm_group.MinimumSize = new Size(0, _avm_mode.Bottom + 3);
+            _avm_mode.SizeChanged += fit;
+            _avm_mode.LocationChanged += fit;
+            _avm_group.Layout += (s, e) => fit(s, EventArgs.Empty);
+            _avm_group.Visible = false;
+            _mode_row.Controls.Add(_avm_group);
+            SetAvm(mode, width, modulation);
+
+            EventHandler picked = (s, e) =>
+            {
+                if (_avm_loading)
+                    return;
+
+                var chosen = opentuner.MediaSources.WbSdr.Avm.AvmModes.Valid((string)_avm_mode.SelectedItem,
+                    int.Parse(((string)_avm_width.SelectedItem ?? "40 kHz").Split(' ')[0]), (string)_avm_modulation.SelectedItem);
+                SetAvm(chosen.mode, chosen.width, chosen.modulation);
+                AvmSelected?.Invoke(chosen.mode, chosen.width, chosen.modulation);
+            };
+            _avm_mode.SelectedIndexChanged += picked;
+            _avm_width.SelectedIndexChanged += picked;
+            _avm_modulation.SelectedIndexChanged += picked;
+        }
+
+        // Shows the AVM settings of the tuner without firing AvmSelected.
+        public void SetAvm(string mode, int width, string modulation)
+        {
+            if (_avm_group == null)
+                return;
+
+            _avm_loading = true;
+            try
+            {
+                var valid = opentuner.MediaSources.WbSdr.Avm.AvmModes.Valid(mode, width, modulation);
+                _avm_mode.SelectedItem = valid.mode;
+                _avm_width.SelectedItem = valid.width + " kHz";
+                _avm_modulation.SelectedItem = valid.modulation;
+            }
+            finally
+            {
+                _avm_loading = false;
+            }
+        }
+
+        private string _avm_shown = "";
+
+        // What AVM receives on the tuner: "AVM" turns green and its row shows the settings found, with "Auto" too (#556).
+        public void ShowAvm(bool found, string mode, int width, string modulation)
+        {
+            if (_avm_group == null || !_mode_avm.IsHandleCreated || _mode_avm.IsDisposed)
+                return;
+
+            MarkDetected(_mode_avm, found);
+            if (found)
+            {
+                MarkDetected(_mode_s, false);
+                MarkDetected(_mode_s2, false);
+            }
+
+            string shown = found + " " + _mode_avm.Checked + " " + mode + " " + width + " " + modulation;
+            if (shown == _avm_shown)
+                return;
+            _avm_shown = shown;
+
+            _mode_avm.BeginInvoke((MethodInvoker)(() =>
+            {
+                _avm_group.Visible = found || _mode_avm.Checked;
+                SetAvm(mode, width, modulation);
+            }));
+        }
+
         // Shows the DVB mode of the tuner without firing DvbModeSelected.
         public void SetDvbMode(byte mode)
         {
             _mode_loading = true;
             try
             {
-                (mode == 1 ? _mode_s : mode == 2 ? _mode_s2 : _mode_auto).Checked = true;
+                (mode == 3 && _avm_group != null ? _mode_avm : mode == 1 ? _mode_s : mode == 2 ? _mode_s2 : _mode_auto).Checked = true;
             }
             finally
             {
@@ -920,6 +1037,18 @@ namespace opentuner.MediaSources.Minitiouner
             MarkDetected(_mode_s2, detected_s2);
 
             SetText(_agc2_label, "Channel level (AGC2):  " + agc2 + (agc2 < 40 ? "   (signal in the channel)" : ""));
+            ShowCarrier(locked, carrier_offset_hz, carrier_low_hz, carrier_up_hz, symbol_rate, nominal_khz, if_khz, agc2);
+        }
+
+        // The same for AVM (#556): it has no AGC2 and no measured symbol rate.
+        public void UpdateAvm(bool locked, int carrier_offset_hz, int carrier_low_hz, int carrier_up_hz, double nominal_khz, double if_khz)
+        {
+            SetText(_agc2_label, "Channel level (AGC2):  -");
+            ShowCarrier(locked, carrier_offset_hz, carrier_low_hz, carrier_up_hz, 0, nominal_khz, if_khz, 200);
+        }
+
+        private void ShowCarrier(bool locked, int carrier_offset_hz, int carrier_low_hz, int carrier_up_hz, uint symbol_rate, double nominal_khz, double if_khz, ushort agc2)
+        {
             _if_khz = if_khz;
             SetText(_correction_label, CorrectionLabelText());
 
@@ -942,7 +1071,7 @@ namespace opentuner.MediaSources.Minitiouner
             // the carrier offset is valid without a lock too: while searching it is the frequency the derotator tries
             SetText(_carrier_offset_label, "Carrier offset (CFR):  " + (carrier_offset_hz / 1000.0).ToString("+0.000;-0.000;0.000") + " kHz" + (locked ? "" : "  (searching)"));
             SetText(_found_label, "Freq found:  " + (nominal_khz + carrier_offset_hz / 1000.0).ToString("N1") + " kHz" + (locked ? "" : "  (searching)"));
-            SetText(_symbol_rate_label, locked
+            SetText(_symbol_rate_label, locked && symbol_rate > 0
                 ? "Measured symbol rate:  " + (symbol_rate / 1000.0).ToString("N3") + " kS/s"
                 : "Measured symbol rate:  -");
         }
