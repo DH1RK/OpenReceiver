@@ -1353,7 +1353,7 @@ namespace opentuner.MediaSources.WbSdr
                 byte demod_standard = !locked ? (byte)0 : status.standard == 1 ? stv0910.DEMOD_S : stv0910.DEMOD_S2;
                 double local_khz = _frequency[c] > _settings.LnbOffset ? _frequency[c] - _settings.LnbOffset : 0;
                 _frequency_views[c].Update(demod_standard, (int)Math.Round(status.carrier_offset_hz), -scale_hz, scale_hz, (uint)Math.Max(0, status.measured_symbol_rate),
-                    _frequency[c], local_khz, status.carrier_snr_db > 6 ? (ushort)20 : (ushort)200);
+                    _frequency[c], local_khz, locked || status.carrier_snr_db > 6 ? (ushort)20 : (ushort)200);
             }
             group.UpdateValue("ber", locked && status.pre_fec_ber >= 0 ? (status.pre_fec_ber * 100).ToString("0.00") + " %" : "-");
             group.UpdateValue("modcod", modcod);
@@ -1423,7 +1423,7 @@ namespace opentuner.MediaSources.WbSdr
             if (active && status.level_dbfs > -199 && _radio_gain > -999)
                 source_data.input_level = status.level_dbfs - _radio_gain + FilterDroopDb(c);
             if (active && locked)
-                source_data.carrier_snr = status.carrier_snr_db;
+                source_data.carrier_snr = status.carrier_snr_db > 0 ? status.carrier_snr_db : double.NaN;   // 0: no usable measurement
             if (active && locked && status.pre_fec_ber >= 0)
                 source_data.ber = status.pre_fec_ber * 100;
             source_data.adc_peak = _radio_peak > -199 ? _radio_peak : double.NaN;
