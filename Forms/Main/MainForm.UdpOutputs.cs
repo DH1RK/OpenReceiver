@@ -115,7 +115,6 @@ namespace opentuner
                 };
                 menu.Items.Add(item);
             }
-            menu.Items.Add(new ToolStripSeparator());
         }
 
         // a station was moved, swapped or inserted: its outputs go with it (origin_of: new tuner -> the one it came from)

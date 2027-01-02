@@ -1739,6 +1739,8 @@ namespace opentuner
                 // ... and all of them at once (#547)
                 if (udp_streaming.HasValue && videoSource.GetVideoSourceCount() > 1)
                     menu.Items.Add(new ToolStripMenuItem("Stop all UDP streams", null, (s, ev) => StopAllUdpStreams()) { Enabled = AnyUdpStream() });
+                if (_settings.udp_output_list && udp_streaming.HasValue)
+                    menu.Items.Add(new ToolStripSeparator());     // below the outputs and "Stop all"
 
                 // ... and the recording below it
                 bool? recording = videoSource.IsRecording(video_nr);
