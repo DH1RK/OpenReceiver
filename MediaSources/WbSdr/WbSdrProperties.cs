@@ -516,7 +516,9 @@ namespace opentuner.MediaSources.WbSdr
             string bit_rate = (avm.LinkBitRate / 1000.0).ToString("0.0") + " kbit/s";
 
             _last_service_name[c] = service;
-            _last_service_provider[c] = "";
+            // OpenTransmitter names itself in the AVM text message ("TX: ..."): the provider, as with DVB
+            string provider = locked && avm.Message.StartsWith("TX: ", StringComparison.Ordinal) ? avm.Message.Substring(4).Trim() : "";
+            _last_service_provider[c] = provider;
             _last_mer[c] = locked ? mer.ToString("0.0", CultureInfo.InvariantCulture) : "";
             _mer_locked[c] = locked;
             _mer_now[c] = mer;
@@ -555,9 +557,9 @@ namespace opentuner.MediaSources.WbSdr
             group.UpdateValue("measured_sr", single_carrier ? (avm.Width / 1.25).ToString("0.#") + " KS" : "OFDM");
             group.UpdateValue("modcod", locked ? "AVM " + avm.Mode + " " + avm.Modulation + " LDPC 1/2" : "-");
             group.UpdateValue("roll_off", locked && single_carrier ? "0.25" : "-");
-            group.UpdateValue("signal_note", locked && avm.Message.Length > 0 ? avm.Message : "-");
+            group.UpdateValue("signal_note", locked && avm.Message.Length > 0 && provider.Length == 0 ? avm.Message : "-");
             group.UpdateValue("service_name", service);
-            group.UpdateValue("service_name_provider", "");
+            group.UpdateValue("service_name_provider", provider);
             group.UpdateValue("bitrate", locked ? bit_rate : "-");
             group.UpdateValue("null_packets", "-");
             group.UpdateValue("errors", locked ? avm.BlocksBad + " bad / " + avm.BlocksOk + " good blocks" : "-");
